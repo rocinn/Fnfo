@@ -5,12 +5,12 @@ fnOS -> ESP32 OLED 桥接脚本（USB 串口版 / 本机数据直读版）
 
 运行在 fnOS（Debian）主机上：
   - CPU / 内存 / 温度 / 运行时间 / 网速 全部直接读取 /proc、/sys，不依赖 fnOS API，无需登录
-  - 每 1 秒把一行 JSON 写到 USB 串口（/dev/ttyUSB0），ESP32 收到后刷新 OLED
+  - 每 1 秒把一行 JSON 写到 USB 串口（/dev/ttyACM0，ESP32-C3 原生 USB CDC），ESP32 收到后刷新 OLED
   - 串口不存在/中途断开时自动等待重连，进程永不退出
   - 日志同时输出到控制台和日志文件
 
 用法:
-  SERIAL_DEV=/dev/ttyUSB0 LOG_FILE=~/fnos-bridge/bridge.log \
+  SERIAL_DEV=/dev/ttyACM0 LOG_FILE=~/fnos-bridge/bridge.log \
       python3 -u fnos_bridge.py
 
 配合 systemd 常驻见方案文档。
@@ -19,7 +19,7 @@ fnOS -> ESP32 OLED 桥接脚本（USB 串口版 / 本机数据直读版）
 import json, os, re, socket, time
 import serial
 
-SERIAL    = os.environ.get("SERIAL_DEV", "/dev/ttyUSB0")
+SERIAL    = os.environ.get("SERIAL_DEV", "/dev/ttyACM0")
 LOG_FILE  = os.environ.get("LOG_FILE",
                            os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                         "bridge.log"))

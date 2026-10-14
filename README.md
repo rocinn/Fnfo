@@ -1,8 +1,8 @@
-# fnOS 状态显示屏方案（ESP32 + 0.96 寸 OLED，USB 串口直连版）
+# fnOS 状态显示屏方案（ESP32-C3 Super Mini + 0.96 寸 OLED，USB 串口直连版）
 
 ## 1. 方案概述
 
-在 fnOS NAS 上插一块 ESP32 开发板 + 0.96 寸 I2C OLED 小屏，实时显示 NAS 的 IP 地址、CPU/内存占用、CPU 温度、运行时间、网络速度和当前时间。
+在 fnOS NAS 上插一块 ESP32-C3 Super Mini 开发板 + 0.96 寸 I2C OLED 小屏，实时显示 NAS 的 IP 地址、CPU/内存占用、CPU 温度、运行时间、网络速度和当前时间。
 
 ```javascript
 ┌────────────┐   USB线(供电+数据)   ┌──────────────┐   I2C   ┌────────┐
@@ -20,31 +20,34 @@
 
 | 物品 | 说明 |
 | --- | --- |
-| ESP32 Dev Board | 开发板，带 CH340/CP2102 USB 串口芯片 |
+| ESP32-C3 Super Mini | 开发板，原生 USB（无外挂串口芯片） |
 | 0.96 寸 I2C OLED | 4 针 SSD1306/SSD1315，128×64 |
 | USB 数据线 | 连 NAS USB 口，建议 2 米内 |
 
 ### OLED 接线（与烧录时一致）
 
-| OLED | ESP32 |
+| OLED | ESP32-C3 Super Mini |
 | --- | --- |
 | GND | GND |
-| VCC | 3.3V |
-| SCL | GPIO22 |
-| SDA | GPIO21 |
+| VCC | 3V3 |
+| SCL | GPIO9 |
+| SDA | GPIO8 |
+
+> 注：GPIO8 兼板载蓝色 LED、GPIO9 兼 BOOT 按键，请勿另作他用。
 
 ## 3. 屏幕布局
 
-```javascript
-192.168.5.135
-CPU 5%  内存 16%
-运行 9天14时  43C
-下2.6MB/s 上781KB/s
-2026-09-19 14:32:05
+```text
+  CPU 5%   内存 16%
+ ────────────────────
+    192.168.5.135     ← 9x15 粗体居中，视觉主体
+ ────────────────────
+   已运行 9天14时
 ```
 
-- 12px 中文字体，5 行；超过 3 秒无数据显示"NAS离线，重连中..."
-- 时间由 ESP32 把时间戳 +8h 转北京时间，不依赖 ESP32 自身时钟
+- 仅显示 IP / CPU / 内存 / 运行时间；IP 大字居中，上下细线分隔
+- 超过 3 秒无数据显示"NAS离线，重连中..."（居中）
+- 温度/网速/时间戳字段协议仍保留，但屏幕不显示
 
 ## 4. 数据协议
 
@@ -75,7 +78,7 @@ SSH 登录 fnOS：
 ```bash
 sudo apt update && sudo apt install -y python3-pip
 pip3 install pyserial        # 如报 externally-managed-environment 加 --break-system-packages
-sudo usermod -aG dialout $USER   # 串口权限，重新 SSH 生效
+sudo usermod -aG dialout $USER   # 串口权限（对 ttyACM 设备同样生效），重新 SSH 生效
 ```
 
 ### 5.2 放置脚本
@@ -96,7 +99,7 @@ After=local-fs.target
 
 [Service]
 ExecStart=/usr/bin/python3 -u /home/你的用户名/fnos-bridge/fnos_bridge.py
-Environment=SERIAL_DEV=/dev/ttyUSB0
+Environment=SERIAL_DEV=/dev/ttyACM0
 Environment=LOG_FILE=/home/你的用户名/fnos-bridge/bridge.log
 User=你的用户名
 Restart=always
@@ -116,7 +119,9 @@ journalctl -u fnos-bridge -f        # 看日志
 ## 6. ESP32 侧烧录
 
 1. Arduino IDE 安装库：**U8g2**（by oliver）、**ArduinoJson 7.x**（by Benoit Blanchon）。
-2. 开发板选 **ESP32 Dev Module**（选错成 S3 会报 Wrong chip）。
+2. 开发板选 **ESP32C3 Dev Module**（若列表中没有此项，先在开发板管理器安装 **esp32 by Espressif Systems**，需 2.x 以上，否则没有 USB CDC On Boot 选项），并确认两项关键设置：
+   - **USB CDC On Boot: Enabled**（必须！不开则 Serial 走 UART0，收不到 NAS 数据，屏幕停在"等待NAS数据"）
+   - Flash Size: 4MB
 3. 打开 `ESP32_display.ino` 上传；卡住 Connecting 时按住 BOOT 直到写入开始。
 4. 首次编译慢（中文字体大）属正常；给 Windows Defender 加白名单可明显提速。
 5. 上传完成后，把 ESP32 从电脑拔下，插到 NAS 的 USB 口。
@@ -128,11 +133,12 @@ journalctl -u fnos-bridge -f        # 看日志
 | 屏幕乱码/不亮 | 检查 SDA/SCL 是否接反，地址 0x3C 换 0x3D 试试 |
 | 中文显示不了 | 确认用的是 U8g2 版草图，Adafruit GFX 字库不支持中文 |
 | 小数项显示 0 | `doc["x"] \\| 0` 对 double 会返回默认值，必须用 `doc["x"].as<float>()`（本版已处理） |
-| 屏幕卡在"等待NAS数据" | NAS 上 `cat /dev/ttyUSB0` 看有没有 JSON；没有则查服务日志 |
+| 屏幕卡在"等待NAS数据"（烧录成功） | 先查 USB CDC On Boot 是否 Enabled（见烧录章节）；再在 NAS 上 `cat /dev/ttyACM0` 看有没有 JSON；没有则查服务日志 |
+| NAS 上找不到 ttyUSB0 | C3 原生 USB 枚举为 `/dev/ttyACM0`（`ls /dev/ttyACM*` 查看），不是 ttyUSB0 |
+| IDE 串口监视器打不开端口 | 串口与 NAS 桥互斥：调试时先 `systemctl stop fnos-bridge`，完事再 `start` |
 | CPU 一直 0 | 首帧为 0 属正常；持续为 0 检查服务日志是否有报错 |
-| 温度显示 -- | 主板无 thermal_zone，无解（不影响其他项） |
 | 重启 NAS 后不显示 | 确认 systemd 服务 enable 了；脚本会等 ESP32 上电自动续上 |
-| 串口名漂移（ttyUSB0→1） | NAS 插了多个 USB 串口设备，服务里改用 `/dev/serial/by-id/xxx`（`ls /dev/serial/by-id/` 查看） |
+| 串口名漂移（ttyACM0→1） | NAS 插了多个 USB 串口设备，服务里改用 `/dev/serial/by-id/xxx`（`ls /dev/serial/by-id/` 查看） |
 
 ## 8. 文件清单
 
