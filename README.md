@@ -116,6 +116,31 @@ journalctl -u fnos-bridge -f        # 看日志
 
 脚本行为：串口不存在时循环等待（ESP32 没上电/被拔掉都不会退出）；写串口失败自动重开；日志同时写控制台和 `bridge.log`（每 10 条记 1 条，防止日志膨胀）。
 
+### 5.4 应用中心 fpk 安装（替代 systemd，推荐）
+
+不想 SSH 配 systemd 的话，可以把桥接做成 fnOS 应用中心的 app（`fpk/esp32-oled-bridge/`），装完后图形化改串口、点启动即可常驻，功能与 `fnos_bridge.py` 完全一致（数据协议不变，ESP32 固件无需改动），且**无需 pip 装 pyserial**（串口用 Python 标准库 termios 直写）。
+
+打包（Windows / fnOS / macOS 均可；fnOS 自带 fnpack，Windows 从 [fnpack 文档](https://developer.fnnas.com/docs/cli/fnpack/) 下载二进制放到 `PATH` 或仓库 `.tools/` 目录）：
+
+```bash
+cd fpk/esp32-oled-bridge
+./build.sh          # 产出 esp32-oled-bridge.fpk（已在本机 Windows 验证通过）
+```
+
+安装（二选一）：
+
+```bash
+appcenter-cli install-fpk esp32-oled-bridge.fpk   # 命令行直装（推荐，无需开设置）
+```
+
+或应用中心 → 设置 → 打开「手动安装应用」→ 选择 `esp32-oled-bridge.fpk`（该开关默认关闭，也可 `appcenter-cli manual-install enable` 打开）。
+
+安装向导里选串口（或填 `/dev/serial/by-id/` 自定义路径）→ 启动。之后改串口在**系统设置 → 应用设置**里改，保存后自动重启生效。
+
+应用启动后 **fnOS 桌面出现「ESP32 状态屏」图标**，点击在 fnOS 桌面窗口内打开状态页（8964 端口，客户端式窗口而非浏览器标签）：串口设备/打开状态（等待设备还是已打开，含错误信息）、推送统计（累计行数、最近发送时间）、最近发送的 JSON 内容、最近 60 条运行日志，2 秒自动刷新——不用 SSH 就能确认"有没有在发"。运行日志文件在应用 `var/bridge.log`。
+
+与 systemd 方式**二选一**（串口互斥，同时跑会互相干扰）。
+
 ## 6. ESP32 侧烧录
 
 1. Arduino IDE 安装库：**U8g2**（by oliver）、**ArduinoJson 7.x**（by Benoit Blanchon）。
@@ -144,7 +169,9 @@ journalctl -u fnos-bridge -f        # 看日志
 
 | 文件 | 用途 |
 | --- | --- |
-| `fnos_bridge.py` | NAS 侧桥接脚本（直读 /proc /sys，串口推送 + 文件日志） |
+| `fnos_bridge.py` | NAS 侧桥接脚本（直读 /proc /sys，串口推送 + 文件日志，systemd 部署用） |
+| `fpk/esp32-oled-bridge/` | fnOS 应用中心 fpk 包源码（图形化配置串口 + 启停，见 5.4） |
+| `fpk/tools/` | fpk 辅助脚本：图标生成、Windows 打包权限修正 |
 | `ESP32_display.ino` | ESP32 草图（U8g2 中文显示 + 超时离线提示） |
 | `方案说明.md` | 本文档 |
 

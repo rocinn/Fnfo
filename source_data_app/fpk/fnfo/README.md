@@ -1,0 +1,71 @@
+# esp32-oled-bridge（fnOS fpk 应用包源码）
+
+把仓库根目录 `fnos_bridge.py` 的功能包装成 fnOS 应用中心的 Native 应用：
+图形化选择串口、点启动即常驻、断连自动重连。数据协议与 ESP32 固件完全兼容，无需改动。
+
+应用启动后，**fnOS 桌面会出现「ESP32 状态屏」图标**，点击在 fnOS 桌面窗口内打开
+bridge 内置的状态页（8964 端口，内容铺满窗口宽度）：串口设备与打开状态、推送统计
+（累计行数/最近发送时间）、运行日志（最近 60 条，最新在最上，含周期性 TX 内容），
+页脚显示版本号（cmd/main 启动时从 manifest 提取注入），2 秒自动刷新。
+`upgrade_callback` 在升级后强制重启 bridge，避免残留旧版本进程。
+
+## 打包与安装
+
+```bash
+./build.sh                          # Windows / fnOS / macOS 均可，产出 esp32-oled-bridge.fpk
+appcenter-cli install-fpk esp32-oled-bridge.fpk
+```
+
+或：应用中心 → 设置 → 开启「手动安装应用」→ 上传 fpk 文件。
+
+fnpack 获取：fnOS 自带；Windows/macOS 从 <https://developer.fnnas.com/docs/cli/fnpack/> 下载，
+放入 `PATH`，或放到仓库根目录 `.tools/` 下（build.sh 会自动找到）。
+注意：Windows 上 fnpack 打包会丢失可执行位，build.sh 会调用
+`../tools/fix_fpk_modes.py` 修正 tar 内权限（需要本机有 python）。
+
+## 结构
+
+```
+manifest                 应用元信息（appname/version/display_name/依赖 python312 运行时；
+                         打包时 fnpack 会自动重排并追加 checksum）
+ICON.PNG / ICON_256.PNG  应用图标（由 ../tools/make_icons.py 生成，改图后重跑）
+config/privilege         run-as root（访问 /dev/ttyACM* 需要；个人手动安装可用，
+                         上架官方应用中心时受限制）
+config/resource          资源声明（本应用无 docker / 无数据共享，空 JSON）
+wizard/install           安装向导：串口下拉框 + 自定义路径输入框
+wizard/config            应用设置表单（同上）；config_init 会尽力把当前真实串口
+                         设备动态注入下拉框选项
+cmd/main                 生命周期管理 start/stop/status（pidfile + pgrep 兜底）
+cmd/install_init         安装前准备（无操作，fnpack 要求文件存在）
+cmd/install_callback     安装完成：落盘向导选择的串口，记录检测到的串口设备
+cmd/upgrade_*            升级前/后（保留 etc/var 数据，记日志）
+cmd/uninstall_*          卸载前/后（无操作，var 按系统默认保留）
+cmd/config_init          打开设置前：动态刷新下拉框（尽力而为，失败静默）
+cmd/config_callback      保存设置：更新配置并自动重启 bridge
+app/bridge.py            桥接守护进程（纯标准库 termios 串口，无需 pyserial），
+                         内嵌状态页 HTTP 服务（8964，标准库 http.server）
+app/scripts/app_helper.sh  cmd/* 共用：python 查找 / 配置落盘 / 串口探测
+app/ui/config            桌面入口声明（fnOS 生成桌面图标）。type=iframe：点击后
+                         在 fnOS 桌面窗口内加载状态页（桌面窗口模式），而非浏览器
+                         新标签页。title/port/icon 为硬编码值——实测部分 fnOS 版本
+                         不替换 {display_name}/{port} 变量，会导致桌面名称显示成
+                         entry key、点击无反应
+app/ui/images            桌面图标（由 ../tools/make_icons.py 一并生成，圆角纯黑底）
+```
+
+> 注：fnpack 1.2.3 要求 `cmd/` 下 9 个生命周期脚本（main + install/upgrade/uninstall/config
+> 的 init/callback）全部存在，缺一不可。manifest 声明 `service_port=8964` +
+> `desktop_uidir=ui` 后，桌面图标与状态页入口由 fnOS 自动生成。
+
+## 运行时数据流
+
+应用设置（下拉框）→ `etc/bridge.conf`（SERIAL_DEV=...）→ `cmd/main start`
+以 root 拉起 `app/bridge.py`（stderr/stdout 重定向到 `var/bridge.log`）→
+每秒一行 JSON 写串口 → ESP32 OLED 刷新。串口拔掉自动重连，进程永不退出。
+
+bridge 同时在 8964 端口提供状态页（`/` 页面 + `/api/status` JSON），
+桌面图标即指向该页；端口被占用时仅记日志，不影响串口推送。
+
+## 与 systemd 方式的关系
+
+二选一（串口互斥）。本包不依赖仓库根目录的 `fnos_bridge.py`，两者可独立使用。

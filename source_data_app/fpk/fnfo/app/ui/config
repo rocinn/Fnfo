@@ -1,0 +1,13 @@
+{
+  ".url": {
+    "esp32-oled-bridge.Application": {
+      "title": "ESP32 状态屏",
+      "icon": "images/icon_64.png",
+      "type": "iframe",
+      "protocol": "http",
+      "port": "8964",
+      "url": "/",
+      "allUsers": false
+    }
+  }
+}

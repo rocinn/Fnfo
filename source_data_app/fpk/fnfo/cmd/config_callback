@@ -1,0 +1,24 @@
+#!/bin/bash
+# 配置变更（应用设置里改了串口）：更新配置文件；应用在运行中则自动重启使其生效。
+# 注意：本脚本没有 TRIM_TEMP_LOGFILE，出错信息写入 info.log。
+set -u
+
+CMD_DIR="$(cd "$(dirname "$0")" && pwd)"
+. "${TRIM_APPDEST}/scripts/app_helper.sh"
+
+log_msg() {
+    mkdir -p "${TRIM_PKGVAR}"
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${TRIM_PKGVAR}/info.log"
+}
+
+update_conf
+log_msg "config_callback: 串口配置已更新为 $(cat "${TRIM_PKGETC}/bridge.conf" 2>/dev/null)"
+
+# 运行中则重启加载新配置；未运行则保持停止状态（下次启动自然生效）
+if "${CMD_DIR}/main" status; then
+    "${CMD_DIR}/main" stop
+    "${CMD_DIR}/main" start \
+        || log_msg "config_callback: 重启 bridge 失败，请查看 ${TRIM_PKGVAR}/bridge.log"
+fi
+
+exit 0

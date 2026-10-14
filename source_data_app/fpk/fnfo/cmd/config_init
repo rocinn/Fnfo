@@ -1,0 +1,55 @@
+#!/bin/bash
+# 打开「应用设置」前，尽力把系统当前真实存在的串口设备注入向导下拉框选项。
+# 纯属增强：失败时静默跳过，保留打包时的静态选项，不影响任何功能。
+set -u
+
+WIZ_DIR="$(dirname "${TRIM_APPDEST}")/wizard"
+[ -f "${WIZ_DIR}/config" ] || exit 0
+
+PY=""
+for c in /var/apps/python312/target/bin/python3 python3 /usr/bin/python3; do
+    if command -v "${c}" >/dev/null 2>&1; then PY="${c}"; break; fi
+done
+[ -n "${PY}" ] || exit 0
+
+"${PY}" - "${WIZ_DIR}/config" <<'PYEOF' >/dev/null 2>&1 || true
+import glob, json, os, sys, tempfile
+
+path = sys.argv[1]
+ports = sorted(set(glob.glob("/dev/ttyACM*") + glob.glob("/dev/ttyUSB*")
+                   + glob.glob("/dev/serial/by-id/*")))
+ports = [p for p in ports if os.path.exists(p)]
+if not ports:
+    sys.exit(0)
+
+with open(path, encoding="utf-8") as f:
+    data = json.load(f)
+
+changed = False
+for step in data if isinstance(data, list) else []:
+    for item in step.get("items", []):
+        if item.get("type") != "select" or item.get("field") != "wizard_serial_dev":
+            continue
+        have = {o.get("value") for o in item.get("options", [])}
+        add = [p for p in ports if p not in have]
+        if add:
+            # 真实设备排前面，静态兜底选项保留在后面
+            item["options"] = [{"label": p, "value": p} for p in add] + item.get("options", [])
+            changed = True
+
+if not changed:
+    sys.exit(0)
+
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
+try:
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+except Exception:
+    try:
+        os.unlink(tmp)
+    except OSError:
+        pass
+PYEOF
+
+exit 0

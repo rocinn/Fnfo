@@ -1,0 +1,7 @@
+{
+  "defaults": {
+    "run-as": "root"
+  },
+  "username": "esp32-oled-bridge",
+  "groupname": "esp32-oled-bridge"
+}

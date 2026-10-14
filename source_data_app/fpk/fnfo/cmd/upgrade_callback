@@ -1,0 +1,27 @@
+#!/bin/bash
+# 升级完成：保留原配置（etc/bridge.conf 不随包覆盖），并强制重启 bridge——
+# 确保运行的始终是新版本代码，而不是升级前残留的旧进程。
+set -u
+
+CMD_DIR="$(cd "$(dirname "$0")" && pwd)"
+. "${TRIM_APPDEST}/scripts/app_helper.sh"
+
+update_conf
+
+log_msg() {
+    mkdir -p "${TRIM_PKGVAR}"
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${TRIM_PKGVAR}/info.log"
+}
+
+log_msg "upgrade_callback: 升级完成，当前配置: $(cat "${TRIM_PKGETC}/bridge.conf" 2>/dev/null)"
+
+# 无论系统是否已重启应用，都停止后重新拉起（start 对已在运行的进程是幂等的，
+# 但为了确保换到新代码，这里总是先 stop 再 start）
+"${CMD_DIR}/main" stop
+if "${CMD_DIR}/main" start; then
+    log_msg "upgrade_callback: bridge 已以新版本重启"
+else
+    log_msg "upgrade_callback: bridge 重启失败，请查看 ${TRIM_PKGVAR}/bridge.log"
+fi
+
+exit 0

@@ -1,0 +1,21 @@
+#!/bin/bash
+# 安装完成：落盘向导选择的串口，并记录当前检测到的串口设备（便于排障）
+set -u
+
+. "${TRIM_APPDEST}/scripts/app_helper.sh"
+
+update_conf
+
+log_msg() {
+    mkdir -p "${TRIM_PKGVAR}"
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${TRIM_PKGVAR}/info.log"
+}
+
+{
+    echo "install_callback: 当前检测到的串口设备："
+    detect_serial_ports | sed 's/^/  /'
+    echo "已写入配置: $(cat "${TRIM_PKGETC}/bridge.conf" 2>/dev/null)"
+    echo "提示: 到应用中心启动本应用后，bridge 即开始向串口推送数据。"
+} >> "${TRIM_PKGVAR}/info.log" 2>/dev/null
+
+exit 0

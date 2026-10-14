@@ -1,0 +1,116 @@
+#!/bin/bash
+# ESP32 状态屏 bridge —— 生命周期管理（start / stop / status）
+# 退出码约定：0 成功；1 失败；3 状态检查未运行
+set -u
+
+LOG_FILE="${TRIM_PKGVAR}/info.log"
+RUN_LOG="${TRIM_PKGVAR}/bridge.log"
+PID_FILE="${TRIM_PKGVAR}/bridge.pid"
+CONF_FILE="${TRIM_PKGETC}/bridge.conf"
+
+. "${TRIM_APPDEST}/scripts/app_helper.sh"
+
+log_msg() {
+    mkdir -p "${TRIM_PKGVAR}"
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${LOG_FILE}"
+}
+
+check_process() {
+    local pid="$1"
+    [ -n "${pid}" ] || return 1
+    kill -0 "${pid}" 2>/dev/null || return 1
+    tr -d '\0' < "/proc/${pid}/cmdline" 2>/dev/null | grep -q "bridge.py"
+}
+
+status_check() {
+    local pid=""
+    if [ -f "${PID_FILE}" ]; then
+        pid="$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')"
+        if check_process "${pid}"; then
+            return 0
+        fi
+        rm -f "${PID_FILE}"
+    fi
+    # pidfile 丢失 / 失效但进程仍在：找回并重建 pidfile
+    pid="$(pgrep -f "${TRIM_APPDEST}/bridge.py" 2>/dev/null | head -n 1)"
+    if [ -n "${pid}" ] && check_process "${pid}"; then
+        printf '%s\n' "${pid}" > "${PID_FILE}"
+        return 0
+    fi
+    return 1
+}
+
+start_process() {
+    if status_check; then
+        log_msg "bridge 已在运行，跳过启动"
+        return 0
+    fi
+    update_conf
+    . "${CONF_FILE}" 2>/dev/null || true
+    SERIAL_DEV="${SERIAL_DEV:-/dev/ttyACM0}"
+
+    local py
+    py="$(find_python)"
+    if [ -z "${py}" ]; then
+        echo "未找到可用的 python3（python312 运行时未安装？）" >> "${TRIM_TEMP_LOGFILE:-/dev/null}"
+        log_msg "start failed: 找不到 python3"
+        return 1
+    fi
+
+    [ -e "${SERIAL_DEV}" ] || log_msg "提示: 串口 ${SERIAL_DEV} 当前不存在，bridge 将等待设备接入"
+    mkdir -p "${TRIM_PKGVAR}"
+    APPVER="$(read_app_version)"
+    log_msg "bridge 启动: 版本=${APPVER:-unknown} appdest=${TRIM_APPDEST}"
+    SERIAL_DEV="${SERIAL_DEV}" BRIDGE_VERSION="${APPVER:-unknown}" \
+        nohup "${py}" -u "${TRIM_APPDEST}/bridge.py" >> "${RUN_LOG}" 2>&1 &
+    printf '%s\n' "$!" > "${PID_FILE}"
+    sleep 1
+
+    if status_check; then
+        log_msg "bridge started: pid=$(cat "${PID_FILE}") serial=${SERIAL_DEV}"
+        return 0
+    fi
+    {
+        echo "bridge 进程启动后立即退出，日志尾部如下："
+        tail -n 20 "${RUN_LOG}" 2>/dev/null
+    } >> "${TRIM_TEMP_LOGFILE:-/dev/null}"
+    log_msg "start failed: 进程启动后立即退出"
+    return 1
+}
+
+stop_process() {
+    log_msg "正在停止 bridge ..."
+    local pid=""
+    if [ -f "${PID_FILE}" ]; then
+        pid="$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')"
+    fi
+    if ! check_process "${pid}"; then
+        pid="$(pgrep -f "${TRIM_APPDEST}/bridge.py" 2>/dev/null | head -n 1)"
+    fi
+    if ! check_process "${pid}"; then
+        rm -f "${PID_FILE}"
+        log_msg "bridge 未在运行"
+        return 0
+    fi
+
+    kill -TERM "${pid}" >> "${LOG_FILE}" 2>&1
+    local count=0
+    while check_process "${pid}" && [ "${count}" -lt 10 ]; do
+        sleep 1
+        count=$((count + 1))
+    done
+    if check_process "${pid}"; then
+        kill -KILL "${pid}" >> "${LOG_FILE}" 2>&1
+        sleep 1
+    fi
+    rm -f "${PID_FILE}"
+    log_msg "bridge 已停止"
+    return 0
+}
+
+case "${1:-}" in
+    start)  start_process ;;
+    stop)   stop_process ;;
+    status) status_check && exit 0 || exit 3 ;;
+    *)      exit 1 ;;
+esac
