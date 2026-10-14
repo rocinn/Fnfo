@@ -14,8 +14,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # action 源指向 gitea.com 镜像：runner 所在网络访问 github.com 不稳定
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: https://gitea.com/actions/checkout@v4
 
       - name: Install fnpack
         run: |
@@ -43,7 +44,7 @@ jobs:
           echo "fpk tar 完整性 OK"
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v3
+        uses: https://gitea.com/actions/upload-artifact@v3
         with:
           name: esp32-oled-bridge-v${{ env.VER }}
           path: fpk/esp32-oled-bridge/esp32-oled-bridge-v${{ env.VER }}.fpk
