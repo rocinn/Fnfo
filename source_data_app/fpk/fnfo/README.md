@@ -23,6 +23,14 @@ fnpack 获取：fnOS 自带；Windows/macOS 从 <https://developer.fnnas.com/doc
 注意：Windows 上 fnpack 打包会丢失可执行位，build.sh 会调用
 `../tools/fix_fpk_modes.py` 修正 tar 内权限（需要本机有 python）。
 
+## CI 自动构建（Gitea Actions）
+
+仓库带 `.gitea/workflows/build-fpk.yml`：**推送 `fpk-*` 标签**（如
+`git tag fpk-v1.1.7 && git push origin fpk-v1.1.7`）才触发构建，产出 fpk
+并创建 Release 挂为附件（NAS 上直接下载、应用中心手动安装）；平时 push 分支
+不构建，Actions 页面也可手动触发（仅产 Artifacts，不发 Release）。前提是
+Gitea 开启 Actions 并注册了 act_runner（runner 以 Docker 容器方式运行即可）。
+
 ## 结构
 
 ```
