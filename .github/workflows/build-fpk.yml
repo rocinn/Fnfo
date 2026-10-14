@@ -50,19 +50,21 @@ jobs:
           path: fpk/esp32-oled-bridge/esp32-oled-bridge-v${{ env.VER }}.fpk
           if-no-files-found: error
 
+      # GITEA_TOKEN 无软件包写权限（Gitea 官方限制），需在仓库设置里配置 PACKAGES_TOKEN（PAT，含 package:write）
       - name: Publish to Packages (软件包模块)
         env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TOKEN: ${{ secrets.PACKAGES_TOKEN }}
         run: |
           API="${GITHUB_SERVER_URL}/api/packages"
           OWNER="${GITHUB_REPOSITORY%/*}"
           FPK="fpk/esp32-oled-bridge/esp32-oled-bridge-v${VER}.fpk"
-          curl -sf -X PUT \
+          HTTP=$(curl -s -o /tmp/pub-resp.txt -w '%{http_code}' -X PUT \
             "${API}/${OWNER}/generic/esp32-oled-bridge/${VER}/esp32-oled-bridge-v${VER}.fpk?overwrite=true" \
             -H "Authorization: token ${TOKEN}" \
             -H "Content-Type: application/octet-stream" \
-            --data-binary "@${FPK}"
-          echo "软件包已发布：esp32-oled-bridge v${VER}"
+            --data-binary "@${FPK}")
+          echo "HTTP ${HTTP} $(cat /tmp/pub-resp.txt)"
+          case "${HTTP}" in 2*) echo "软件包已发布：esp32-oled-bridge v${VER}";; *) exit 1;; esac
 
       - name: Create release and attach fpk (tags only)
         if: startsWith(github.ref, 'refs/tags/')
