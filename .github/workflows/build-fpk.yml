@@ -8,6 +8,7 @@ name: build-fpk
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   build:
@@ -27,35 +28,48 @@ jobs:
         run: |
           cd fpk/esp32-oled-bridge
           bash build.sh
-          ls -l esp32-oled-bridge.fpk
+
+      - name: Rename with version
+        run: |
+          VER=$(sed -n 's/^version[^=]*= *//p' fpk/esp32-oled-bridge/manifest | tr -d ' \r')
+          cd fpk/esp32-oled-bridge
+          mv esp32-oled-bridge.fpk "esp32-oled-bridge-v${VER}.fpk"
+          ls -l "esp32-oled-bridge-v${VER}.fpk"
+          echo "VER=${VER}" >> "$GITHUB_ENV"
 
       - name: Smoke check
         run: |
-          tar -tzf fpk/esp32-oled-bridge/esp32-oled-bridge.fpk > /dev/null
+          tar -tzf "fpk/esp32-oled-bridge/esp32-oled-bridge-v${VER}.fpk" > /dev/null
           echo "fpk tar 完整性 OK"
-
-      - name: Get version
-        id: ver
-        run: |
-          VER=$(sed -n 's/^version[^=]*= *//p' fpk/esp32-oled-bridge/manifest | tr -d ' \r')
-          echo "version=${VER}" >> "$GITHUB_OUTPUT"
-          echo "manifest version: ${VER}"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v3
         with:
-          name: esp32-oled-bridge-v${{ steps.ver.outputs.version }}
-          path: fpk/esp32-oled-bridge/esp32-oled-bridge.fpk
+          name: esp32-oled-bridge-v${{ env.VER }}
+          path: fpk/esp32-oled-bridge/esp32-oled-bridge-v${{ env.VER }}.fpk
           if-no-files-found: error
+
+      - name: Publish to Packages (软件包模块)
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          API="${GITHUB_SERVER_URL}/api/packages"
+          OWNER="${GITHUB_REPOSITORY%/*}"
+          FPK="fpk/esp32-oled-bridge/esp32-oled-bridge-v${VER}.fpk"
+          curl -sf -X PUT \
+            "${API}/${OWNER}/generic/esp32-oled-bridge/${VER}/esp32-oled-bridge-v${VER}.fpk?overwrite=true" \
+            -H "Authorization: token ${TOKEN}" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary "@${FPK}"
+          echo "软件包已发布：esp32-oled-bridge v${VER}"
 
       - name: Create release and attach fpk (tags only)
         if: startsWith(github.ref, 'refs/tags/')
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VER: ${{ steps.ver.outputs.version }}
         run: |
           TAG="${GITHUB_REF##*/}"
-          FPK="fpk/esp32-oled-bridge/esp32-oled-bridge.fpk"
+          FPK="fpk/esp32-oled-bridge/esp32-oled-bridge-v${VER}.fpk"
           API="${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}"
           AUTH="Authorization: token ${TOKEN}"
 
