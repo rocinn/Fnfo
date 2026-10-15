@@ -1,30 +1,67 @@
 /*
- * fnOS 状态显示屏 —— 组合变体：机器人等待动画 + 分区卡片数据页
- * 等待/离线：像素小机器人（天线灯闪 + 眨眼）
- * 数据页：IP 框形置顶（视觉主体），CPU / 内存 左右分区大数字，底部反白页脚放运行时间
+ * fnOS 状态显示屏 —— 组合变体：机器人等待动画 + 分区卡片数据页（0.96 寸彩屏版）
+ * 屏幕：0.96 寸 TFT ST7735S，80x160（横向使用 160x80），4 线 SPI，8 针
+ * 等待/离线：像素小机器人（天线红灯闪 + 眨眼）
+ * 数据页：顶部蓝底 IP 横条（视觉主体），中部白底卡片区放 CPU / 内存（标签与数值同行、条内居中），底部深色页脚放运行时间
  *
- * 硬件接线（OLED -> ESP32-C3 Super Mini）:
- *   GND -> GND
- *   VCC -> 3V3
- *   SCL -> GPIO9
- *   SDA -> GPIO8
+ * 硬件接线（彩屏 8 针 -> ESP32-C3 Super Mini）:
+ *   GND -> GND       VCC -> 3V3
+ *   SCL -> GPIO9     SDA -> GPIO8      （与 OLED 版相同的两根线）
+ *   RES -> GPIO10    DC  -> GPIO4      CS  -> GPIO5
+ *   BLK -> 3V3（背光常亮）
+ *
+ * 显示微调（烧录后画面不对再改）:
+ *   画面整体偏移/卷边 -> 调 TFT_COL_OFFSET / TFT_ROW_OFFSET（不同批次常见 0/1/24/26）
+ *   红蓝颜色对调     -> TFT_BGR 改 false
+ *   画面上下颠倒     -> 旋转参数 3 改 1
+ *   花屏/雪花点      -> setup 里 SPI 频率 40000000 降到 20000000
  *
  * 烧录注意: 开发板选 ESP32C3 Dev Module，USB CDC On Boot 必须 Enabled
  *          （新 sketch 文件夹的板卡设置是独立的，烧前务必检查这一项！），
  *          否则 Serial 走 UART0，收不到 NAS 数据。
  *
- * 依赖库: U8g2 (by oliver)、ArduinoJson 7.x (by Benoit Blanchon)
+ * 依赖库:
+ *   GFX Library for Arduino (by moononournation) —— ST7735 彩屏驱动 + Canvas 帧缓冲
+ *   U8g2 (by oliver)                            —— 仅取其中文字库数据（wqy/数字字体）
+ *   ArduinoJson 7.x (by Benoit Blanchon)
  */
 
+#include <U8g2lib.h>                    // 只用字体数据；Arduino_GFX 探测到它会自动开启 U8g2 字体支持
+#include <Arduino_GFX_Library.h>
 #include <ArduinoJson.h>
-#include <U8g2lib.h>
-#include <Wire.h>
 
-// C3 Super Mini 板载丝印 SDA=8 / SCL=9；经典 ESP32 Dev Board 为 SDA=21 / SCL=22
-#define OLED_SDA 8
-#define OLED_SCL 9
+// ---- 引脚 ----
+#define TFT_SCK   9                     // 屏丝印 SCL
+#define TFT_MOSI  8                     // 屏丝印 SDA
+#define TFT_CS    5
+#define TFT_DC    4
+#define TFT_RST   10
+// 屏 BLK（背光）接 3V3 常亮，不占引脚
 
-U8G2_SSD1306_128X64_NONAME_F_HW_I2C display(U8G2_R0, U8X8_PIN_NONE);
+// ---- 面板参数 ----
+#define TFT_COL_OFFSET 26               // 绿板 ST7735S 典型值，画面偏移时先调这里
+#define TFT_ROW_OFFSET 1
+#define TFT_BGR        true             // 红蓝对调时改 false
+
+// RGB565 主题色
+#define COL565(r, g, b) ((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3))
+const uint16_t COL_BG     = COL565(10, 12, 20);       // 近黑底
+const uint16_t COL_HEADBG = COL565(28, 84, 187);      // 顶栏蓝
+const uint16_t COL_FOOTBG = COL565(42, 48, 60);       // 页脚深灰
+const uint16_t COL_WHITE  = COL565(238, 242, 248);
+const uint16_t COL_GREY   = COL565(140, 148, 160);    // 标签/机器人轮廓灰
+const uint16_t COL_CPU    = COL565(28, 152, 84);     // CPU 绿（中区白底上用深绿保证对比）
+const uint16_t COL_MEM    = COL565(230, 120, 30);    // 内存橙（白底上同样加深）
+const uint16_t COL_LABEL  = COL565(98, 106, 118);    // 白底上的标签深灰
+const uint16_t COL_DIV    = COL565(212, 216, 222);   // 白底上的中缝分隔线
+const uint16_t COL_EYE    = COL565(92, 216, 232);     // 机器人眼睛青
+const uint16_t COL_LAMP   = COL565(255, 84, 84);      // 天线灯红
+
+Arduino_DataBus *bus = new Arduino_HWSPI(TFT_DC, TFT_CS, TFT_SCK, TFT_MOSI);
+Arduino_GFX *gfx = new Arduino_ST7735(bus, TFT_RST, 3 /* 横屏 160x80；颠倒改 1 */, false,
+                                      80, 160, TFT_COL_OFFSET, TFT_ROW_OFFSET,
+                                      TFT_COL_OFFSET, TFT_ROW_OFFSET, TFT_BGR);
+Arduino_Canvas *canvas = new Arduino_Canvas(160, 80, gfx);   // 整帧缓冲，避免直接刷屏闪烁
 
 String ip = "--", upStr = "--", cpuS = "--", memS = "--";
 bool online = false;
@@ -36,9 +73,9 @@ const unsigned long FRAME_MS = 50;            // 动画帧间隔（毫秒）
 
 void setup() {
   Serial.begin(115200);
-  Wire.begin(OLED_SDA, OLED_SCL);
-  display.begin();
-  display.enableUTF8Print();
+  gfx->begin(40000000);
+  canvas->begin();                            // 分配 160x80 帧缓冲（约 25KB）
+  canvas->setUTF8Print(true);                 // 中文按 UTF-8 解码（库默认关闭）
   drawIdle(0, "等待NAS数据");
 }
 
@@ -79,83 +116,89 @@ void parseLine(String line) {
   draw();
 }
 
-// 在 [x0, x0+w) 区间内以当前字体水平居中打印（y 为基线）
-// 中文必须用 getUTF8Width，getStrWidth 不解码 UTF-8
-void centerTextIn(String s, int x0, int w, int y) {
-  int x = x0 + (w - display.getUTF8Width(s.c_str())) / 2;
+// 在 [x0, x0+w) 水平居中，并垂直居中于 [y0, y0+h)（当前字体）
+// Arduino_GFX 的 U8g2 字体同样以基线为 y，但没有 getAscent/getDescent；
+// 用 y=100 作探针跑一次 getTextBounds：by 为文本框顶，(100-by) 即框顶到基线的距离
+void centerTextIn(String s, int x0, int w, int y0, int h) {
+  int16_t bx, by;
+  uint16_t bw, bh;
+  canvas->getTextBounds(s.c_str(), 0, 100, &bx, &by, &bw, &bh);
+  int x = x0 + (w - (int)bw) / 2;
   if (x < x0) x = x0;
-  display.setCursor(x, y);
-  display.print(s);
-}
-
-// 右对齐打印（当前字体，xEnd 为右边界，y 为基线）
-void printRightAnchored(String s, int xEnd, int y) {
-  int x = xEnd - display.getUTF8Width(s.c_str());
-  if (x < 0) x = 0;
-  display.setCursor(x, y);
-  display.print(s);
+  canvas->setCursor(x, y0 + (h - (int)bh) / 2 + (100 - by));
+  canvas->print(s);
 }
 
 void draw() {
-  display.clearBuffer();
-
   if (!online) {                            // 数据在线时的瞬时状态由 loop 的动画接管
     drawIdle(millis(), everOnline ? "NAS离线，重连中" : "等待NAS数据");
     return;
   }
 
-  // ---- 顶部：IP 框形置顶（框高 21px；宽度自适应字号） ----
-  display.drawFrame(0, 0, 128, 21);
-  display.setFont(u8g2_font_9x15B_tf);
-  if (display.getUTF8Width(ip.c_str()) > 124)    // 最长 IPv4=15 字符需 135px 放不下大字
-    display.setFont(u8g2_font_7x14B_tf);         // 自动降号：7x14B 15 字符=105px 稳放下
-  int a = display.getAscent(), d = display.getDescent();
-  centerTextIn(ip, 0, 128, (21 + a - d) / 2 - 2);  // -2：数字无下降部，光学上移修正
+  canvas->fillScreen(COL_BG);
 
-  // ---- 中部：左右分区单行（小标签+中号数字共用基线） ----
-  display.drawVLine(64, 23, 26);                 // 竖分隔线
-  display.setFont(u8g2_font_7x14B_tf);           // 数值用中号粗体（9x15B 偏大）
-  int va = display.getAscent(), vd = display.getDescent();
-  int base = 22 + (28 + va - vd) / 2;            // 中区(22..49)内按数值度量垂直居中
+  // ---- 顶栏（0..23）：蓝底白字 IP（10x20 大号，15 字符 x 10px = 150 仍放得下） ----
+  canvas->fillRect(0, 0, 160, 24, COL_HEADBG);
+  canvas->setFont(u8g2_font_10x20_tf);
+  canvas->setTextColor(COL_WHITE);
+  centerTextIn(ip, 0, 160, 0, 19);          // 居中区取 0..19：墨迹整体上提约 4px
 
-  display.setFont(u8g2_font_wqy12_t_gb2312a);
-  display.setCursor(6, base);  display.print("CPU");
-  display.setCursor(70, base); display.print("内存");   // 离中线分隔线留 6px
+  // ---- 中区（24..58）：白底卡片横条，CPU / 内存 左右分区，标签+数值同行，条内上下居中 ----
+  canvas->fillRect(0, 24, 160, 35, COL_WHITE);
+  canvas->drawFastVLine(80, 29, 25, COL_DIV);
+  canvas->setFont(u8g2_font_9x18B_tf);      // 先探数值墨迹定基线（数值墨迹在 24..58 垂直居中）
+  int16_t bx, by; uint16_t bw, bh;
+  canvas->getTextBounds(cpuS.c_str(), 0, 100, &bx, &by, &bw, &bh);
+  int cpuW = bw;
+  int base = 20 + (35 - (int)bh) / 2 + (100 - by);
+  canvas->getTextBounds(memS.c_str(), 0, 100, &bx, &by, &bw, &bh);
 
-  display.setFont(u8g2_font_7x14B_tf);
-  printRightAnchored(cpuS, 58, base);
-  printRightAnchored(memS, 124, base);
+  canvas->setFont(u8g2_font_wqy14_t_gb2312a);
+  canvas->setTextColor(COL_LABEL);
+  canvas->setCursor(10, base);  canvas->print("CPU");
+  canvas->setCursor(88, base);  canvas->print("内存");
 
-  // ---- 底部：反白页脚放运行时间 ----
-  display.drawBox(0, 50, 128, 14);
-  display.setDrawColor(0);                       // 反白：黑字打在白带上
-  display.setFont(u8g2_font_wqy12_t_gb2312a);
-  a = display.getAscent(); d = display.getDescent();
-  centerTextIn("已运行 " + upStr, 0, 128, 50 + (14 + a - d) / 2);
-  display.setDrawColor(1);
-  display.sendBuffer();
+  canvas->setFont(u8g2_font_9x18B_tf);
+  canvas->setTextColor(COL_CPU);
+  canvas->setCursor(76 - cpuW, base);  canvas->print(cpuS);  // 数值右对齐到分区内侧
+  canvas->setTextColor(COL_MEM);
+  canvas->setCursor(156 - bw, base);   canvas->print(memS);  // 此处 bw 已是内存宽度
+
+  // ---- 页脚（59..79）：深灰条铺满到底边，文字按可见底边（约 77）居中 ----
+  // 该面板旋转 3 方向的窗口映射比可视区域多出 1~2px，逻辑 79 行会被切掉一点，
+  // 故色块照画到 79（保证是纯色被裁切、不会露白），文字居中区收在 59..77。
+  canvas->fillRect(0, 59, 160, 21, COL_FOOTBG);
+  canvas->setFont(u8g2_font_wqy14_t_gb2312a);
+  canvas->setTextColor(COL_WHITE);
+  centerTextIn("已运行 " + upStr, 0, 160, 57, 18);
+
+  canvas->flush();
 }
 
 // ---- 等待动画：像素小机器人 ----------------------------------------------
-// 天线灯 0.9 秒周期闪烁（3x3 对杆严格对称）；眼睛每 2.4 秒眨 160ms（相位错开 0.7 秒）
+// 天线红灯 0.9 秒周期闪烁；眼睛每 2.4 秒眨 160ms（相位错开 0.7 秒）
+// 所有部件以 x=79.5 严格轴对称：杆 2px 居中，灯 6x6 正压杆上（不偏左右）
+// 机器人占 0..62 区上中部（光学居中略上提），提示语放底部信息条（与数据页页脚同款）
 void drawIdle(unsigned long t, const char* msg) {
-  display.clearBuffer();
+  canvas->fillScreen(COL_BG);
 
-  display.drawLine(64, 8, 64, 13);                        // 天线杆
-  if ((t % 900) < 450) display.drawBox(63, 5, 3, 3);     // 天线灯闪烁
-  display.drawFrame(48, 13, 32, 22);                      // 方脑袋
+  canvas->fillRect(79, 18, 2, 5, COL_GREY);               // 天线杆（2px 宽，中心 79.5）
+  if ((t % 900) < 450) canvas->fillRect(77, 12, 6, 6, COL_LAMP);  // 天线红灯闪烁
+  canvas->drawRect(60, 23, 40, 26, COL_GREY);             // 方脑袋（60..99, 23..48）
 
   bool blink = ((t + 700) % 2400) < 160;
   if (blink) {
-    display.drawBox(55, 19, 5, 1);                        // 眨眼：两条横线
-    display.drawBox(68, 19, 5, 1);
+    canvas->fillRect(68, 32, 7, 2, COL_EYE);              // 眨眼：两条横线
+    canvas->fillRect(85, 32, 7, 2, COL_EYE);
   } else {
-    display.drawBox(56, 17, 4, 4);                        // 睁眼：方块瞳孔
-    display.drawBox(68, 17, 4, 4);
+    canvas->fillRect(69, 30, 6, 6, COL_EYE);              // 睁眼：方块瞳孔
+    canvas->fillRect(85, 30, 6, 6, COL_EYE);
   }
-  display.drawBox(58, 29, 12, 1);                         // 嘴
+  canvas->fillRect(73, 42, 14, 2, COL_GREY);              // 嘴
 
-  display.setFont(u8g2_font_wqy12_t_gb2312a);
-  centerTextIn(msg, 0, 128, 57);
-  display.sendBuffer();
+  canvas->fillRect(0, 59, 160, 21, COL_FOOTBG);           // 底部信息条铺满到底边（裁切部分为纯色）
+  canvas->setFont(u8g2_font_wqy14_t_gb2312a);
+  canvas->setTextColor(COL_WHITE);
+  centerTextIn(msg, 0, 160, 57, 18);                      // 文字按可见底边(≈77)上下居中
+  canvas->flush();
 }

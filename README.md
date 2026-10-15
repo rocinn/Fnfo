@@ -1,15 +1,15 @@
-# fnOS 状态显示屏方案（ESP32-C3 Super Mini + 0.96 寸 OLED，USB 串口直连版）
+# fnOS 状态显示屏方案（ESP32-C3 Super Mini + 0.96 寸彩屏，USB 串口直连版）
 
 ## 1. 方案概述
 
-在 fnOS NAS 上插一块 ESP32-C3 Super Mini 开发板 + 0.96 寸 I2C OLED 小屏，实时显示 NAS 的 IP 地址、CPU/内存占用、CPU 温度、运行时间、网络速度和当前时间。
+在 fnOS NAS 上插一块 ESP32-C3 Super Mini 开发板 + 0.96 寸 SPI 彩屏小屏（ST7735S），实时显示 NAS 的 IP 地址、CPU/内存占用、CPU 温度、运行时间、网络速度和当前时间。
 
 ```javascript
-┌────────────┐   USB线(供电+数据)   ┌──────────────┐   I2C   ┌────────┐
-│  fnOS NAS  │ ───────────────────► │    ESP32     │ ──────► │  OLED  │
-│            │   串口115200         │  读JSON刷新  │         │ 128x64 │
-│ bridge脚本 │   每1秒一行JSON      │              │         │        │
-└────────────┘                      └──────────────┘         └────────┘
+┌────────────┐   USB线(供电+数据)   ┌──────────────┐   SPI   ┌──────────────┐
+│  fnOS NAS  │ ───────────────────► │    ESP32     │ ──────► │ 0.96寸 彩色TFT│
+│            │   串口115200         │  读JSON刷新  │         │ ST7735S 160x80│
+│ bridge脚本 │   每1秒一行JSON      │              │         │              │
+└────────────┘                      └──────────────┘         └──────────────┘
 ```
 
 **为什么不走 fnOS API**：fnOS 内部接口是 WebSocket + RSA/AES 加密协议，且开启两步验证后程序登录受限。本方案直接读取 Linux 的 `/proc`、`/sys`，零依赖、零账号、抗协议升级。
@@ -21,32 +21,35 @@
 | 物品 | 说明 |
 | --- | --- |
 | ESP32-C3 Super Mini | 开发板，原生 USB（无外挂串口芯片） |
-| 0.96 寸 I2C OLED | 4 针 SSD1306/SSD1315，128×64 |
+| 0.96 寸 SPI 彩屏 | 8 针 ST7735S，80×160（横向使用），4 线 SPI，65K 色 |
 | USB 数据线 | 连 NAS USB 口，建议 2 米内 |
 
-### OLED 接线（与烧录时一致）
+### 彩屏接线（与烧录时一致）
 
-| OLED | ESP32-C3 Super Mini |
+| 彩屏 | ESP32-C3 Super Mini |
 | --- | --- |
 | GND | GND |
 | VCC | 3V3 |
 | SCL | GPIO9 |
 | SDA | GPIO8 |
+| RES | GPIO10 |
+| DC | GPIO4 |
+| CS | GPIO5 |
+| BLK | 3V3（背光常亮） |
 
-> 注：GPIO8 兼板载蓝色 LED、GPIO9 兼 BOOT 按键，请勿另作他用。
+> 注：GPIO8 兼板载蓝色 LED、GPIO9 兼 BOOT 按键，请勿另作他用。SCL/SDA 与 OLED 版接线相同，可直接换屏。
 
 ## 3. 屏幕布局
 
 ```text
-  CPU 5%   内存 16%
- ────────────────────
-    192.168.5.135     ← 9x15 粗体居中，视觉主体
- ────────────────────
-   已运行 9天14时
+ ▓▓▓▓▓▓ 192.168.5.135 ▓▓▓▓▓▓   ← 蓝底白字横条，视觉主体
+░ CPU     5% ░│░ 内存     16% ░ ← 白底卡片区：标签灰字 + 彩色数值，同行、条内居中
+ ▓▓▓▓▓ 已运行 9天14时 ▓▓▓▓▓   ← 深灰页脚条
 ```
 
-- 仅显示 IP / CPU / 内存 / 运行时间；IP 大字居中，上下细线分隔
-- 超过 3 秒无数据显示"NAS离线，重连中..."（居中）
+- 显示 IP / CPU / 内存 / 运行时间；IP 大字置于顶部蓝条
+- 无数据时播放像素机器人等待动画（天线红灯闪 + 眨眼）
+- 超过 3 秒无数据切回机器人动画并提示"NAS离线，重连中"
 - 温度/网速/时间戳字段协议仍保留，但屏幕不显示
 
 ## 4. 数据协议
@@ -143,20 +146,27 @@ appcenter-cli install-fpk esp32-oled-bridge.fpk   # 命令行直装（推荐，�
 
 ## 6. ESP32 侧烧录
 
-1. Arduino IDE 安装库：**U8g2**（by oliver）、**ArduinoJson 7.x**（by Benoit Blanchon）。
+1. Arduino IDE 安装库：**GFX Library for Arduino**（by moononournation，库管理器搜此名）、**U8g2**（by oliver，只取其中文字库）、**ArduinoJson 7.x**（by Benoit Blanchon）。
 2. 开发板选 **ESP32C3 Dev Module**（若列表中没有此项，先在开发板管理器安装 **esp32 by Espressif Systems**，需 2.x 以上，否则没有 USB CDC On Boot 选项），并确认两项关键设置：
    - **USB CDC On Boot: Enabled**（必须！不开则 Serial 走 UART0，收不到 NAS 数据，屏幕停在"等待NAS数据"）
    - Flash Size: 4MB
-3. 打开 `ESP32_display.ino` 上传；卡住 Connecting 时按住 BOOT 直到写入开始。
+3. 打开 `ESP32_display_robot_card.ino` 上传；卡住 Connecting 时按住 BOOT 直到写入开始。
 4. 首次编译慢（中文字体大）属正常；给 Windows Defender 加白名单可明显提速。
 5. 上传完成后，把 ESP32 从电脑拔下，插到 NAS 的 USB 口。
+6. 首次点亮如画面偏移/颠倒/红蓝对调，按 sketch 文件头注释里的宏微调（`TFT_COL_OFFSET` / `TFT_ROW_OFFSET` / 旋转参数 / `TFT_BGR`）。
 
 ## 7. 常见问题
 
 | 现象 | 排查 |
 | --- | --- |
-| 屏幕乱码/不亮 | 检查 SDA/SCL 是否接反，地址 0x3C 换 0x3D 试试 |
-| 中文显示不了 | 确认用的是 U8g2 版草图，Adafruit GFX 字库不支持中文 |
+| 背光亮但无内容 | 检查 SCL/SDA/RES/DC/CS 五根信号线是否插错位、杜邦线是否接触不良 |
+| 画面整体偏移/卷边 | 调 sketch 顶部 `TFT_COL_OFFSET` / `TFT_ROW_OFFSET`（不同批次常见 0/1/24/26） |
+| 红蓝颜色对调 | sketch 顶部 `TFT_BGR` 改 `false` |
+| 画面上下颠倒 | sketch 里旋转参数 `3` 改 `1` |
+| 花屏/雪花点 | sketch 里 SPI 频率 `40000000` 降到 `20000000`；SPI 杜邦线尽量短 |
+| 背光不亮 | BLK 引脚要接 3V3 |
+| 中文显示不了 | 确认 U8g2 库已安装（Arduino_GFX 从它取中文字库） |
+| 编译报错 `'PERIPH_SPI2_MODULE' was not declared` | esp32 核心包 4.0.0-alpha（IDF6）与 GFX 库 1.6.9 不兼容；已对本机 GFX 库 `src/databus/Arduino_ESP32SPI.cpp` 打 C3/IDF6 补丁（照核心包写法使能 SPI2 时钟）。重装 GFX 库会覆盖补丁：复发时可改用 esp32 核心稳定版 3.x，或等 GFX 库上游修复 |
 | 小数项显示 0 | `doc["x"] \\| 0` 对 double 会返回默认值，必须用 `doc["x"].as<float>()`（本版已处理） |
 | 屏幕卡在"等待NAS数据"（烧录成功） | 先查 USB CDC On Boot 是否 Enabled（见烧录章节）；再在 NAS 上 `cat /dev/ttyACM0` 看有没有 JSON；没有则查服务日志 |
 | NAS 上找不到 ttyUSB0 | C3 原生 USB 枚举为 `/dev/ttyACM0`（`ls /dev/ttyACM*` 查看），不是 ttyUSB0 |
@@ -172,7 +182,8 @@ appcenter-cli install-fpk esp32-oled-bridge.fpk   # 命令行直装（推荐，�
 | `fnos_bridge.py` | NAS 侧桥接脚本（直读 /proc /sys，串口推送 + 文件日志，systemd 部署用） |
 | `fpk/esp32-oled-bridge/` | fnOS 应用中心 fpk 包源码（图形化配置串口 + 启停，见 5.4） |
 | `fpk/tools/` | fpk 辅助脚本：图标生成、Windows 打包权限修正 |
-| `ESP32_display.ino` | ESP32 草图（U8g2 中文显示 + 超时离线提示） |
+| `ESP32_display.ino` | ESP32 草图（U8g2 中文显示 + 超时离线提示，OLED 旧版） |
+| `ESP32_display_robot_card/` | 本分支草图：机器人等待动画 + 卡片数据页（0.96 寸彩屏 160×80） |
 | `方案说明.md` | 本文档 |
 
 ## 9. 后续可扩展方向
