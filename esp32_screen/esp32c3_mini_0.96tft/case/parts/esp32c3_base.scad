@@ -1,0 +1,50 @@
+// ESP32-C3 Mini 底面板
+// 外框:40 × 45 × 6.3(俯视图上方加长 1.5cm;特征均锚定底边不动)
+// 板坑:18.4 × 22.6 × 深 4.5,X 居中(左右对称),
+//       距底边(Y=0)1.2,顶边余量 21.2,坑底留厚 1.8
+// 底边缺口:8.9 × 1.2,X 居中,与板坑连通到底边;
+//       顶部留 0.8 悬桥,开口高 pocket_d - notch_bridge
+// 顶边面坑:2 × ⌀2 × 深 2(盲坑),从 Y=outer_w 面向内打;
+//       X=2/38、Z=2 与垫板底角通孔圆心对齐(垫板立装时螺丝水平拧入)
+
+outer_l = 40;   // 长
+outer_w = 45;   // 宽(30 基础上上方加长 15)
+outer_h = 6.3;  // 高
+
+pocket_l = 18.4;  // 坑长(X 方向)
+pocket_w = 22.6;  // 坑宽(Y 方向)
+pocket_d = 4.5;   // 坑深(不挖穿,底厚 outer_h - pocket_d)
+pocket_gap_y = 1.2; // 坑到板底边(Y=0)的距离
+
+notch_l = 8.9;     // 底边缺口长(X 方向),宽即 pocket_gap_y
+notch_bridge = 0.8; // 缺口顶部悬桥厚(桥下过线)
+
+screw_dia = 2;     // 顶边面坑直径(比垫板 ⌀2.3 孔小,圆心对齐)
+screw_edge = 2;    // 坑心距左/右板边、距板底面(z=0)的距离
+screw_depth = 2;   // 顶边面坑深(盲坑,可按螺丝咬入量调整)
+
+$fn = 64;
+
+difference() {
+    // 长方体,左后下角置于原点
+    cube([outer_l, outer_w, outer_h]);
+
+    // 板坑:X 居中,Y 从底边内收 1.2;深 3.1,上探 0.01 保证布尔差干净
+    translate([(outer_l - pocket_l) / 2,
+               pocket_gap_y,
+               outer_h - pocket_d])
+        cube([pocket_l, pocket_w, pocket_d + 0.01]);
+
+    // 底边缺口:X 居中,Y 从 0 到板坑边(多探 0.01 保证相连干净);
+    // 顶不到头,留 notch_bridge 厚悬桥,开口高 pocket_d - notch_bridge
+    translate([(outer_l - notch_l) / 2,
+               0,
+               outer_h - pocket_d])
+        cube([notch_l, pocket_gap_y + 0.01, pocket_d - notch_bridge + 0.01]);
+
+    // 顶边面两盲坑:从 Y=outer_w 面向 -Y 打,rotate 后圆柱轴向 -Y
+    for (x = [screw_edge, outer_l - screw_edge])
+        translate([x, outer_w + 0.01, screw_edge])
+            rotate([90, 0, 0])
+                cylinder(h = screw_depth + 0.01, d = screw_dia);
+}
