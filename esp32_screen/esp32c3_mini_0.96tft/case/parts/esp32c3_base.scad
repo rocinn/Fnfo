@@ -5,7 +5,7 @@
 // 底边缺口:8.9 × 1.2,X 居中,与板坑连通到底边;
 //       顶部留 0.8 悬桥,开口高 pocket_d - notch_bridge
 // 顶边面坑:2 × ⌀2 × 深 2(盲坑),从 Y=outer_w 面向内打;
-//       X=2/38、Z=2 与垫板底角通孔圆心对齐(垫板立装时螺丝水平拧入)
+//       X=2/38 与垫板底角孔对齐,Z 上下居中(= outer_h/2,垫板孔距底边同值)
 
 outer_l = 40;   // 长
 outer_w = 45;   // 宽(30 基础上上方加长 15)
@@ -20,7 +20,8 @@ notch_l = 8.9;     // 底边缺口长(X 方向),宽即 pocket_gap_y
 notch_bridge = 0.8; // 缺口顶部悬桥厚(桥下过线)
 
 screw_dia = 2;     // 顶边面坑直径(比垫板 ⌀2.3 孔小,圆心对齐)
-screw_edge = 2;    // 坑心距左/右板边、距板底面(z=0)的距离
+screw_edge = 2;    // 坑心距左/右板边的距离(与垫板孔 X 对齐)
+screw_z = outer_h / 2; // 坑心高度:侧面上下居中,垫板孔距底边取同值
 screw_depth = 2;   // 顶边面坑深(盲坑,可按螺丝咬入量调整)
 
 $fn = 64;
@@ -42,9 +43,9 @@ difference() {
                outer_h - pocket_d])
         cube([notch_l, pocket_gap_y + 0.01, pocket_d - notch_bridge + 0.01]);
 
-    // 顶边面两盲坑:从 Y=outer_w 面向 -Y 打,rotate 后圆柱轴向 -Y
+    // 顶边面两盲坑:从 Y=outer_w 面向 -Y 打,rotate 后圆柱轴向 -Y,Z 上下居中
     for (x = [screw_edge, outer_l - screw_edge])
-        translate([x, outer_w + 0.01, screw_edge])
+        translate([x, outer_w + 0.01, screw_z])
             rotate([90, 0, 0])
                 cylinder(h = screw_depth + 0.01, d = screw_dia);
 }
