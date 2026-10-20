@@ -6,7 +6,8 @@
 // 元件坑:19 × 5 × 深 1.8,紧贴窗口区域上沿,对窗口区域 X 居中
 // 圆坑:4 × ⌀1.8 × 深 1,窗口四角外侧,距窗口左右边 1.5、距上下边 1.7;
 //   左下角较右下角上偏 0.1,右上角较左上角下偏 0.1
-// 底角孔:2 × ⌀2.3 打穿,孔心距左/右板边 2、距下板边 3.15(与底面板侧面坑圆心对齐)
+// 角孔:4 × ⌀2.3 打穿,上下对称,孔心距左/右板边 2、距下/上板边 3.15
+//   (底排与底面板侧面坑圆心对齐,顶排为对称镜像)
 
 outer_l = 40;   // 长
 outer_w = 42;   // 宽
@@ -40,9 +41,9 @@ hole_cx2 = groove_x0 + groove_l - hole_gap_x - hole_r;     // 右列圆心 X 35.
 hole_cy_top = groove_cy + groove_w / 2 + hole_gap_y + hole_r; // 上排圆心 Y 31.8
 hole_cy_bot = groove_cy - groove_w / 2 - hole_gap_y - hole_r; // 下排圆心 Y 12.2
 
-screw_dia = 2.3; // 底角孔直径
+screw_dia = 2.3; // 角孔直径
 screw_edge = 2;  // 孔心到左/右板边距离
-screw_y = 3.15;  // 孔心到下板边距离
+screw_y = 3.15;  // 孔心到下/上板边距离(上下对称)
 
 $fn = 64;
 
@@ -78,8 +79,8 @@ difference() {
         translate([c[0], c[1], outer_h - hole_depth])
             cylinder(h = hole_depth + 0.01, r = hole_r);
 
-    // 底角孔:打穿
-    for (x = [screw_edge, outer_l - screw_edge])
-        translate([x, screw_y, -0.01])
+    // 角孔:4 个打穿,上下对称
+    for (x = [screw_edge, outer_l - screw_edge], y = [screw_y, outer_w - screw_y])
+        translate([x, y, -0.01])
             cylinder(h = outer_h + 0.02, d = screw_dia);
 }
