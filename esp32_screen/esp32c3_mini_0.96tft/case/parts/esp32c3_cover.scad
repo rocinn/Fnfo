@@ -15,6 +15,9 @@
 //   俯视图右下角实心呈 6.3 × 6.3 正方形(边长 = base 厚)
 // 底面后侧螺丝坑:2 × ⌀2 × 深 2,自墙面底面(Z=6.3)向上打(盲坑),
 //   左坑入左墙、右坑入方柱,坑心距左/右外侧面及后面外表面均 3.15,左右对称
+// 侧面窗口:左/右墙各 8 个竖直长方形 2.5 × 20 打穿墙厚,
+//   Z 14.15..34.15(墙高上下居中),沿墙长在净跨 Y 7.1..45.8 内均匀分布
+//   (起点避让方柱,前后边距 2.08),左墙分布同右墙以保持对称
 
 outer_l = 40;      // 长(X,与 base/shim 同)
 base_w = 45;       // base 宽(Y)
@@ -36,6 +39,13 @@ pit_z = box_h - pit_dy;  // 坑心 Z 38.85
 bpit_dia = 2;     // 底面螺丝坑直径(同其余螺丝坑)
 bpit_depth = 2;   // 底面螺丝坑深
 bpit_edge = 3.15; // 坑心距左/右外侧面、后面外表面
+
+win_n = 8;                    // 每面侧面窗口数
+win_w = 2.5;                  // 窗口宽(沿墙长 Y)
+win_h = 20;                   // 窗口高(Z)
+win_cz = (floor_z + box_h) / 2;          // 窗口中心 Z 24.15(上下居中)
+win_y0 = back_t + base_t;                // 分布起点 Y 7.1(方柱前面)
+win_gap = (front_y - win_y0 - win_n * win_w) / (win_n + 1); // 边距/间距 2.08
 
 $fn = 64;
 
@@ -72,4 +82,13 @@ difference() {
     for (x = [bpit_edge, outer_l - bpit_edge])
         translate([x, bpit_edge, floor_z - 0.01])
             cylinder(h = bpit_depth + 0.01, d = bpit_dia);
+
+    // 左右墙侧面窗口:各 8 个竖直长方形,打穿墙厚,净跨内均匀分布
+    for (i = [0 : win_n - 1]) {
+        wy = win_y0 + win_gap + i * (win_w + win_gap);
+        translate([-0.01, wy, win_cz - win_h / 2])
+            cube([base_t + 0.02, win_w, win_h]);
+        translate([outer_l - right_t - 0.01, wy, win_cz - win_h / 2])
+            cube([right_t + 0.02, win_w, win_h]);
+    }
 }
