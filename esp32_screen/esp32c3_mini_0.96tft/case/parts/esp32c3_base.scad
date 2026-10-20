@@ -8,6 +8,10 @@
 //       顶部留 0.8 悬桥,开口高 pocket_d - notch_bridge
 // 顶边面坑:2 × ⌀2 × 深 2(盲坑),从 Y=outer_w 面向内打;
 //       X=2/38 与垫板底角孔对齐,Z 上下居中(= outer_h/2,垫板孔距底边同值)
+// 底部沉孔:2 × 两段式打穿,X=3.15/36.85、距底边(Y=0)2.35,
+//       与盖子底面后侧螺丝坑对位(3.15 - 盖子后面厚 0.8);
+//       上段 ⌀2 × 深 2(引导段,同盖子螺丝坑径),下段 ⌀4(2 倍径)自底面打穿,
+//       螺丝自下穿入拧进盖子螺丝坑,螺丝头藏于 ⌀4 段
 
 outer_l = 40;   // 长
 outer_w = 45;   // 宽(30 基础上上方加长 15)
@@ -29,6 +33,12 @@ screw_depth = 2;   // 顶边面坑深(盲坑,可按螺丝咬入量调整)
 vent_l = 14;       // 散热孔长(X 方向,左右壁 = (pocket_l - vent_l) / 2)
 vent_w = 2.5;      // 散热孔宽(Y 方向)
 vent_n = 4;        // 散热孔数量,Y 均匀分布
+
+cbore_x = 3.15;   // 沉孔心距左/右板边(与盖子底面螺丝坑对位)
+cbore_y = 2.35;   // 沉孔心距底边(= 盖子坑心距后外面 3.15 - 后面厚 0.8)
+cbore_d1 = 2;     // 上段孔径(引导,同盖子螺丝坑 ⌀2)
+cbore_h1 = 2;     // 上段深(自顶面)
+cbore_d2 = 4;     // 下段孔径(2 倍径,过螺丝头)
 
 $fn = 64;
 
@@ -62,4 +72,12 @@ difference() {
                    pocket_gap_y + vent_pitch + i * (vent_w + vent_pitch),
                    -0.01])
             cube([vent_l, vent_w, outer_h - pocket_d + 0.01]);
+
+    // 底部两段式沉孔:上段 ⌀2 自顶面向下 2 深,下段 ⌀4 自底面打穿
+    for (x = [cbore_x, outer_l - cbore_x]) {
+        translate([x, cbore_y, outer_h - cbore_h1])
+            cylinder(h = cbore_h1 + 0.01, d = cbore_d1);
+        translate([x, cbore_y, -0.01])
+            cylinder(h = outer_h - cbore_h1 + 0.01, d = cbore_d2);
+    }
 }
