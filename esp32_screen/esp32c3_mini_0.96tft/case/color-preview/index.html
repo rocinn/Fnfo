@@ -6,37 +6,48 @@
 <title>外壳配色预览 · fnos-esp32-screen</title>
 <style>
 *{box-sizing:border-box}
-:root{--bg:#f5f6f8;--panel:#ffffff;--fg:#1b1e24;--muted:#69707d;--border:#dcdfe5;--primary:#1f242d;--primary-fg:#ffffff}
+:root{--bg:#f5f6f8;--panel:#ffffff;--fg:#1b1e24;--muted:#69707d;--border:#dcdfe5;--primary:#1f242d;--primary-fg:#ffffff;
+     --dock:rgba(245,246,248,.86)}
 @media (prefers-color-scheme: dark){
-  :root{--bg:#14161a;--panel:#1b1e23;--fg:#e8eaee;--muted:#9aa2af;--border:#2c3037;--primary:#e8eaee;--primary-fg:#14161a}
+  :root{--bg:#14161a;--panel:#1b1e23;--fg:#e8eaee;--muted:#9aa2af;--border:#2c3037;--primary:#e8eaee;--primary-fg:#14161a;
+        --dock:rgba(22,24,29,.82)}
 }
-body{margin:0;padding:28px 20px;background:var(--bg);color:var(--fg);
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--bg);color:var(--fg);
      font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Microsoft YaHei",sans-serif}
-#case-color-viz{max-width:880px;margin:0 auto}
-#case-color-viz h3{font-size:22px;margin:0 0 6px;font-weight:600}
-#case-color-viz p{margin:4px 0}
 .text-small{font-size:12px}
 .text-muted{color:var(--muted)}
-#case-color-viz .stage{cursor:grab;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--panel)}
-#case-color-viz .stage:active{cursor:grabbing}
-.nav{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 10px}
+/* 全屏舞台:标题/说明/控件悬浮在画布上,最大化可视区域 */
+body #case-color-viz{position:relative;height:100%;max-width:none;margin:0}
+body #case-color-viz .stage{position:absolute;inset:0;height:auto;border:none;border-radius:0;cursor:grab}
+body #case-color-viz .stage:active{cursor:grabbing}
+body #case-color-viz > h3{position:absolute;top:12px;left:14px;z-index:6;margin:0;font-size:17px;font-weight:600;
+     padding:6px 12px;border-radius:10px;background:var(--dock);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+body #case-color-viz > p.text-small{position:absolute;top:50px;left:14px;z-index:6;margin:0;
+     padding:4px 12px;border-radius:10px;background:var(--dock);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+body #case-color-viz .ccv-controls{position:absolute;left:12px;right:12px;bottom:12px;z-index:6;
+     display:flex;flex-direction:column;gap:8px;align-items:flex-start;pointer-events:none;max-width:860px}
+body #case-color-viz .ccv-controls > *{pointer-events:auto;margin:0;padding:8px 12px;border-radius:12px;
+     background:var(--dock);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+body > footer{position:absolute;top:12px;right:14px;z-index:6;margin:0;max-width:46%;text-align:right;color:var(--fg);
+     padding:5px 12px;border-radius:10px;background:var(--dock);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.nav{display:flex;gap:8px;flex-wrap:wrap}
 .nav-link{border:1px solid var(--border);background:var(--panel);color:var(--fg);border-radius:999px;
           padding:5px 16px;cursor:pointer;font-size:14px;transition:border-color .15s}
 .nav-link:hover{border-color:var(--muted)}
 .nav-link.active{background:var(--primary);color:var(--primary-fg);border-color:var(--primary)}
-.viz-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.viz-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .btn{border:1px solid var(--border);background:var(--panel);color:var(--fg);border-radius:8px;
      padding:5px 14px;cursor:pointer;font-size:14px;transition:border-color .15s}
 .btn:hover{border-color:var(--muted)}
 .btn[aria-pressed="true"]{background:var(--primary);color:var(--primary-fg);border-color:var(--primary)}
-.viz-controls{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 2px}
+.viz-controls{display:flex;gap:14px;flex-wrap:wrap}
 .form-label{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .form-control-color{width:36px;height:28px;padding:2px;border:1px solid var(--border);border-radius:6px;
                     background:var(--panel);cursor:pointer}
 .form-control-color::-webkit-color-swatch-wrapper{padding:0}
 .form-control-color::-webkit-color-swatch{border:none;border-radius:4px}
 code{font-size:11.5px;color:var(--muted)}
-footer{max-width:880px;margin:18px auto 0}
 </style>
 </head>
 <body>
@@ -48,6 +59,7 @@ footer{max-width:880px;margin:18px auto 0}
     <div class="webgl-fallback text-small text-muted" hidden>当前环境未能加载 3D 渲染库,请检查网络后重试。</div>
   </div>
 
+  <div class="ccv-controls">
   <div class="nav nav-pills" aria-label="配色方案">
     <button class="nav-link active" type="button" aria-pressed="true" data-scheme="0">熊猫白</button>
     <button class="nav-link" type="button" aria-pressed="false" data-scheme="1">暗夜黑</button>
@@ -72,6 +84,7 @@ footer{max-width:880px;margin:18px auto 0}
   </div>
 
   <p class="text-small text-muted" id="ccv-tag" role="status" aria-live="polite"></p>
+  </div>
 </div>
 
 <style>
@@ -182,7 +195,7 @@ footer{max-width:880px;margin:18px auto 0}
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(32, 1, 1, 800);
   camera.up.set(0, 0, 1); // 设备坐标 Z 轴向上
-  camera.position.set(34, 62, 32);
+  camera.position.set(40, 72, 36);
 
   controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 0, 2);
@@ -423,8 +436,9 @@ footer{max-width:880px;margin:18px auto 0}
   // ---- 尺寸 ----
   function resize() {
     var w = stage.clientWidth || 320;
-    renderer.setSize(w, 460, false);
-    camera.aspect = w / 460;
+    var h = stage.clientHeight || 460;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
   if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
