@@ -1,5 +1,8 @@
 // ESP32-C3 Mini 底面板
-// 外框:40 × 45 × 6.3(俯视图上方加长 1.5cm;特征均锚定底边不动)
+// 外框:40 × 45 × 6.3(俯视图上方加长 1.5cm;特征均锚定底边不动);
+//   底面左右两条长边 R3 圆角(XZ 截面底角,沿全长,立起后与垫板前段
+//   圆角同轴衔接);俯视轮廓保持直角,沉孔/顶边面螺丝坑不受影响
+//   (沉孔 ⌀4 段口沿在圆角处轻微裁切,螺丝头位于孔内深处,无碍)
 // 板坑:18.4 × 22.6 × 深 4.5,X 居中(左右对称),
 //       距底边(Y=0)1.2,顶边余量 21.2,坑底留厚 1.8
 // 散热孔:4 × 14 × 2.5,打穿坑底,X 居中(左右壁 2.2),Y 在坑内均匀分布
@@ -40,11 +43,22 @@ cbore_d1 = 2;     // 上段孔径(引导,同盖子螺丝坑 ⌀2)
 cbore_h1 = 2;     // 上段深(自顶面)
 cbore_d2 = 4;     // 下段孔径(2 倍径,过螺丝头)
 
+corner_r = 3;  // 底面左右两条长边圆角半径(沿全长)
+
+module side_profile()  // XZ 截面:40 × 6.3,仅底面两角圆角
+    hull() {
+        translate([corner_r, corner_r]) circle(corner_r);
+        translate([outer_l - corner_r, corner_r]) circle(corner_r);
+        translate([0, outer_h - 0.01]) square([outer_l, 0.01]);
+    }
+
 $fn = 64;
 
 difference() {
-    // 长方体,左后下角置于原点
-    cube([outer_l, outer_w, outer_h]);
+    // 底面两长边圆角体:XZ 截面沿 Y 全长拉伸,左后下角置于原点
+    translate([0, outer_w, 0])
+        rotate([90, 0, 0])
+            linear_extrude(outer_w) side_profile();
 
     // 板坑:X 居中,Y 从底边内收 1.2;深 3.1,上探 0.01 保证布尔差干净
     translate([(outer_l - pocket_l) / 2,

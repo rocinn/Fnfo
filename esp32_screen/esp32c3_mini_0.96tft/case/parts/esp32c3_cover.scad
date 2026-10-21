@@ -1,4 +1,6 @@
 // 盖子:顶/左/右/后四面,与底面板(esp32c3_base)、垫板(display_shim)组成封闭长方体
+// 顶面左右两条长边 R3 圆角(XZ 截面顶角,沿全长连同墙体顶角一体裁剪,
+//   与垫板前段圆角同轴衔接);其余轮廓保持直角,螺丝坑/窗口不受影响
 // 局部坐标系:X 与 base/shim 共用(0..40);Z 6.3..42(立于 base 顶面,
 //   盒顶与垫板顶边齐平);Y=0 为后面外表面(base 后方面再向前 0.2,宽减 1 后立于
 //   base 顶面上),Y=44.8(= 0.8 + 45 − 1)为前沿,贴垫板背面(即 base 顶边面)
@@ -50,10 +52,20 @@ win_cz = (floor_z + box_h) / 2;          // 窗口中心 Z 24.15(上下居中)
 win_y0 = back_t + base_t;                // 分布起点 Y 7.1(方柱前面)
 win_gap = (front_y - win_y0 - win_n * win_w) / (win_n + 1); // 边距/间距 1.97
 
+corner_r = 3;  // 顶面左右两条长边圆角半径(沿全长,连同墙体顶角)
+
+module clip_profile()  // XZ 截面:40 × 高至 42,仅顶面两角圆角(底边低于墙底)
+    hull() {
+        translate([0, -0.01]) square([outer_l, 0.01]);
+        translate([corner_r, box_h - corner_r]) circle(corner_r);
+        translate([outer_l - corner_r, box_h - corner_r]) circle(corner_r);
+    }
+
 $fn = 64;
 
 difference() {
-    union() {
+    intersection() {
+        union() {
         // 方柱:盒内右后角,与墙体同高
         translate([outer_l - base_t, back_t, floor_z])
             cube([base_t, base_t, box_h - floor_z]);
@@ -73,6 +85,13 @@ difference() {
         // 顶面:厚 6.3,前沿贴垫板背面,后沿盖住后面
         translate([0, 0, box_h - base_t])
             cube([outer_l, front_y, base_t]);
+        }
+
+        // 顶部两长边圆角裁剪:XZ 截面(顶角 R3)沿墙长全长拉伸;
+        // 底边低于墙底、Y 两端外延,避免共面瑕疵,其余轮廓不受影响
+        translate([0, front_y + 0.01, 0])
+            rotate([90, 0, 0])
+                linear_extrude(front_y + 0.02) clip_profile();
     }
 
     // 顶面前沿两螺丝坑:自 Y=front_y 面向内打,与垫板顶排孔同轴

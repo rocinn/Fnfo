@@ -1,5 +1,7 @@
 // 显示屏垫板:外框与屏幕窗口尺寸均已加余量
-// 外框:40 × 42 × 3.2
+// 外框:40 × 42 × 3.2,四角 R3 圆角(立起后即成品 4 条长边的前段:
+//   左/右 × 上/下,沿厚度贯通,与底面板底面、盖子顶面板长边圆角同轴
+//   衔接;角孔距角约 3.7,圆角不碰孔)
 // 窗口区域:31 × 14.4,X 距右边 2.5(距左边 6.5),Y 中心距底边 22;
 //   穿透开口 25.6 × 14.1,打穿板厚,四周留唇:左右 0.7、上下 0.15,X 对板居中;
 //   右侧台阶不挖穿:宽 4.7、深 1.7(底厚 1.5),左沿与穿透开口右沿重合
@@ -45,11 +47,18 @@ screw_dia = 2.3; // 角孔直径
 screw_edge = 2;  // 孔心到左/右板边距离
 screw_y = 3.15;  // 孔心到下/上板边距离(上下对称)
 
+corner_r = 3;  // 四角圆角半径
+
+module footprint()
+    translate([corner_r, corner_r])
+        offset(r = corner_r)
+            square([outer_l - 2 * corner_r, outer_w - 2 * corner_r]);
+
 $fn = 64;
 
 difference() {
-    // 长方体,左后下角置于原点
-    cube([outer_l, outer_w, outer_h]);
+    // 四角圆角柱体,左后下角置于原点
+    linear_extrude(outer_h) footprint();
 
     // 元件坑:紧贴窗口区域上沿
     translate([groove_x0 + (groove_l - pocket_l) / 2,
