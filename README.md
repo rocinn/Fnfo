@@ -155,7 +155,23 @@ appcenter-cli install-fpk esp32-oled-bridge.fpk   # 命令行直装（推荐，�
 5. 上传完成后，把 ESP32 从电脑拔下，插到 NAS 的 USB 口。
 6. 首次点亮如画面偏移/颠倒/红蓝对调，按 sketch 文件头注释里的宏微调（`TFT_COL_OFFSET` / `TFT_ROW_OFFSET` / 旋转参数 / `TFT_BGR`）。
 
-## 7. 常见问题
+## 7. 3D 打印外壳（case/）
+
+三件套外壳把开发板 + 彩屏封装成整体，装配后约 40 × 48 × 42 mm：四条长边 R2 圆角、其余棱边直角，M2 自攻螺丝锁付。
+
+| 零件 | 源文件 → STL（相对 `case/`） | 说明 |
+| --- | --- | --- |
+| 底面板 | `parts/esp32c3_base.scad` → `stl/esp32c3_base.stl` | 40×45×6.3；板坑容纳开发板，底边缺口走线、散热孔打穿坑底；底面左右两长边 R2 圆角 |
+| 盖子 | `parts/esp32c3_cover.scad` → `stl/esp32c3_cover.stl` | 罩住顶/左/右/后四面，左右墙各 4 个散热窗；顶面左右两长边 R2 圆角（连同墙体顶角） |
+| 垫板（前面板） | `parts/display_shim.scad` → `stl/display_shim.stl` | 40×42×3.2，竖立为前面板，屏幕窗口四周留唇，四角 ⌀2.3 螺丝孔；四角 R2 圆角 |
+
+装配后垫板四角圆角为成品四条长边的前段，与底面板、盖子的长边圆角同轴衔接，拼成完整的 R2 圆弧。
+
+- 各零件多视角预览图在 `case/previews/`（含装配等轴测图 `assembly_iso.png`）
+- 配色试搭：浏览器打开 `case/color-preview/index.html`，360° 旋转 + 分解视图切换三件颜色（详见其目录内 README）
+- 改模型后：用 OpenSCAD 把 `case/parts/*.scad` 重新导出 STL 到 `case/stl/`（ASCII 格式），再到 `case/color-preview/` 运行 `python build_data.py` 刷新预览页内嵌几何
+
+## 8. 常见问题
 
 | 现象 | 排查 |
 | --- | --- |
@@ -175,18 +191,19 @@ appcenter-cli install-fpk esp32-oled-bridge.fpk   # 命令行直装（推荐，�
 | 重启 NAS 后不显示 | 确认 systemd 服务 enable 了；脚本会等 ESP32 上电自动续上 |
 | 串口名漂移（ttyACM0→1） | NAS 插了多个 USB 串口设备，服务里改用 `/dev/serial/by-id/xxx`（`ls /dev/serial/by-id/` 查看） |
 
-## 8. 文件清单
+## 9. 文件清单
 
 | 文件 | 用途 |
 | --- | --- |
 | `fnos_bridge.py` | NAS 侧桥接脚本（直读 /proc /sys，串口推送 + 文件日志，systemd 部署用） |
 | `fpk/esp32-oled-bridge/` | fnOS 应用中心 fpk 包源码（图形化配置串口 + 启停，见 5.4） |
 | `fpk/tools/` | fpk 辅助脚本：图标生成、Windows 打包权限修正 |
+| `case/` | 3D 打印外壳三件套：OpenSCAD 源码 + STL + 预览图 + 配色预览页（见第 7 节） |
 | `ESP32_display.ino` | ESP32 草图（U8g2 中文显示 + 超时离线提示，OLED 旧版） |
 | `ESP32_display_robot_card/` | 本分支草图：机器人等待动画 + 卡片数据页（0.96 寸彩屏 160×80） |
 | `方案说明.md` | 本文档 |
 
-## 9. 后续可扩展方向
+## 10. 后续可扩展方向
 
 - 滚动告警：桥脚本检测 CPU>90% / 磁盘 SMART 异常时推送 `alert` 字段，屏上滚动警示
 - 多页翻屏：按键切换历史曲线（配合 u8g2 绘图）
