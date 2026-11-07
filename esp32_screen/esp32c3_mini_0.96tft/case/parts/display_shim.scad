@@ -6,9 +6,9 @@
 //   穿透开口 25.5 × 14.1,打穿板厚,四周留唇:左右 0.75、上下 0.15,X 对板居中;
 //   右侧台阶不挖穿:宽 4.75、深 1.7(底厚 1.5),左沿与穿透开口右沿重合
 // 元件坑:18.9 × 5 × 深 1.8,紧贴窗口区域上沿,对窗口区域 X 居中(两沿随开口各内收 0.05)
-// 圆坑:4 × ⌀1.8 × 深 1,开口四角外侧,圆心距穿透开口左沿 1.7、右沿 2.3、
-//   距窗口上下边 1.7;
-//   左下角较右下角上偏 0.1,右上角较左上角下偏 0.1
+// 圆坑:4 × ⌀1.8 × 深 1,开口四角外侧,圆心距穿透开口左沿 1.9、右沿 2.1、
+//   距窗口上下边 1.7;四角位置各自独立微调(默认:左下上偏 0.1、右上下偏 0.1,
+//   其余为基准)
 // 角孔:4 × ⌀2.3 打穿,上下对称,孔心距左/右板边 2、距下/上板边 3.15
 //   (底排与底面板侧面坑圆心对齐,顶排为对称镜像)
 
@@ -38,13 +38,19 @@ pocket_d = 1.8;  // 元件坑深
 hole_dia = 1.8;        // 圆坑直径
 hole_r = hole_dia / 2; // 圆坑半径
 hole_depth = 1;        // 圆坑深
-hole_gap_x = 1.7;      // 左列圆心距穿透开口左沿(间隙 0.8 + 半径 0.9,随开口左沿联动)
-hole_gap_x2 = 2.3;     // 右列圆心越过穿透开口右沿的距离(坑位于台阶区,随右沿左移)
+hole_gap_x = 1.9;      // 左列圆心距穿透开口左沿(间隙 1.0 + 半径 0.9,随开口左沿联动)
+hole_gap_x2 = 2.1;     // 右列圆心越过穿透开口右沿的距离(坑位于台阶区,随右沿左移)
 hole_gap_y = 1.7;      // 圆坑圆心距窗口上下边(间隙 + 半径)
-pit_dy = 0.1;          // 圆坑角级 Y 偏移:右下为基准,左下 +,右上 -
 
-hole_cx  = through_x0 + hole_gap_x;                // 左列圆心 X 8.95
-hole_cx2 = through_x1 + hole_gap_x2;               // 右列圆心 X 35.05(窗口区域中心 22 两侧对称)
+// 单坑位置微调:四角独立 [dx, dy],叠加在各自基准圆心上
+pit_tl = [0.5,  -0.1];      // 左上:基准
+pit_tr = [-0.2, -0.3];    // 右上:下偏 0.1
+pit_bl = [0.1,  0.3];    // 左下:上偏 0.1
+pit_br = [-0.4,  0.2];      // 右下:基准
+
+
+hole_cx  = through_x0 + hole_gap_x;                // 左列圆心 X 9.15
+hole_cx2 = through_x1 + hole_gap_x2;               // 右列圆心 X 34.85(窗口区域中心 22 两侧对称)
 hole_cy_top = groove_cy + groove_w / 2 + hole_gap_y + hole_r; // 上排圆心 Y 31.8
 hole_cy_bot = groove_cy - groove_w / 2 - hole_gap_y - hole_r; // 下排圆心 Y 12.2
 
@@ -85,11 +91,11 @@ difference() {
                outer_h - step_d])
         cube([groove_x0 + groove_l - through_x1, groove_w, step_d + 0.01]);
 
-    // 四个圆坑:右下角为基准,左下上偏 0.1,右上下偏 0.1
-    for (c = [[hole_cx,  hole_cy_bot + pit_dy],  // 左下
-              [hole_cx2, hole_cy_bot],           // 右下
-              [hole_cx,  hole_cy_top],           // 左上
-              [hole_cx2, hole_cy_top - pit_dy]]) // 右上
+    // 四个圆坑:基准圆心 + 各角独立微调
+    for (c = [[hole_cx  + pit_bl[0], hole_cy_bot + pit_bl[1]],  // 左下
+              [hole_cx2 + pit_br[0], hole_cy_bot + pit_br[1]],  // 右下
+              [hole_cx,  hole_cy_top + pit_tl[1]],              // 左上
+              [hole_cx2 + pit_tr[0], hole_cy_top + pit_tr[1]]]) // 右上
         translate([c[0], c[1], outer_h - hole_depth])
             cylinder(h = hole_depth + 0.01, r = hole_r);
 
