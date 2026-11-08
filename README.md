@@ -161,15 +161,15 @@ appcenter-cli install-fpk esp32-oled-bridge.fpk   # 命令行直装（推荐，�
 
 | 零件 | 源文件 → STL（相对 `case/`） | 说明 |
 | --- | --- | --- |
-| 底面板 | `parts/esp32c3_base.scad` → `stl/esp32c3_base.stl` | 40×45×6.3；板坑容纳开发板，底边缺口走线、散热孔打穿坑底；底面左右两长边 R2 圆角 |
-| 盖子 | `parts/esp32c3_cover.scad` → `stl/esp32c3_cover.stl` | 罩住顶/左/右/后四面，左右墙各 4 个散热窗；顶面左右两长边 R2 圆角（连同墙体顶角） |
+| 底面板 | `parts/esp32c3_base.scad` → `stl/esp32c3_base.stl` | 40×45×6.3；板坑容纳开发板，底边缺口走线、3 条横向散热孔打穿坑底；底面左右两长边 R2 圆角 |
+| 盖子 | `parts/esp32c3_cover.scad` → `stl/esp32c3_cover.stl` | 罩住顶/左/右/后四面，左右墙各 3 个横向散热窗；顶面左右两长边 R2 圆角（连同墙体顶角） |
 | 垫板（前面板） | `parts/display_shim.scad` → `stl/display_shim.stl` | 40×42×3.2，竖立为前面板，屏幕窗口四周留唇，四角 ⌀2.3 螺丝孔；四角 R2 圆角 |
 
 装配后垫板四角圆角为成品四条长边的前段，与底面板、盖子的长边圆角同轴衔接，拼成完整的 R2 圆弧。
 
 - 各零件多视角预览图在 `case/previews/`（含装配等轴测图 `assembly_iso.png`）
 - 配色试搭：浏览器打开 `case/color-preview/index.html`，360° 旋转 + 分解视图切换三件颜色（详见其目录内 README）
-- 改模型后：用 OpenSCAD 把 `case/parts/*.scad` 重新导出 STL 到 `case/stl/`（ASCII 格式），再到 `case/color-preview/` 运行 `python build_data.py` 刷新预览页内嵌几何
+- 改模型后：用 OpenSCAD 把 `case/parts/*.scad` 重新导出 STL 到 `case/stl/`（ASCII 格式），再到 `case/color-preview/` 运行 `python build_data.py`（无 Python 环境可用 `powershell -ExecutionPolicy Bypass -File build_data.ps1`）刷新预览页内嵌几何
 
 ## 8. 常见问题
 

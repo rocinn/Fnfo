@@ -5,8 +5,8 @@
 //   (沉孔 ⌀4 段口沿在圆角处轻微裁切,螺丝头位于孔内深处,无碍)
 // 板坑:18.4 × 22.6 × 深 4.5,X 居中(左右对称),
 //       距底边(Y=0)1.2,顶边余量 21.2,坑底留厚 1.8
-// 散热孔:4 × 14 × 2.5,打穿坑底,X 居中(左右壁 2.2),Y 在坑内均匀分布
-//       (孔间及到坑上下沿各 2.52)
+// 散热孔:3 × 2.5 × 14(横向),打穿坑底,Y 居中(坑上下沿各 4.3),
+//       X 在坑内均匀分布(孔间及到坑左右沿各 2.725)
 // 底边缺口:8.9 × 1.2,X 居中,与板坑连通到底边;
 //       顶部留 0.8 悬桥,开口高 pocket_d - notch_bridge
 // 顶边面坑:2 × ⌀2 × 深 2(盲坑),从 Y=outer_w 面向内打;
@@ -34,9 +34,9 @@ screw_edge = 2;    // 坑心距左/右板边的距离(与垫板孔 X 对齐)
 screw_z = outer_h / 2; // 坑心高度:侧面上下居中,垫板孔距底边取同值
 screw_depth = 2;   // 顶边面坑深(盲坑,可按螺丝咬入量调整)
 
-vent_l = 14;       // 散热孔长(X 方向,左右壁 = (pocket_l - vent_l) / 2)
-vent_w = 2.5;      // 散热孔宽(Y 方向)
-vent_n = 4;        // 散热孔数量,Y 均匀分布
+vent_l = 14;       // 散热孔长(Y 方向,坑上下沿 = (pocket_w - vent_l) / 2)
+vent_w = 2.5;      // 散热孔宽(X 方向)
+vent_n = 3;        // 散热孔数量,X 均匀分布
 
 cbore_x = 3.15;   // 沉孔心距左/右板边(与盖子底面螺丝坑对位)
 cbore_y = 3.15;   // 沉孔心距底边(⌀4 段边距 1.15 与左右侧同;= 盖子坑心距后外面 2.95 + 0.2)
@@ -80,13 +80,13 @@ difference() {
             rotate([90, 0, 0])
                 cylinder(h = screw_depth + 0.01, d = screw_dia);
 
-    // 散热孔:打穿坑底(从板底开到坑底面),X 居中,Y 在坑内均匀分布
-    vent_pitch = (pocket_w - vent_n * vent_w) / (vent_n + 1);
+    // 散热孔:打穿坑底(从板底开到坑底面),Y 居中,X 在坑内均匀分布
+    vent_pitch = (pocket_l - vent_n * vent_w) / (vent_n + 1);
     for (i = [0 : vent_n - 1])
-        translate([(outer_l - vent_l) / 2,
-                   pocket_gap_y + vent_pitch + i * (vent_w + vent_pitch),
+        translate([(outer_l - pocket_l) / 2 + vent_pitch + i * (vent_w + vent_pitch),
+                   pocket_gap_y + (pocket_w - vent_l) / 2,
                    -0.01])
-            cube([vent_l, vent_w, outer_h - pocket_d + 0.01]);
+            cube([vent_w, vent_l, outer_h - pocket_d + 0.01]);
 
     // 底部两段式沉孔:上段 ⌀2 自顶面向下 2 深,下段 ⌀4 自底面打穿
     for (x = [cbore_x, outer_l - cbore_x]) {

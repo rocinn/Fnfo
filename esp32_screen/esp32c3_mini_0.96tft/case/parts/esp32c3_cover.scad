@@ -18,9 +18,9 @@
 // 底面后侧螺丝坑:2 × ⌀2 × 深 2,自墙面底面(Z=6.3)向上打(盲坑),
 //   左坑入左墙、右坑入方柱,坑心距左/右外侧面 3.15、距后面外表面 2.95
 //   (= base 沉孔设备 Y 3.15 − 后外面 0.2,保持同轴),左右对称
-// 侧面窗口:左/右墙各 4 个竖直长方形 2.5 × 20 打穿墙厚,
-//   Z 14.15..34.15(墙高上下居中),沿墙长在净跨 Y 7.1..44.8 内均匀分布
-//   (起点避让方柱,前后边距 5.54),左墙分布同右墙以保持对称
+// 侧面窗口:左/右墙各 3 个横向长方形 20 × 2.5 打穿墙厚,
+//   沿墙长在净跨 Y 7.1..44.8 内居中(前后边距 8.85,起点避让方柱),
+//   Z 在墙高 6.3..42 内均匀分布(边距/间距 7.05),左墙同右墙以保持对称
 
 outer_l = 40;      // 长(X,与 base/shim 同)
 base_w = 45;       // base 宽(Y)
@@ -45,12 +45,13 @@ bpit_depth = 2;            // 底面螺丝坑深
 bpit_x = 3.15;             // 坑心距左/右外侧面
 bpit_y0 = 2.95; // 坑心距后面外表面(base 沉孔设备 Y 3.15 − 0.2,保持同轴)
 
-win_n = 4;                    // 每面侧面窗口数
-win_w = 2.5;                  // 窗口宽(沿墙长 Y)
-win_h = 20;                   // 窗口高(Z)
-win_cz = (floor_z + box_h) / 2;          // 窗口中心 Z 24.15(上下居中)
-win_y0 = back_t + base_t;                // 分布起点 Y 7.1(方柱前面)
-win_gap = (front_y - win_y0 - win_n * win_w) / (win_n + 1); // 边距/间距 5.54
+win_n = 3;                    // 每面侧面窗口数
+win_l = 20;                   // 窗口长(沿墙长 Y)
+win_h = 2.5;                  // 窗口高(Z)
+win_z0 = floor_z;             // 分布起点 Z 6.3(墙底,立于 base 顶面)
+win_y0 = back_t + base_t;     // 净跨起点 Y 7.1(方柱前面)
+win_y = win_y0 + (front_y - win_y0 - win_l) / 2; // 窗口 Y 起点(净跨内居中 15.95)
+win_gap = (box_h - win_z0 - win_n * win_h) / (win_n + 1); // Z 向边距/间距 7.05
 
 corner_r = 2;  // 顶面左右两条长边圆角半径(沿全长,连同墙体顶角)
 
@@ -105,12 +106,12 @@ difference() {
         translate([x, bpit_y0, floor_z - 0.01])
             cylinder(h = bpit_depth + 0.01, d = bpit_dia);
 
-    // 左右墙侧面窗口:各 4 个竖直长方形,打穿墙厚,净跨内均匀分布
+    // 左右墙侧面窗口:各 3 个横向长方形,打穿墙厚,Z 墙高内均匀分布、Y 净跨内居中
     for (i = [0 : win_n - 1]) {
-        wy = win_y0 + win_gap + i * (win_w + win_gap);
-        translate([-0.01, wy, win_cz - win_h / 2])
-            cube([base_t + 0.02, win_w, win_h]);
-        translate([outer_l - right_t - 0.01, wy, win_cz - win_h / 2])
-            cube([right_t + 0.02, win_w, win_h]);
+        wz = win_z0 + win_gap + i * (win_h + win_gap);
+        translate([-0.01, win_y, wz])
+            cube([base_t + 0.02, win_l, win_h]);
+        translate([outer_l - right_t - 0.01, win_y, wz])
+            cube([right_t + 0.02, win_l, win_h]);
     }
 }
