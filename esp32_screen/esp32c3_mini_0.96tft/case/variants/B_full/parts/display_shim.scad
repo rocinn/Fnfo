@@ -1,0 +1,102 @@
+// B 版前面板：下沉圆角屏幕框、齐平螺丝沉孔与 fnOS 正面凹刻
+outer_l = 40;
+outer_w = 42;
+outer_h = 3.2;
+
+groove_l = 31;
+groove_w = 14.4;
+win_margin_x = 2.5;
+groove_x0 = outer_l - groove_l - win_margin_x;
+groove_cy = 22;
+
+step_l = 4;
+step_d = 1.7;
+through_inset_x = 0.75;
+through_inset_y = 0.15;
+through_x0 = groove_x0 + through_inset_x;
+through_x1 = groove_x0 + groove_l - step_l - through_inset_x;
+through_y0 = groove_cy - groove_w / 2 + through_inset_y;
+through_l = through_x1 - through_x0;
+through_w = groove_w - 2 * through_inset_y;
+
+pocket_l = 18.9;
+pocket_w = 5;
+pocket_d = 1.8;
+
+hole_dia = 1.8;
+hole_r = hole_dia / 2;
+hole_depth = 1;
+hole_gap_x = 1.9;
+hole_gap_x2 = 2.1;
+hole_gap_y = 1.7;
+pit_tl = [0.5, -0.1];
+pit_tr = [-0.2, -0.3];
+pit_bl = [0.1, 0.3];
+pit_br = [-0.4, 0.2];
+hole_cx = through_x0 + hole_gap_x;
+hole_cx2 = through_x1 + hole_gap_x2;
+hole_cy_top = groove_cy + groove_w / 2 + hole_gap_y + hole_r;
+hole_cy_bot = groove_cy - groove_w / 2 - hole_gap_y - hole_r;
+
+screw_dia = 2.3;
+screw_edge = 2;
+screw_y = 3.15;
+front_cbore_dia = 3.5;
+front_cbore_depth = 1.2;
+
+corner_r = 4;
+bezel_l = 31;
+bezel_w = 20.4;
+bezel_r = 3;
+bezel_depth = 0.6;
+bezel_cx = (through_x0 + through_x1) / 2;
+logo_depth = 0.35;
+
+module footprint()
+    translate([corner_r, corner_r])
+        offset(r = corner_r)
+            square([outer_l - 2 * corner_r, outer_w - 2 * corner_r]);
+
+module rounded_rect(l, w, r)
+    translate([r, r])
+        offset(r = r) square([l - 2 * r, w - 2 * r]);
+
+$fn = 64;
+
+difference() {
+    linear_extrude(outer_h) footprint();
+
+    translate([groove_x0 + (groove_l - pocket_l) / 2,
+               groove_cy + groove_w / 2,
+               outer_h - pocket_d])
+        cube([pocket_l, pocket_w, pocket_d + 0.01]);
+
+    translate([through_x0, through_y0, -0.01])
+        cube([through_l, through_w, outer_h + 0.02]);
+
+    translate([through_x1, groove_cy - groove_w / 2, outer_h - step_d])
+        cube([groove_x0 + groove_l - through_x1, groove_w, step_d + 0.01]);
+
+    translate([bezel_cx - bezel_l / 2, groove_cy - bezel_w / 2, -0.01])
+        linear_extrude(bezel_depth + 0.02)
+            rounded_rect(bezel_l, bezel_w, bezel_r);
+
+    for (c = [[hole_cx + pit_bl[0], hole_cy_bot + pit_bl[1]],
+              [hole_cx2 + pit_br[0], hole_cy_bot + pit_br[1]],
+              [hole_cx, hole_cy_top + pit_tl[1]],
+              [hole_cx2 + pit_tr[0], hole_cy_top + pit_tr[1]]])
+        translate([c[0], c[1], outer_h - hole_depth])
+            cylinder(h = hole_depth + 0.01, r = hole_r);
+
+    for (x = [screw_edge, outer_l - screw_edge], y = [screw_y, outer_w - screw_y]) {
+        translate([x, y, -0.01])
+            cylinder(h = outer_h + 0.02, d = screw_dia);
+        translate([x, y, -0.01])
+            cylinder(h = front_cbore_depth + 0.02, d = front_cbore_dia);
+    }
+
+    translate([20, 6.7, -0.01])
+        linear_extrude(logo_depth + 0.02)
+            mirror([1, 0, 0])
+                text("fnOS", size = 2.6, halign = "center", valign = "center");
+}

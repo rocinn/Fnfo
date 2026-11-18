@@ -168,6 +168,8 @@ appcenter-cli install-fpk esp32-oled-bridge.fpk   # 命令行直装（推荐，�
 装配后垫板四角圆角为成品四条长边的前段，与底面板、盖子的长边圆角同轴衔接，拼成完整的 R2 圆弧。
 
 - 各零件多视角预览图在 `case/previews/`（含装配等轴测图 `assembly_iso.png`）
+- 三版外观方案位于 `case/variants/`：`A_shape_only`（只改 R4 圆角与端面倒角）、`B_full`（下沉屏幕框、胶囊通风槽、齐平螺丝与 fnOS 凹刻）、`C_retro`（参考 [TinyTV 2](https://tinytv.us/About/) 的复古圆角框与前置格栅）；每版均含独立 OpenSCAD、STL 与装配预览，三版并排图见 `case/variants/comparison.png`
+- B/C 前面板沉孔按直径 3.5 mm、深 1.2 mm 的小头 M2 螺丝预留，打印前需按实物螺丝头确认
 - 配色试搭：浏览器打开 `case/color-preview/index.html`，360° 旋转 + 分解视图切换三件颜色（详见其目录内 README）
 - 改模型后：用 OpenSCAD 把 `case/parts/*.scad` 重新导出 STL 到 `case/stl/`（ASCII 格式），再到 `case/color-preview/` 运行 `python build_data.py`（无 Python 环境可用 `powershell -ExecutionPolicy Bypass -File build_data.ps1`）刷新预览页内嵌几何
 
