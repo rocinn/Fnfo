@@ -40,9 +40,11 @@ ICON.PNG / ICON_256.PNG  应用图标（由 ../tools/make_icons.py 生成，改�
 config/privilege         run-as root（访问 /dev/ttyACM* 需要；个人手动安装可用，
                          上架官方应用中心时受限制）
 config/resource          资源声明（本应用无 docker / 无数据共享，空 JSON）
-wizard/install           安装向导：串口下拉框 + 自定义路径输入框
-wizard/config            应用设置表单（同上）；config_init 会尽力把当前真实串口
-                         设备动态注入下拉框选项
+wizard/install           安装向导：串口下拉框 + 自定义路径输入框 + 数据界面
+                         （uiType）下拉框
+wizard/config            应用设置表单：仅提示设置已迁移到状态页（串口/界面
+                         的日常修改在状态页「设备设置」卡片中完成）；
+                         config_init 会尽力把当前真实串口设备动态注入下拉框选项
 cmd/main                 生命周期管理 start/stop/status（pidfile + pgrep 兜底）
 cmd/install_init         安装前准备（无操作，fnpack 要求文件存在）
 cmd/install_callback     安装完成：落盘向导选择的串口，记录检测到的串口设备
@@ -51,7 +53,9 @@ cmd/uninstall_*          卸载前/后（无操作，var 按系统默认保留�
 cmd/config_init          打开设置前：动态刷新下拉框（尽力而为，失败静默）
 cmd/config_callback      保存设置：更新配置并自动重启 bridge
 app/bridge.py            桥接守护进程（纯标准库 termios 串口，无需 pyserial），
-                         内嵌状态页 HTTP 服务（8964，标准库 http.server）
+                         内嵌状态页 HTTP 服务（8964，标准库 http.server）；
+                         UI_TYPE 环境变量决定推送 JSON 里 uiType 字段（数据显示界面），
+                         状态页页脚显示当前值
 app/scripts/app_helper.sh  cmd/* 共用：python 查找 / 配置落盘 / 串口探测
 app/ui/config            桌面入口声明（fnOS 生成桌面图标）。type=iframe：点击后
                          在 fnOS 桌面窗口内加载状态页（桌面窗口模式），而非浏览器
@@ -67,9 +71,11 @@ app/ui/images            桌面图标（由 ../tools/make_icons.py 一并生成�
 
 ## 运行时数据流
 
-应用设置（下拉框）→ `etc/bridge.conf`（SERIAL_DEV=...）→ `cmd/main start`
+应用设置（下拉框）→ `etc/bridge.conf`（SERIAL_DEV=... / UI_TYPE=...）→ `cmd/main start`
 以 root 拉起 `app/bridge.py`（stderr/stdout 重定向到 `var/bridge.log`）→
 每秒一行 JSON 写串口 → ESP32 OLED 刷新。串口拔掉自动重连，进程永不退出。
+串口设备与数据界面（uiType）除应用设置外，也可在状态页直接修改
+（POST /api/serial_dev、/api/ui_type，均回写 bridge.conf 并即时生效，重启后保留）。
 
 bridge 同时在 8964 端口提供状态页（`/` 页面 + `/api/status` JSON），
 桌面图标即指向该页；端口被占用时仅记日志，不影响串口推送。

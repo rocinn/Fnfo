@@ -13,21 +13,29 @@ find_python() {
     return 1
 }
 
-# 把向导选择写入 etc/bridge.conf；向导变量不存在时保留现有配置，首次安装写入默认值
+# 把向导选择写入 etc/bridge.conf；向导未给出的项回退到现有配置，首次安装写默认值
 update_conf() {
-    local serial=""
+    local serial="" ui_type=""
     if [ -n "${wizard_serial_custom:-}" ]; then
         serial="${wizard_serial_custom}"
     elif [ -n "${wizard_serial_dev:-}" ]; then
         serial="${wizard_serial_dev}"
     fi
-    mkdir -p "${TRIM_PKGETC}"
-    if [ -n "${serial}" ]; then
-        printf 'SERIAL_DEV=%s\n' "${serial}" > "${TRIM_PKGETC}/bridge.conf.tmp" \
-            && mv -f "${TRIM_PKGETC}/bridge.conf.tmp" "${TRIM_PKGETC}/bridge.conf"
-    elif [ ! -f "${TRIM_PKGETC}/bridge.conf" ]; then
-        printf 'SERIAL_DEV=/dev/ttyACM0\n' > "${TRIM_PKGETC}/bridge.conf"
+    [ -n "${wizard_ui_type:-}" ] && ui_type="${wizard_ui_type}"
+
+    # 向导变量缺失时沿用现有配置（bridge.conf 为本应用自管文件，直接 source 回退）
+    if [ -z "${serial}" ] || [ -z "${ui_type}" ]; then
+        if [ -f "${TRIM_PKGETC}/bridge.conf" ]; then
+            . "${TRIM_PKGETC}/bridge.conf"
+        fi
+        [ -z "${serial}" ]  && serial="${SERIAL_DEV:-/dev/ttyACM0}"
+        [ -z "${ui_type}" ] && ui_type="${UI_TYPE:-default}"
     fi
+
+    mkdir -p "${TRIM_PKGETC}"
+    printf 'SERIAL_DEV=%s\nUI_TYPE=%s\n' "${serial}" "${ui_type}" \
+        > "${TRIM_PKGETC}/bridge.conf.tmp" \
+        && mv -f "${TRIM_PKGETC}/bridge.conf.tmp" "${TRIM_PKGETC}/bridge.conf"
 }
 
 # 列出当前系统上的串口设备（日志 / 动态下拉框用）

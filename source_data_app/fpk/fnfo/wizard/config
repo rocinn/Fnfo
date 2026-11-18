@@ -1,39 +1,11 @@
 [
   {
-    "stepTitle": "串口配置",
-    "stepDescription": "选择 ESP32 开发板对应的串口设备",
+    "stepTitle": "设置已迁移",
+    "stepDescription": "串口与数据界面请到状态页修改",
     "items": [
       {
         "type": "tips",
-        "helpText": "ESP32-C3 原生 USB 通常枚举为 /dev/ttyACM0（SSH 执行 `ls /dev/ttyACM*` 可确认）。若 NAS 上插了多个 USB 串口设备导致编号漂移，建议在下方「自定义串口路径」填写 /dev/serial/by-id/ 路径（`ls /dev/serial/by-id/` 查看），该路径对设备稳定不变。启动应用后，可从桌面图标打开状态页查看串口与推送状态。"
-      },
-      {
-        "type": "select",
-        "field": "wizard_serial_dev",
-        "label": "串口设备",
-        "initValue": "/dev/ttyACM0",
-        "options": [
-          { "label": "/dev/ttyACM0", "value": "/dev/ttyACM0" },
-          { "label": "/dev/ttyACM1", "value": "/dev/ttyACM1" },
-          { "label": "/dev/ttyACM2", "value": "/dev/ttyACM2" },
-          { "label": "/dev/ttyACM3", "value": "/dev/ttyACM3" },
-          { "label": "/dev/ttyUSB0", "value": "/dev/ttyUSB0" },
-          { "label": "/dev/ttyUSB1", "value": "/dev/ttyUSB1" },
-          { "label": "/dev/ttyUSB2", "value": "/dev/ttyUSB2" },
-          { "label": "/dev/ttyUSB3", "value": "/dev/ttyUSB3" }
-        ],
-        "rules": [
-          { "required": true, "message": "请选择串口设备" }
-        ]
-      },
-      {
-        "type": "text",
-        "field": "wizard_serial_custom",
-        "label": "自定义串口路径（可选）",
-        "initValue": "",
-        "rules": [
-          { "pattern": "^$|^/dev/.+", "message": "请填写以 /dev/ 开头的设备路径，或留空" }
-        ]
+        "helpText": "串口设备与数据界面（uiType）的日常修改已迁移到状态页：打开 fnOS 桌面上的「ESP32 状态屏」图标，在「设备设置」卡片中直接切换，立即生效、自动保存、重启后保留。安装时在安装向导中选择的值作为初始配置（默认串口 /dev/ttyACM0、经典布局）。"
       }
     ]
   }

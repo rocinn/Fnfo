@@ -2,7 +2,9 @@
  * fnOS 状态显示屏 —— 组合变体：机器人等待动画 + 分区卡片数据页（0.96 寸彩屏版）
  * 屏幕：0.96 寸 TFT ST7735S，80x160（横向使用 160x80），4 线 SPI，8 针
  * 等待/离线：像素小机器人（天线红灯闪 + 眨眼）
- * 数据页：顶部蓝底 IP 横条（视觉主体），中部白底卡片区放 CPU / 内存（标签与数值同行、条内居中），底部深色页脚放运行时间
+ * 数据页：uiType 决定界面——card 分区卡片页（蓝底 IP 横条 + 白底卡片区 + 深色页脚，缺省）/
+ *   default 经典三段式（CPU/内存 → 大号居中 IP → 已运行，单色版同款布局）；
+ *   字段缺失或非法值一律按 card 处理，收到新值即时切换
  *
  * 硬件接线（彩屏 8 针 -> ESP32-C3 Super Mini）:
  *   GND -> GND       VCC -> 3V3
@@ -64,6 +66,7 @@ Arduino_GFX *gfx = new Arduino_ST7735(bus, TFT_RST, 3 /* 横屏 160x80；颠倒�
 Arduino_Canvas *canvas = new Arduino_Canvas(160, 80, gfx);   // 整帧缓冲，避免直接刷屏闪烁
 
 String ip = "--", upStr = "--", cpuS = "--", memS = "--";
+String uiType = "card";                       // 数据显示界面，由串口 JSON 的 uiType 字段控制（彩屏默认卡片布局）
 bool online = false;
 bool everOnline = false;                      // 是否收到过数据（区分"等待"与"离线"）
 unsigned long lastRx = 0;                     // 上次收到数据的时刻
@@ -73,6 +76,7 @@ const unsigned long FRAME_MS = 50;            // 动画帧间隔（毫秒）
 
 void setup() {
   Serial.begin(115200);
+  Serial.println("[fnos-display] boot ok");   // 串口可见此行 = 固件已跑起来，方便远程排障
   gfx->begin(40000000);
   canvas->begin();                            // 分配 160x80 帧缓冲（约 25KB）
   canvas->setUTF8Print(true);                 // 中文按 UTF-8 解码（库默认关闭）
@@ -105,6 +109,9 @@ void parseLine(String line) {
   if (!online) { draw(); return; }
   everOnline = true;
 
+  uiType = doc["uiType"] | "card";      // 数据界面样式；缺失/非法值回退卡片布局
+  if (uiType != "default") uiType = "card";
+
   ip   = doc["ip"].as<String>();
   cpuS = String(doc["cpu"].as<float>(), 0) + "%";
   memS = String(doc["mem"].as<float>(), 0) + "%";
@@ -135,6 +142,12 @@ void draw() {
     return;
   }
 
+  if (uiType == "default") drawClassicData(); else drawCardData();
+  canvas->flush();
+}
+
+// uiType=card：分区卡片数据页（顶部蓝底 IP 横条 + 中部白底卡片区 + 底部深色页脚）
+void drawCardData() {
   canvas->fillScreen(COL_BG);
 
   // ---- 顶栏（0..23）：蓝底白字 IP（10x20 大号，15 字符 x 10px = 150 仍放得下） ----
@@ -171,8 +184,23 @@ void draw() {
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
   canvas->setTextColor(COL_WHITE);
   centerTextIn("已运行 " + upStr, 0, 160, 57, 18);
+}
 
-  canvas->flush();
+// uiType=default：经典三段式（OLED 版同款布局移植到 160x80——CPU/内存 → 大号居中 IP → 已运行）
+void drawClassicData() {
+  canvas->fillScreen(COL_BG);
+
+  canvas->setFont(u8g2_font_wqy14_t_gb2312a);
+  canvas->setTextColor(COL_WHITE);
+  centerTextIn("CPU " + cpuS + "  内存 " + memS, 0, 160, 0, 18);
+
+  canvas->drawFastHLine(6, 22, 148, COL_GREY);   // 与上方文字留出明显间隙（文字墨迹底约到 17 行）
+  canvas->setFont(u8g2_font_10x20_tf);
+  centerTextIn(ip, 0, 160, 26, 24);              // IP 为视觉主体，10x20 大号居中
+  canvas->drawFastHLine(6, 55, 148, COL_GREY);
+
+  canvas->setFont(u8g2_font_wqy14_t_gb2312a);
+  centerTextIn("已运行 " + upStr, 0, 160, 58, 18);
 }
 
 // ---- 等待动画：像素小机器人 ----------------------------------------------

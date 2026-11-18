@@ -10,14 +10,21 @@ fnOS -> ESP32 OLED 桥接脚本（USB 串口版 / 本机数据直读版）
   - 日志同时输出到控制台和日志文件
 
 用法:
-  SERIAL_DEV=/dev/ttyACM0 LOG_FILE=~/fnos-bridge/bridge.log \
+  SERIAL_DEV=/dev/ttyACM0 LOG_FILE=~/fnos-bridge/bridge.log UI_TYPE=robot \
       python3 -u fnos_bridge.py
 
+UI_TYPE 决定 ESP32 的数据显示界面：default（缺省，经典三段式，IP 大字居中）/
+card（分区卡片式，反白顶条 IP + CPU/内存分区 + 反白页脚）；非法值按 default 处理。
 配合 systemd 常驻见方案文档。
 """
 
 import json, os, re, socket, time
 import serial
+
+UI_TYPES  = ("default", "card")
+UI_TYPE   = os.environ.get("UI_TYPE", "default").strip().lower()
+if UI_TYPE not in UI_TYPES:
+    UI_TYPE = "default"
 
 SERIAL    = os.environ.get("SERIAL_DEV", "/dev/ttyACM0")
 LOG_FILE  = os.environ.get("LOG_FILE",
@@ -141,6 +148,7 @@ def main():
                 cpu=cpu_usage(), mem=mem_pct(),
                 cputemp=cpu_temp(), uptime=uptime_s(),
                 rx=rx, tx=tx, ts=int(time.time()), online=True,
+                uiType=UI_TYPE,
             )
             line = json.dumps(d, separators=(",", ":"))
             ser.write((line + "\n").encode())

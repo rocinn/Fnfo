@@ -58,7 +58,7 @@
 
 ```json
 {"ip":"192.168.5.135","port":5666,"cpu":4.3,"mem":16.0,"cputemp":43,
- "uptime":830379,"rx":7852,"tx":42560,"ts":1789830666,"online":true}
+ "uptime":830379,"rx":7852,"tx":42560,"ts":1789830666,"online":true,"uiType":"robot"}
 ```
 
 | 字段 | 含义 | 来源 |
@@ -71,6 +71,9 @@
 | rx / tx | 全网卡上下行速率 B/s | /proc/net/dev 差值 |
 | ts | 发送时刻 Unix 时间戳 | time.time() |
 | online | 桥存活标志 | 固定 true；异常时发 false |
+| uiType | 数据显示界面样式 | 环境变量 UI_TYPE：default（缺省，经典三段式，IP 大字居中）/ card（分区卡片式，反白顶条 IP + CPU/内存左右分区 + 反白页脚）；缺失或非法值 ESP32 按 default 处理，旧固件忽略此字段 |
+
+OLED 主固件 `ESP32_display.ino` 内置经典/卡片两套数据显示界面，按 uiType 动态切换（无数据/离线时的提示文字不变）；4 个动画变体草图仍可作为独立固件单独烧录。
 
 ## 5. NAS 侧部署（fnOS）
 
@@ -138,7 +141,7 @@ appcenter-cli install-fpk esp32-oled-bridge.fpk   # 命令行直装（推荐，�
 
 或应用中心 → 设置 → 打开「手动安装应用」→ 选择 `esp32-oled-bridge.fpk`（该开关默认关闭，也可 `appcenter-cli manual-install enable` 打开）。
 
-安装向导里选串口（或填 `/dev/serial/by-id/` 自定义路径）→ 启动。之后改串口在**系统设置 → 应用设置**里改，保存后自动重启生效。
+安装向导里选串口（或填 `/dev/serial/by-id/` 自定义路径）和数据界面样式（uiType）→ 启动，这两项作为初始配置（默认 /dev/ttyACM0 + 经典布局）。**之后的日常修改都在状态页的「设备设置」卡片里直接切换**（立即生效、自动保存），应用设置中不再提供这两项。
 
 应用启动后 **fnOS 桌面出现「ESP32 状态屏」图标**，点击在 fnOS 桌面窗口内打开状态页（8964 端口，客户端式窗口而非浏览器标签）：串口设备/打开状态（等待设备还是已打开，含错误信息）、推送统计（累计行数、最近发送时间）、最近发送的 JSON 内容、最近 60 条运行日志，2 秒自动刷新——不用 SSH 就能确认"有没有在发"。运行日志文件在应用 `var/bridge.log`。
 
@@ -202,7 +205,7 @@ appcenter-cli install-fpk esp32-oled-bridge.fpk   # 命令行直装（推荐，�
 | `fpk/tools/` | fpk 辅助脚本：图标生成、Windows 打包权限修正 |
 | `case/` | 3D 打印外壳三件套：OpenSCAD 源码 + STL + 预览图 + 配色预览页（见第 7 节） |
 | `ESP32_display.ino` | ESP32 草图（U8g2 中文显示 + 超时离线提示，OLED 旧版） |
-| `ESP32_display_robot_card/` | 本分支草图：机器人等待动画 + 卡片数据页（0.96 寸彩屏 160×80） |
+| `ESP32_display_robot_card/` | 本分支草图：机器人等待动画 + 数据页（0.96 寸彩屏 160×80）。uiType=card 分区卡片页 / uiType=default 经典三段式（缺省卡片），字段缺失或非法值按卡片处理 |
 | `方案说明.md` | 本文档 |
 
 ## 10. 后续可扩展方向

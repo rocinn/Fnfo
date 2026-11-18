@@ -10,6 +10,10 @@ fnOS 模拟器 —— 在电脑上模拟 NAS 串口推送，测试 ESP32 OLED �
 行为与 fnos_bridge.py 同构：每 1 秒推送一行 JSON（字段一致），
 其中 ts 用本机当前时间，cpu/mem/cputemp/rx/tx/uptime 做随机演化，
 方便逐行核对屏幕上 5 行内容的刷新。
+
+第二个参数可指定 uiType（default / card），或填 cycle 每 8 秒轮播，
+验证 ESP32 动态切换数据显示界面：
+  python fnos_sim.py COM5 cycle
 Ctrl+C 停止后，屏幕应在 3 秒内显示"NAS离线，重连中..."（超时逻辑验证）。
 """
 
@@ -20,6 +24,7 @@ from serial.tools import list_ports
 
 BAUD = 115200
 INTERVAL = 1.0
+UI_TYPES = ["default", "card"]
 
 
 def clamp(v, lo, hi):
@@ -32,7 +37,8 @@ def walk(v, lo, hi, step):
 
 def main():
     if len(sys.argv) < 2:
-        print("用法: python fnos_sim.py <串口>    例如 COM5 或 /dev/ttyACM0")
+        print("用法: python fnos_sim.py <串口> [uiType]    例如 COM5 或 /dev/ttyACM0")
+        print("uiType: default / card，或 cycle 每 8 秒轮播两种界面")
         ports = list(list_ports.comports())
         print("当前可用串口:")
         for p in ports:
@@ -54,6 +60,9 @@ def main():
     time.sleep(2.5)
     ser.reset_input_buffer()
     st = dict(cpu=12.0, mem=35.0, temp=45, up=830000, rx=800000.0, tx=300000.0)
+    ui_arg = sys.argv[2] if len(sys.argv) > 2 else "default"
+    cycle = ui_arg == "cycle"
+    ui_type = "default" if cycle else ui_arg
     n = 0
     try:
         while True:
@@ -63,11 +72,13 @@ def main():
             st["up"] += int(INTERVAL)
             st["rx"] = clamp(st["rx"] * random.uniform(0.3, 1.8), 500, 3500000)
             st["tx"] = clamp(st["tx"] * random.uniform(0.3, 1.8), 500, 3500000)
+            if cycle:
+                ui_type = UI_TYPES[(n // 8) % len(UI_TYPES)]
             line = json.dumps(dict(
                 ip="192.168.5.135", port=5666,
                 cpu=st["cpu"], mem=st["mem"], cputemp=st["temp"],
                 uptime=st["up"], rx=int(st["rx"]), tx=int(st["tx"]),
-                ts=int(time.time()), online=True,
+                ts=int(time.time()), online=True, uiType=ui_type,
             ), separators=(",", ":"))
             try:
                 ser.write((line + "\n").encode())

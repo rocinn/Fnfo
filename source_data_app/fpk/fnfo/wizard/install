@@ -36,5 +36,28 @@
         ]
       }
     ]
+  },
+  {
+    "stepTitle": "界面配置",
+    "stepDescription": "选择 ESP32 屏幕的数据显示界面",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "决定 ESP32 收到数据后的数据显示界面（推送 JSON 的 uiType 字段）。无数据/离线时的提示文字不受影响。安装后可在「应用设置」中修改，保存后自动重启生效。"
+      },
+      {
+        "type": "select",
+        "field": "wizard_ui_type",
+        "label": "数据界面",
+        "initValue": "default",
+        "options": [
+          { "label": "经典布局（默认）", "value": "default" },
+          { "label": "分区卡片布局", "value": "card" }
+        ],
+        "rules": [
+          { "required": true, "message": "请选择数据界面样式" }
+        ]
+      }
+    ]
   }
 ]
