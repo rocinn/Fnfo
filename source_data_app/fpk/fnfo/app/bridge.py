@@ -72,53 +72,241 @@ STATUS_PAGE = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ESP32 状态屏 Bridge</title>
+<title>Fnfo Bridge</title>
+<script>
+(function () {
+  var t = null;
+  try { t = localStorage.getItem("esp32-bridge-theme"); } catch (e) {}
+  if (t !== "light" && t !== "dark") {
+    t = (window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+  }
+  document.documentElement.dataset.theme = t;
+})();
+</script>
 <style>
-  :root { color-scheme: dark; }
+  :root {
+    color-scheme: dark;
+    --accent: #60cdff;
+    --accent-deep: #0090c8;
+    --on-accent: #02131d;
+    --text-1: #ffffff;
+    --text-2: rgba(255,255,255,.79);
+    --text-3: rgba(255,255,255,.55);
+    --text-4: rgba(255,255,255,.38);
+    --card: rgba(255,255,255,.045);
+    --card-hover: rgba(255,255,255,.075);
+    --stroke: rgba(255,255,255,.085);
+    --stroke-hi: rgba(255,255,255,.17);
+    --reveal: rgba(255,255,255,.07);
+    --item-hover: rgba(255,255,255,.07);
+    --btn-bg: rgba(255,255,255,.055);
+    --track: rgba(255,255,255,.08);
+    --popup-bg: rgba(38,42,46,.88);
+    --logs-bg: rgba(8,10,12,.55);
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.22);
+    --popup-shadow: 0 8px 30px rgba(0,0,0,.5);
+    --ok: #79db75;
+    --warn: #ffd166;
+    --err: #ff9aa2;
+    --ok-bg: rgba(121,219,117,.13);
+    --ok-line: rgba(121,219,117,.38);
+    --warn-bg: rgba(255,209,102,.13);
+    --warn-line: rgba(255,209,102,.38);
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --accent: #0078d4;
+    --accent-deep: #106ebe;
+    --on-accent: #ffffff;
+    --text-1: rgba(0,0,0,.9);
+    --text-2: rgba(0,0,0,.73);
+    --text-3: rgba(0,0,0,.55);
+    --text-4: rgba(0,0,0,.38);
+    --card: rgba(255,255,255,.6);
+    --card-hover: rgba(255,255,255,.82);
+    --stroke: rgba(0,0,0,.06);
+    --stroke-hi: rgba(0,0,0,.13);
+    --reveal: rgba(0,0,0,.05);
+    --item-hover: rgba(0,0,0,.05);
+    --btn-bg: rgba(255,255,255,.65);
+    --track: rgba(0,0,0,.08);
+    --popup-bg: rgba(255,255,255,.92);
+    --logs-bg: rgba(255,255,255,.55);
+    --shadow: 0 1px 2px rgba(0,0,0,.05), 0 10px 30px rgba(0,0,0,.08);
+    --popup-shadow: 0 8px 30px rgba(0,0,0,.16);
+    --ok: #0e7a0e;
+    --warn: #9d6700;
+    --err: #c42b1c;
+    --ok-bg: rgba(14,122,14,.1);
+    --ok-line: rgba(14,122,14,.32);
+    --warn-bg: rgba(157,103,0,.1);
+    --warn-line: rgba(157,103,0,.32);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body { margin: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column;
-         font-family: system-ui, "Microsoft YaHei", sans-serif;
-         background: #0b1220; color: #e2e8f0; }
-  header { padding: 20px 24px 8px; display: flex; align-items: center; gap: 12px; }
-  h1 { font-size: 20px; margin: 0; }
-  .badge { font-size: 13px; padding: 3px 12px; border-radius: 999px;
-           background: #1e293b; color: #94a3b8; }
-  .badge.ok   { background: #052e1a; color: #34d399; }
-  .badge.wait { background: #3b2f06; color: #fbbf24; }
-  main { padding: 8px 28px 32px; flex: 1; min-height: 0; overflow: hidden;
+         font-family: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI",
+                      system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+         color: var(--text-1);
+         background:
+           radial-gradient(1100px 560px at 78% -12%, rgba(0,144,200,.16), transparent 60%),
+           radial-gradient(900px 520px at 8% 112%, rgba(96,205,255,.09), transparent 62%),
+           linear-gradient(180deg, #1a1d21 0%, #14171a 55%, #101214 100%);
+         background-attachment: fixed; }
+  :root[data-theme="light"] body {
+         background:
+           radial-gradient(1100px 560px at 78% -12%, rgba(0,120,212,.11), transparent 60%),
+           radial-gradient(900px 520px at 8% 112%, rgba(0,150,200,.08), transparent 62%),
+           linear-gradient(180deg, #f7f9fc 0%, #f0f3f7 55%, #e9edf2 100%); }
+  header { padding: 26px 32px 12px; display: flex; align-items: center; gap: 16px;
+           flex-wrap: wrap; }
+  .title-wrap { margin-right: auto; }
+  .subtitle { font-size: 13px; color: var(--text-3); margin-top: 3px; }
+  .infobadge { display: inline-flex; align-items: center; gap: 8px; height: 30px;
+               padding: 0 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+               background: var(--card-hover); border: 1px solid var(--stroke);
+               color: var(--text-2);
+               backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+  .infobadge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); }
+  .infobadge.ok   { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-line); }
+  .infobadge.ok   .dot { background: var(--ok); box-shadow: 0 0 8px rgba(121,219,117,.6); }
+  .infobadge.wait { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-line); }
+  .infobadge.wait .dot { background: var(--warn); box-shadow: 0 0 8px rgba(255,209,102,.55);
+                         animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+  main { padding: 10px 32px 26px; flex: 1; min-height: 0; overflow: hidden;
          display: flex; flex-direction: column; }
-  main > .cards, main > .card, main > h2 { flex: 0 0 auto; }   /* 只有日志区可被压缩 */
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-           gap: 14px; margin-bottom: 14px; }
-  .card { background: #111c2e; border: 1px solid #24344d; border-radius: 10px;
-          padding: 14px 18px; }
-  .card .k { font-size: 12px; color: #7c8ba1; margin-bottom: 6px; }
-  .card .v { font-size: 17px; font-weight: 600; }
-  .card .v.ok   { color: #34d399; }
-  .card .v.wait { color: #fbbf24; }
-  .card .v.err  { color: #f87171; }
-  .card .sub { font-size: 12px; color: #7c8ba1; margin-top: 4px;
-               word-break: break-all; }
-  .sel { width: 100%; padding: 6px 10px; border-radius: 8px; background: #0d1626;
-         color: #e2e8f0; border: 1px solid #24344d; font-size: 14px; box-sizing: border-box; }
-  .sel:focus { outline: 1px solid #3b82f6; }
-  .btn { padding: 6px 14px; border-radius: 8px; background: #1e293b; color: #e2e8f0;
-         border: 1px solid #24344d; font-size: 14px; cursor: pointer; white-space: nowrap; }
-  .btn:hover { background: #273549; }
-  .btn:disabled { opacity: .5; cursor: default; }
-  .setrow { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
-  .setitem { flex: 1 1 240px; }
-  h2 { font-size: 14px; color: #7c8ba1; margin: 18px 0 8px; font-weight: 600; }
-  pre, code { font-family: Consolas, Menlo, monospace; }
-  #logs { background: #0d1626; border: 1px solid #24344d; border-radius: 8px;
-          padding: 10px 14px; font-size: 12px; line-height: 1.7; color: #94a3b8;
-          flex: 1; min-height: 0; overflow-y: auto; white-space: pre-wrap; }
-  footer { text-align: center; color: #475569; font-size: 12px; padding: 8px 0 24px; }
+  main > .cards, main > .setcard, main > h2 { flex: 0 0 auto; }   /* 只有日志区可被压缩 */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+           gap: 16px; margin-bottom: 16px; }
+  .card { position: relative; border-radius: 8px; padding: 16px 18px 14px;
+          background: var(--card); border: 1px solid var(--stroke);
+          backdrop-filter: blur(28px) saturate(140%); -webkit-backdrop-filter: blur(28px) saturate(140%);
+          box-shadow: var(--shadow);
+          transition: transform .18s ease, border-color .18s ease, background-color .18s ease; }
+  .card::before { content: ""; position: absolute; inset: 0; border-radius: inherit;
+                  pointer-events: none;
+                  background: radial-gradient(240px 200px at var(--mx, 50%) var(--my, 50%),
+                              var(--reveal), transparent 70%);
+                  opacity: 0; transition: opacity .3s; }
+  .card:hover { border-color: var(--stroke-hi); background: var(--card-hover);
+                transform: translateY(-1px); }
+  .card:hover::before { opacity: 1; }
+  .card .k { font-size: 12px; color: var(--text-3); margin-bottom: 8px; letter-spacing: .4px; }
+  .card .k-hint { margin-left: 8px; color: var(--text-4); letter-spacing: 0; }
+  .card .v { font-family: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI",
+                           system-ui, "Microsoft YaHei", sans-serif;
+             font-size: 20px; font-weight: 600; }
+  .card .v.ok   { color: var(--ok); }
+  .card .v.wait { color: var(--warn); }
+  .card .v.err  { color: var(--err); }
+  .card .sub { font-size: 12px; color: var(--text-3); margin-top: 6px;
+               word-break: break-all; line-height: 1.55; }
+  .prog { height: 4px; border-radius: 999px; background: var(--track);
+          margin-top: 12px; overflow: hidden; }
+  .prog > i { display: block; height: 100%; border-radius: inherit; width: 0;
+              background: linear-gradient(90deg, var(--accent-deep), var(--accent));
+              transition: width .5s ease; }
+  .prog.warn > i { background: linear-gradient(90deg, var(--warn), var(--warn)); }
+  .btn { height: 34px; padding: 0 16px; border-radius: 4px; cursor: pointer; white-space: nowrap;
+         border: 1px solid var(--stroke); background: var(--btn-bg); color: var(--text-1);
+         font: inherit; font-size: 13.5px; font-weight: 600;
+         backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+         transition: background .15s, border-color .15s, transform .06s; }
+  .btn:hover { background: var(--card-hover); border-color: var(--stroke-hi); }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .45; cursor: default; transform: none; }
+  /* ---------------- Fluent ComboBox ---------------- */
+  .combo { position: relative; flex: 1; min-width: 0; }
+  .combo-btn { display: flex; align-items: center; gap: 8px; width: 100%; height: 34px;
+               padding: 0 10px 0 12px; border-radius: 4px; cursor: pointer; text-align: left;
+               border: 1px solid var(--stroke-hi); border-bottom-color: var(--text-4);
+               background: var(--btn-bg); color: var(--text-1);
+               font: inherit; font-size: 14px;
+               backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+               transition: background .15s, border-color .15s; }
+  .combo-btn:hover { background: var(--card-hover); border-bottom-color: var(--text-2); }
+  .combo-btn:focus-visible { outline: none; border-color: var(--accent);
+                             border-bottom-color: var(--accent); }
+  .combo.open .combo-btn { border-color: var(--accent); border-bottom-color: var(--accent); }
+  .combo-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+                white-space: nowrap; }
+  .combo-chev { flex: none; width: 12px; height: 12px;
+                background-color: var(--text-3);
+                -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2 4l4 4 4-4' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>") center / contain no-repeat;
+                mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2 4l4 4 4-4' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>") center / contain no-repeat;
+                transition: transform .15s ease; }
+  .combo.open .combo-chev { transform: rotate(180deg); }
+  .combo-popup { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 30;
+                 max-height: 240px; overflow-y: auto; padding: 4px; border-radius: 8px;
+                 background: var(--popup-bg); border: 1px solid var(--stroke);
+                 box-shadow: var(--popup-shadow);
+                 backdrop-filter: blur(30px) saturate(160%); -webkit-backdrop-filter: blur(30px) saturate(160%);
+                 opacity: 0; transform: translateY(-4px); pointer-events: none;
+                 transition: opacity .12s ease, transform .12s ease; }
+  .combo.open .combo-popup { opacity: 1; transform: none; pointer-events: auto; }
+  .combo-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+                border-radius: 5px; font-size: 13.5px; color: var(--text-1); cursor: pointer;
+                overflow-wrap: anywhere; }
+  .combo-item:hover { background: var(--item-hover); }
+  .combo-item .check { flex: none; width: 14px; height: 14px; opacity: 0; color: var(--accent); }
+  .combo-item[aria-selected="true"] .check { opacity: 1; }
+  .combo-popup::-webkit-scrollbar { width: 8px; }
+  .combo-popup::-webkit-scrollbar-thumb { background: var(--track); border-radius: 999px; }
+  /* ---------------- Fluent SegmentedControl（主题切换） ---------------- */
+  .seg { display: inline-flex; padding: 3px; border-radius: 999px; height: 34px;
+         background: var(--btn-bg); border: 1px solid var(--stroke);
+         backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+  .seg button { border: 0; background: transparent; color: var(--text-2); height: 26px;
+                padding: 0 18px; border-radius: 999px; font: inherit; font-size: 13px;
+                font-weight: 600; cursor: pointer; transition: background .15s, color .15s; }
+  .seg button:hover { color: var(--text-1); }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .setrow { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 12px; }
+  .setitem { flex: 1 1 260px; min-width: 0; }
+  .setitem-narrow { flex: 0 1 auto; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--text-3); margin: 20px 0 10px;
+       letter-spacing: .5px; }
+  h2::before { content: ""; display: inline-block; width: 3px; height: 12px; border-radius: 2px;
+               background: var(--accent); margin-right: 8px; vertical-align: -1px; }
+  pre, code { font-family: "Cascadia Code", "Cascadia Mono", Consolas, Menlo, monospace; }
+  #logs { flex: 1; min-height: 0; overflow-y: auto; border-radius: 8px; padding: 12px 16px;
+          background: var(--logs-bg); border: 1px solid var(--stroke);
+          backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px);
+          font-size: 12px; line-height: 1.75; color: var(--text-2); white-space: pre-wrap; }
+  #logs::-webkit-scrollbar { width: 10px; }
+  #logs::-webkit-scrollbar-thumb { background: var(--track); border-radius: 999px;
+                                   border: 2px solid transparent; background-clip: content-box; }
+  #logs::-webkit-scrollbar-thumb:hover { background-color: var(--stroke-hi); }
+  footer { text-align: center; color: var(--text-4); font-size: 12px; padding: 4px 0 22px; }
+  footer b { color: var(--text-3); font-weight: 600; }
+  #toast { position: fixed; left: 50%; bottom: 28px; z-index: 50;
+           transform: translateX(-50%) translateY(16px);
+           background: var(--popup-bg); border: 1px solid var(--stroke-hi); border-radius: 6px;
+           padding: 10px 18px; font-size: 13px; color: var(--text-1);
+           backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+           box-shadow: var(--popup-shadow);
+           opacity: 0; pointer-events: none;
+           transition: opacity .25s ease, transform .25s ease; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.err { border-color: var(--err); color: var(--err); }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  header, .cards .card, .setcard, main > h2, #logs { animation: rise .45s cubic-bezier(.2,.8,.2,1) backwards; }
+  .cards .card:nth-child(1) { animation-delay: .05s; }
+  .cards .card:nth-child(2) { animation-delay: .12s; }
+  .cards .card:nth-child(3) { animation-delay: .19s; }
+  .cards .card:nth-child(4) { animation-delay: .26s; }
+  .setcard { animation-delay: .32s; }
+  main > h2 { animation-delay: .38s; }
+  #logs { animation-delay: .44s; }
 </style>
 </head>
 <body>
 <header>
-  <h1>ESP32 状态屏 Bridge</h1>
-  <span class="badge" id="badge">加载中…</span>
+  <div class="title-wrap">
+    <div class="subtitle">USB 串口数据推送 · 每秒刷新</div>
+  </div>
+  <span class="infobadge" id="badge"><span class="dot"></span><span id="badge_text">加载中…</span></span>
 </header>
 <main>
   <div class="cards">
@@ -127,30 +315,122 @@ STATUS_PAGE = """<!doctype html>
     <div class="card"><div class="k">串口状态</div>
       <div class="v" id="c_open">-</div><div class="sub" id="c_open_sub"></div></div>
     <div class="card"><div class="k">数据推送</div>
-      <div class="v" id="c_tx">-</div><div class="sub" id="c_tx_sub"></div></div>
+      <div class="v" id="c_tx">-</div><div class="sub" id="c_tx_sub"></div>
+      <div class="prog" id="tx_prog_wrap"><i id="tx_prog"></i></div></div>
     <div class="card"><div class="k">进程已运行</div>
       <div class="v" id="c_up">-</div><div class="sub" id="c_up_sub"></div></div>
   </div>
-  <div class="card" style="margin-bottom:16px">
-    <div class="k">设备设置（选择即生效并保存，重启后保留）</div>
+  <div class="card setcard" style="margin-bottom:18px">
+    <div class="k">设备设置<span class="k-hint">选择即生效并保存，重启后保留</span></div>
     <div class="setrow">
       <div class="setitem"><div class="k">串口设备</div>
         <div style="display:flex;gap:8px">
-          <select id="ser_sel" class="sel"></select>
+          <div class="combo" id="ser_sel" data-combo>
+            <button type="button" class="combo-btn" aria-haspopup="listbox" aria-expanded="false">
+              <span class="combo-text"></span><span class="combo-chev"></span></button>
+            <div class="combo-popup" role="listbox"></div>
+          </div>
           <button id="ser_refresh" class="btn" type="button" title="重新检测串口设备（如刚插入的设备）">刷新</button>
         </div></div>
-      <div class="setitem"><div class="k">数据界面（uiType）</div><select id="ui_sel" class="sel">
-        <option value="default">经典布局（IP 大字居中）</option>
-        <option value="card">分区卡片布局</option>
-      </select></div>
+      <div class="setitem"><div class="k">数据界面</div>
+        <div class="combo" id="ui_sel" data-combo>
+          <button type="button" class="combo-btn" aria-haspopup="listbox" aria-expanded="false">
+            <span class="combo-text"></span><span class="combo-chev"></span></button>
+          <div class="combo-popup" role="listbox">
+            <div class="combo-item" role="option" data-value="default" aria-selected="false">
+              <svg class="check" viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg>
+              <span>经典布局（IP 大字居中）</span></div>
+            <div class="combo-item" role="option" data-value="card" aria-selected="false">
+              <svg class="check" viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg>
+              <span>分区卡片布局</span></div>
+          </div>
+        </div></div>
+      <div class="setitem setitem-narrow"><div class="k">主题外观</div>
+        <div class="seg" role="group" aria-label="主题外观">
+          <button type="button" data-theme-set="dark" aria-pressed="true">深色</button>
+          <button type="button" data-theme-set="light" aria-pressed="false">浅色</button>
+        </div></div>
     </div>
-    <div class="sub">串口下拉列出当前检测到的设备，点右侧「刷新」可重新检测（例如刚插入的设备）；切换串口自动重新打开，设备不存在时自动等待重连；配置保存于 bridge.conf，重启后保留</div>
+    <div class="sub">串口下拉列出当前检测到的设备，点右侧「刷新」可重新检测（例如刚插入的设备）；切换串口自动重新打开，设备不存在时自动等待重连；配置保存于 bridge.conf，重启后保留；主题外观保存在浏览器本地</div>
   </div>
   <h2>运行日志（最近 60 条，最新在最上；每 10 条记 1 条 TX 内容）</h2>
   <div id="logs">-</div>
 </main>
-<footer>v<span id="f_ver">-</span> · 推送周期 <span id="f_iv">1</span>s · 数据界面 <span id="f_ui">-</span> · 状态页端口 <span id="f_port">-</span></footer>
+<footer>v<b id="f_ver">-</b> · 推送周期 <b id="f_iv">1</b>s · 数据界面 <b id="f_ui">-</b> · 状态页端口 <b id="f_port">-</b></footer>
+<div id="toast" role="status"></div>
 <script>
+var THEME_KEY = "esp32-bridge-theme";
+function currentTheme() { return document.documentElement.dataset.theme === "light" ? "light" : "dark"; }
+function applyTheme(t, save) {
+  document.documentElement.dataset.theme = t;
+  document.querySelectorAll("[data-theme-set]").forEach(function (b) {
+    b.setAttribute("aria-pressed", String(b.dataset.themeSet === t));
+  });
+  if (save) { try { localStorage.setItem(THEME_KEY, t); } catch (e) {} }
+}
+document.querySelectorAll("[data-theme-set]").forEach(function (b) {
+  b.addEventListener("click", function () { applyTheme(b.dataset.themeSet, true); });
+});
+applyTheme(currentTheme(), false);
+
+/* ---------------- Fluent ComboBox ---------------- */
+var CHECK_SVG = '<svg class="check" viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg>';
+function comboClose(el) {
+  el.classList.remove("open");
+  el.querySelector(".combo-btn").setAttribute("aria-expanded", "false");
+}
+function comboOpen(el) {
+  document.querySelectorAll(".combo.open").forEach(comboClose);
+  el.classList.add("open");
+  el.querySelector(".combo-btn").setAttribute("aria-expanded", "true");
+}
+function comboRender(el) {
+  var popup = el.querySelector(".combo-popup");
+  popup.innerHTML = el._options.map(function (o) {
+    return '<div class="combo-item" role="option" data-value="' + esc(o.value) + '" aria-selected="'
+         + String(o.value === el._value) + '">' + CHECK_SVG + "<span>" + esc(o.text) + "</span></div>";
+  }).join("");
+  var cur = el._options.filter(function (o) { return o.value === el._value; })[0];
+  el.querySelector(".combo-text").textContent = cur ? cur.text : "-";
+}
+function comboSetOptions(el, options, value, silent) {
+  el._options = options;
+  if (value !== undefined && value !== null) el._value = value;
+  if (!el._options.some(function (o) { return o.value === el._value; }) && el._options.length) {
+    el._value = el._options[0].value;
+    if (!silent) el.dispatchEvent(new CustomEvent("combo:change", { detail: { value: el._value } }));
+  }
+  comboRender(el);
+}
+function comboSetValue(el, value, silent) {
+  if (el._value === value) return;
+  el._value = value;
+  comboRender(el);
+}
+function initCombo(el) {
+  el._options = Array.prototype.map.call(el.querySelectorAll(".combo-item"), function (item) {
+    return { value: item.dataset.value, text: item.querySelector("span").textContent };
+  });
+  el._value = "";
+  el.querySelector(".combo-btn").addEventListener("click", function () {
+    el.classList.contains("open") ? comboClose(el) : comboOpen(el);
+  });
+  el.querySelector(".combo-popup").addEventListener("click", function (e) {
+    var item = e.target.closest(".combo-item");
+    if (!item) return;
+    comboSetValue(el, item.dataset.value);
+    comboClose(el);
+    el.dispatchEvent(new CustomEvent("combo:change", { detail: { value: item.dataset.value } }));
+  });
+  document.addEventListener("pointerdown", function (e) {
+    if (!el.contains(e.target)) comboClose(el);
+  });
+  el.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { comboClose(el); el.querySelector(".combo-btn").focus(); }
+  });
+}
+document.querySelectorAll("[data-combo]").forEach(initCombo);
+
 function fmtUp(s) {
   if (s < 60) return s + " 秒";
   if (s < 3600) return Math.floor(s/60) + " 分 " + (s%60) + " 秒";
@@ -160,11 +440,27 @@ function fmtUp(s) {
 function esc(t) {
   return (t || "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 }
+var toastTimer;
+function toast(msg, isErr) {
+  var t = document.getElementById("toast");
+  t.textContent = msg;
+  t.className = isErr ? "err show" : "show";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.className = ""; }, 2600);
+}
+document.addEventListener("pointermove", function (e) {
+  var c = e.target && e.target.closest && e.target.closest(".card");
+  if (!c) return;
+  var r = c.getBoundingClientRect();
+  c.style.setProperty("--mx", (e.clientX - r.left) + "px");
+  c.style.setProperty("--my", (e.clientY - r.top) + "px");
+});
 function refresh(force) {
   return fetch("/api/status").then(r => r.json()).then(s => {
     const badge = document.getElementById("badge");
-    if (s.serial_open) { badge.textContent = "运行中 · 正在推送"; badge.className = "badge ok"; }
-    else { badge.textContent = "运行中 · 等待串口"; badge.className = "badge wait"; }
+    const badgeText = document.getElementById("badge_text");
+    if (s.serial_open) { badgeText.textContent = "运行中 · 正在推送"; badge.className = "infobadge ok"; }
+    else { badgeText.textContent = "运行中 · 等待串口"; badge.className = "infobadge wait"; }
 
     document.getElementById("c_serial").textContent = s.serial_dev;
     document.getElementById("c_serial_sub").textContent =
@@ -177,14 +473,21 @@ function refresh(force) {
         s.serial_error ? "错误：" + s.serial_error : "串口不可用时自动重连";
 
     const tx = document.getElementById("c_tx");
+    const prog = document.getElementById("tx_prog");
+    const progWrap = document.getElementById("tx_prog_wrap");
     if (s.tx_last_time) {
       const age = Math.max(0, Math.round(s.now - s.tx_last_time));
       tx.textContent = "累计 " + s.tx_total + " 行";
       tx.className = age <= 5 ? "v ok" : "v wait";
       document.getElementById("c_tx_sub").textContent = "最近发送：" + age + " 秒前";
+      const pct = Math.max(0, 100 - age / Math.max(0.5, s.push_interval) * 100);
+      prog.style.width = Math.min(100, pct) + "%";
+      progWrap.classList.toggle("warn", age > s.push_interval * 2);
     } else {
       tx.textContent = "尚未发送"; tx.className = "v wait";
       document.getElementById("c_tx_sub").textContent = "";
+      prog.style.width = "0%";
+      progWrap.classList.remove("warn");
     }
 
     document.getElementById("c_up").textContent = fmtUp(s.process_uptime);
@@ -198,42 +501,43 @@ function refresh(force) {
     document.getElementById("f_ui").textContent = s.ui_type;
     document.getElementById("f_port").textContent = s.status_port;
     const sel = document.getElementById("ui_sel");
-    if (sel && !sel.matches(":focus")) sel.value = s.ui_type;
+    if (sel && !sel.matches(":focus-within")) comboSetValue(sel, s.ui_type);
     const serSel = document.getElementById("ser_sel");
-    if (serSel && (force || !serSel.matches(":focus"))) {
+    if (serSel && (force || !serSel.matches(":focus-within"))) {
       const ports = (s.serial_ports || []).slice();
       if (ports.indexOf(s.serial_dev) < 0) ports.unshift(s.serial_dev);
-      const opts = ports.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
-      if (serSel.innerHTML !== opts) serSel.innerHTML = opts;
-      serSel.value = s.serial_dev;
+      comboSetOptions(serSel, ports.map(p => ({ value: p, text: p })), s.serial_dev);
     }
   }).catch(() => {
     const badge = document.getElementById("badge");
-    badge.textContent = "无法获取状态"; badge.className = "badge";
+    document.getElementById("badge_text").textContent = "无法获取状态";
+    badge.className = "infobadge";
   });
 }
 refresh();
 setInterval(refresh, 2000);
-document.getElementById("ui_sel").onchange = function () {
+document.getElementById("ui_sel").addEventListener("combo:change", function (e) {
   fetch("/api/ui_type", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ui_type: this.value })
+    body: JSON.stringify({ ui_type: e.detail.value })
   }).then(r => r.json()).then(resp => {
-    if (!resp.ok) alert("设置失败，请查看日志");
+    if (!resp.ok) toast("设置失败，请查看日志", true);
+    else toast("数据界面已切换并保存");
     refresh();
-  }).catch(() => { alert("设置失败：无法连接"); });
-};
-document.getElementById("ser_sel").onchange = function () {
+  }).catch(() => { toast("设置失败：无法连接", true); });
+});
+document.getElementById("ser_sel").addEventListener("combo:change", function (e) {
   fetch("/api/serial_dev", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ serial_dev: this.value })
+    body: JSON.stringify({ serial_dev: e.detail.value })
   }).then(r => r.json()).then(resp => {
-    if (!resp.ok) alert("串口设置失败，请查看日志");
+    if (!resp.ok) toast("串口设置失败，请查看日志", true);
+    else toast("串口已切换，正在重新打开…");
     refresh();
-  }).catch(() => { alert("设置失败：无法连接"); });
-};
+  }).catch(() => { toast("设置失败：无法连接", true); });
+});
 document.getElementById("ser_refresh").onclick = function () {
   const btn = this;
   btn.disabled = true;

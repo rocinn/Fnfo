@@ -3,7 +3,7 @@
 把仓库根目录 `fnos_bridge.py` 的功能包装成 fnOS 应用中心的 Native 应用：
 图形化选择串口、点启动即常驻、断连自动重连。数据协议与 ESP32 固件完全兼容，无需改动。
 
-应用启动后，**fnOS 桌面会出现「ESP32 状态屏」图标**，点击在 fnOS 桌面窗口内打开
+应用启动后，**fnOS 桌面会出现「Fnfo」图标**，点击在 fnOS 桌面窗口内打开
 bridge 内置的状态页（8964 端口，内容铺满窗口宽度）：串口设备与打开状态、推送统计
 （累计行数/最近发送时间）、运行日志（最近 60 条，最新在最上，含周期性 TX 内容），
 页脚显示版本号（cmd/main 启动时从 manifest 提取注入），2 秒自动刷新。
@@ -36,7 +36,10 @@ Gitea 开启 Actions 并注册了 act_runner（runner 以 Docker 容器方式运
 ```
 manifest                 应用元信息（appname/version/display_name/依赖 python312 运行时；
                          打包时 fnpack 会自动重排并追加 checksum）
-ICON.PNG / ICON_256.PNG  应用图标（由 ../tools/make_icons.py 生成，改图后重跑）
+ICON.PNG / ICON_256.PNG  应用图标（由 ../tools/make_icons.py 生成，无 Python 时
+                         可用等价的 ../tools/make_icons.js：node make_icons.js。
+                         屏内文字由 ../tools/stamp_ip_text.ps1 用系统字体渲染，
+                         需 Windows PowerShell，改图后重跑）
 config/privilege         run-as root（访问 /dev/ttyACM* 需要；个人手动安装可用，
                          上架官方应用中心时受限制）
 config/resource          资源声明（本应用无 docker / 无数据共享，空 JSON）
@@ -62,7 +65,8 @@ app/ui/config            桌面入口声明（fnOS 生成桌面图标）。type=
                          新标签页。title/port/icon 为硬编码值——实测部分 fnOS 版本
                          不替换 {display_name}/{port} 变量，会导致桌面名称显示成
                          entry key、点击无反应
-app/ui/images            桌面图标（由 ../tools/make_icons.py 一并生成，圆角纯黑底）
+app/ui/images            桌面图标（由 ../tools/make_icons.py 一并生成，
+                         青蓝渐变圆角底 + 白色面板小屏正面（屏 + 竖向透气孔）+ 系统字体「IP」）
 ```
 
 > 注：fnpack 1.2.3 要求 `cmd/` 下 9 个生命周期脚本（main + install/upgrade/uninstall/config

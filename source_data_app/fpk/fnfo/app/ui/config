@@ -1,7 +1,7 @@
 {
   ".url": {
     "esp32-oled-bridge.Application": {
-      "title": "ESP32 状态屏",
+      "title": "Fnfo",
       "icon": "images/icon_64.png",
       "type": "iframe",
       "protocol": "http",

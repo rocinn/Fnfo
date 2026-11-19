@@ -1,6 +1,6 @@
 appname=esp32-oled-bridge
-version=1.1.11
-display_name=ESP32 状态屏
+version=1.2.3
+display_name=Fnfo
 desc=读取 NAS 的 CPU / 内存 / 温度 / 运行时间 / 网速，通过 USB 串口每秒推送给 ESP32 OLED 小屏显示。桌面图标打开状态页，可查看串口与推送状态，并切换串口设备与数据界面。
 source=thirdparty
 maintainer=rocinn
