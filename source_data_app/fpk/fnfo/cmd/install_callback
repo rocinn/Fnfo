@@ -1,8 +1,11 @@
 #!/bin/bash
-# 安装完成：写入默认/已有配置（安装向导无表单项），并记录当前检测到的串口设备（便于排障）
+# 安装完成：迁移旧版 esp32-oled-bridge（停服务/搬配置/卸载，见 app_helper.sh），
+# 写入默认/已有配置（安装向导无表单项），并记录当前检测到的串口设备（便于排障）
 set -u
 
 . "${TRIM_APPDEST}/scripts/app_helper.sh"
+
+migrate_legacy_app
 
 update_conf
 

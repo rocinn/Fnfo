@@ -1,6 +1,6 @@
 {
   ".url": {
-    "esp32-oled-bridge.Application": {
+    "fnfo.Application": {
       "title": "Fnfo",
       "icon": "images/icon_64.png",
       "type": "iframe",

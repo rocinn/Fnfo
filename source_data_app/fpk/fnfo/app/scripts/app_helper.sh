@@ -51,6 +51,69 @@ detect_serial_ports() {
     return 0
 }
 
+# 迁移日志（写入新版应用的 info.log）
+_migrate_log() {
+    mkdir -p "${TRIM_PKGVAR}"
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${TRIM_PKGVAR}/info.log"
+}
+
+# 包装 appcenter-cli 调用：有 timeout 时加 120s 上限，防止回调里嵌套调用挂死安装流程
+_cli() {
+    if command -v timeout >/dev/null 2>&1; then
+        timeout 120 appcenter-cli "$@"
+    else
+        appcenter-cli "$@"
+    fi
+}
+
+# 旧版应用（appname=esp32-oled-bridge）自动迁移：检测到旧版安装时，
+# 停旧应用 → 迁移 etc/bridge.conf（串口/界面/主题）→ 卸载旧应用，
+# 避免新旧应用并存、重启后同时抢占串口。fnfo 自身升级时旧目录已不存在，自然跳过。
+migrate_legacy_app() {
+    local old_name="esp32-oled-bridge"
+    local old_base="/var/apps/${old_name}"
+    [ -d "${old_base}" ] || return 0
+    # 本地源码目录直接安装等场景下名字未变时不迁移
+    [ "${TRIM_APPNAME:-}" = "${old_name}" ] && return 0
+
+    _migrate_log "检测到旧版 ${old_name}，开始自动迁移到 ${TRIM_APPNAME:-fnfo}"
+
+    # 1) 停止旧应用：优先 appcenter-cli（会调旧应用的 cmd/main stop 优雅退出），
+    #    再兜底杀掉仍在运行的旧 bridge 进程（串口被旧进程占着新版起不来）
+    if command -v appcenter-cli >/dev/null 2>&1; then
+        _cli stop "${old_name}" >> "${TRIM_PKGVAR}/info.log" 2>&1 || true
+    fi
+    local pid count=0
+    while [ "${count}" -lt 10 ]; do
+        pid="$(pgrep -f "${old_base}/.*/bridge.py" 2>/dev/null | head -n 1)"
+        [ -n "${pid}" ] || break
+        kill -TERM "${pid}" 2>/dev/null || true
+        sleep 1
+        count=$((count + 1))
+    done
+    for pid in $(pgrep -f "${old_base}/.*/bridge.py" 2>/dev/null); do
+        kill -KILL "${pid}" 2>/dev/null || true
+    done
+
+    # 2) 迁移配置：新版尚无 bridge.conf 时复制旧版；向导/现有值仍由 update_conf 优先合并
+    if [ ! -f "${TRIM_PKGETC}/bridge.conf" ] && [ -f "${old_base}/etc/bridge.conf" ]; then
+        mkdir -p "${TRIM_PKGETC}"
+        cp -f "${old_base}/etc/bridge.conf" "${TRIM_PKGETC}/bridge.conf"
+        _migrate_log "已迁移旧版配置：$(tr '\n' ' ' < "${TRIM_PKGETC}/bridge.conf")"
+    fi
+
+    # 3) 卸载旧应用（文件 + 注册信息），失败时提示手动卸载，避免新旧应用同时运行
+    if command -v appcenter-cli >/dev/null 2>&1; then
+        if _cli uninstall "${old_name}" >> "${TRIM_PKGVAR}/info.log" 2>&1; then
+            _migrate_log "旧版 ${old_name} 已自动卸载，迁移完成"
+        else
+            _migrate_log "警告: 旧版 ${old_name} 自动卸载失败，请到应用中心手动卸载，避免新旧应用同时运行抢占串口"
+        fi
+    else
+        _migrate_log "警告: 未找到 appcenter-cli，旧版 ${old_name} 未能自动卸载，请手动卸载"
+    fi
+}
+
 # 读取已安装应用的版本号（manifest 的 version 字段）。
 # 纯 bash 实现：不依赖 awk/sed，兼容等号两侧空格与 CRLF 行尾；多路径兜底。
 read_app_version() {

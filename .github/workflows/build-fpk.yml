@@ -58,12 +58,12 @@ jobs:
           OWNER="${GITHUB_REPOSITORY%/*}"
           FPK="fpk/esp32-oled-bridge/fnfo-v${VER}.fpk"
           HTTP=$(curl -s -o /tmp/pub-resp.txt -w '%{http_code}' -X PUT \
-            "${API}/${OWNER}/generic/esp32-oled-bridge/${VER}/fnfo-v${VER}.fpk?overwrite=true" \
+            "${API}/${OWNER}/generic/fnfo/${VER}/fnfo-v${VER}.fpk?overwrite=true" \
             -H "Authorization: token ${TOKEN}" \
             -H "Content-Type: application/octet-stream" \
             --data-binary "@${FPK}")
           echo "HTTP ${HTTP} $(cat /tmp/pub-resp.txt)"
-          case "${HTTP}" in 2*) echo "软件包已发布：esp32-oled-bridge v${VER}";; *) exit 1;; esac
+          case "${HTTP}" in 2*) echo "软件包已发布：fnfo v${VER}";; *) exit 1;; esac
 
       # 同样使用 PACKAGES_TOKEN（PAT 需含 package 写 + repository 写权限），失败时打印状态码与响应体
       - name: Create release and attach fpk (tags only)
@@ -92,7 +92,7 @@ jobs:
             fi
             HTTP=$(api -X POST "${API}/releases" \
               -H "${AUTH}" -H "Content-Type: application/json" \
-              -d "{\"tag_name\":\"${TAG}\",\"name\":\"esp32-oled-bridge ${TAG}\",\"body\":\"fnOS 应用包 v${VER}，应用中心手动安装即可。\"}")
+              -d "{\"tag_name\":\"${TAG}\",\"name\":\"fnfo ${TAG}\",\"body\":\"fnOS 应用包 v${VER}，应用中心手动安装即可。\"}")
             echo "创建 Release: HTTP ${HTTP} $(cat /tmp/rel-resp.txt)"
             case "${HTTP}" in 2*) RID=$(python3 -c 'import json;print(json.load(open("/tmp/rel-resp.txt"))["id"])');; *) exit 1;; esac
           fi

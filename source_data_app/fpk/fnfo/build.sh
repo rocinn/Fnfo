@@ -38,9 +38,9 @@ for c in python3 python; do
 done
 NODE="$(command -v node || true)"
 if [ -n "${PY}" ] && [ -f "../tools/fix_fpk_modes.py" ]; then
-    "${PY}" "${HERE}/../tools/fix_fpk_modes.py" esp32-oled-bridge.fpk
+    "${PY}" "${HERE}/../tools/fix_fpk_modes.py" fnfo.fpk
 elif [ -n "${NODE}" ] && [ -f "../tools/fix_fpk_modes.js" ]; then
-    "${NODE}" "${HERE}/../tools/fix_fpk_modes.js" esp32-oled-bridge.fpk
+    "${NODE}" "${HERE}/../tools/fix_fpk_modes.js" fnfo.fpk
 else
     echo "警告: 未找到可用的 python / node，跳过可执行位修正（fnOS 上可能无法启动）"
 fi
@@ -48,7 +48,7 @@ fi
 # 产物带版本号，方便区分与升级对照（fnpack 固定输出 <appname>.fpk，这里读取 manifest 后重命名）
 APPVER="$(sed -n 's/^version=//p' manifest | tr -d '[:space:]')"
 OUT="fnfo-v${APPVER}.fpk"
-mv -f esp32-oled-bridge.fpk "${OUT}"
+mv -f fnfo.fpk "${OUT}"
 
 echo "完成：${HERE}/${OUT}"
 echo "安装：appcenter-cli install-fpk ${OUT}   （或应用中心-设置-手动安装）"

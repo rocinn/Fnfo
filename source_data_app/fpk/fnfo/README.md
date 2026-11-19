@@ -1,7 +1,10 @@
-# esp32-oled-bridge（fnOS fpk 应用包源码）
+# fnfo（fnOS fpk 应用包源码）
 
 把仓库根目录 `fnos_bridge.py` 的功能包装成 fnOS 应用中心的 Native 应用：
 图形化选择串口、点启动即常驻、断连自动重连。数据协议与 ESP32 固件完全兼容，无需改动。
+
+> 应用曾用名 `esp32-oled-bridge`：安装 fnfo 时会自动停止并卸载旧版、迁移
+> 串口/界面/主题配置（`cmd/install_callback` → `migrate_legacy_app`），无需手动处理。
 
 应用启动后，**fnOS 桌面会出现「Fnfo」图标**，点击在 fnOS 桌面窗口内打开
 bridge 内置的状态页（8964 端口，内容铺满窗口宽度）：串口设备与打开状态、推送统计
