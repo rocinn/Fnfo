@@ -10,7 +10,8 @@ ESP32 OLED 状态屏桥接（fnOS fpk 应用版，零第三方依赖）
 
 与 fnos_bridge.py 的差异：
   - 串口用标准库 termios 实现（fpk 内无需 pip 安装 pyserial）
-  - SERIAL_DEV / PUSH_INTERVAL / UI_TYPE 由 cmd/main 从应用配置（应用设置向导）注入
+  - SERIAL_DEV / PUSH_INTERVAL / UI_TYPE / THEME 由 cmd/main 从应用配置（bridge.conf）注入；
+    UI_TYPE 与 THEME 可在状态页切换，切换后回写 bridge.conf，重启后保留
   - 日志直接打印到 stdout，由 cmd/main 重定向到 var/bridge.log
   - 内嵌一个状态页 HTTP 服务（默认 8964 端口）：桌面图标点开即可看到
     串口打开状态、推送统计、最近发送内容和日志尾部，并可切换数据界面（uiType）
@@ -38,10 +39,13 @@ SERIAL        = os.environ.get("SERIAL_DEV", "/dev/ttyACM0")
 PUSH_INTERVAL = float(os.environ.get("PUSH_INTERVAL", "1"))
 STATUS_PORT   = int(os.environ.get("STATUS_PORT", "8964"))
 VERSION       = os.environ.get("BRIDGE_VERSION", "dev")   # cmd/main 从 manifest 注入
-CONF_FILE     = os.environ.get("BRIDGE_CONF", "")          # cmd/main 注入，状态页改 uiType 后回写持久化
+CONF_FILE     = os.environ.get("BRIDGE_CONF", "")          # cmd/main 注入，状态页改 uiType / 主题后回写持久化
 UI_TYPE       = os.environ.get("UI_TYPE", "default").strip().lower()   # ESP32 数据界面样式
 if UI_TYPE not in UI_TYPES:
     UI_TYPE = "default"
+THEME         = os.environ.get("THEME", "auto").strip().lower()        # 状态页主题外观
+if THEME not in ("dark", "light", "auto"):
+    THEME = "auto"
 HOST_PROC     = "/proc"
 HOST_SYS      = "/sys"
 
@@ -72,11 +76,10 @@ STATUS_PAGE = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fnfo Bridge</title>
+<title>Fnfo</title>
 <script>
 (function () {
-  var t = null;
-  try { t = localStorage.getItem("esp32-bridge-theme"); } catch (e) {}
+  var t = "__DEFAULT_THEME__";
   if (t !== "light" && t !== "dark") {
     t = (window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
   }
@@ -196,7 +199,7 @@ STATUS_PAGE = """<!doctype html>
   .card .k-hint { margin-left: 8px; color: var(--text-4); letter-spacing: 0; }
   .card .v { font-family: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI",
                            system-ui, "Microsoft YaHei", sans-serif;
-             font-size: 20px; font-weight: 600; }
+             font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
   .card .v.ok   { color: var(--ok); }
   .card .v.wait { color: var(--warn); }
   .card .v.err  { color: var(--err); }
@@ -299,6 +302,30 @@ STATUS_PAGE = """<!doctype html>
   .setcard { animation-delay: .32s; }
   main > h2 { animation-delay: .38s; }
   #logs { animation-delay: .44s; }
+  /* ---------------- 移动端适配（窄屏手机直接访问状态页） ---------------- */
+  @media (max-width: 640px) {
+    body { height: auto; min-height: 100vh; overflow: auto; }   /* 整页滚动，不再挤压日志区 */
+    header { padding: 16px 16px 8px; gap: 10px; }
+    .subtitle { font-size: 12px; }
+    .infobadge { height: 28px; padding: 0 12px; font-size: 12px; }
+    main { padding: 6px 16px 14px; overflow: visible; }
+    .cards { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .card { padding: 12px 14px 10px; }
+    .card .k { font-size: 11px; margin-bottom: 6px; }
+    .card .v { font-size: 17px; }
+    .card .sub { font-size: 11px; margin-top: 4px; }
+    .setrow { gap: 12px; margin-top: 8px; }
+    .setitem { flex: 1 1 100%; }                                 /* 设置项整行排列 */
+    .setitem-narrow { flex: 1 1 100%; }
+    .btn, .combo-btn { height: 40px; font-size: 14px; }          /* 触控目标加大 */
+    .seg { height: 38px; }
+    .seg button { height: 30px; padding: 0 16px; font-size: 13px; }
+    .combo-popup { max-height: 50vh; }
+    h2 { margin: 14px 0 8px; }
+    #logs { flex: none; height: 42vh; min-height: 200px; }        /* 日志区固定高度内部滚动 */
+    footer { padding: 2px 0 16px; font-size: 11px; }
+    #toast { bottom: 18px; max-width: calc(100vw - 32px); text-align: center; }
+  }
 </style>
 </head>
 <body>
@@ -351,7 +378,6 @@ STATUS_PAGE = """<!doctype html>
           <button type="button" data-theme-set="light" aria-pressed="false">浅色</button>
         </div></div>
     </div>
-    <div class="sub">串口下拉列出当前检测到的设备，点右侧「刷新」可重新检测（例如刚插入的设备）；切换串口自动重新打开，设备不存在时自动等待重连；配置保存于 bridge.conf，重启后保留；主题外观保存在浏览器本地</div>
   </div>
   <h2>运行日志（最近 60 条，最新在最上；每 10 条记 1 条 TX 内容）</h2>
   <div id="logs">-</div>
@@ -359,14 +385,22 @@ STATUS_PAGE = """<!doctype html>
 <footer>v<b id="f_ver">-</b> · 推送周期 <b id="f_iv">1</b>s · 数据界面 <b id="f_ui">-</b> · 状态页端口 <b id="f_port">-</b></footer>
 <div id="toast" role="status"></div>
 <script>
-var THEME_KEY = "esp32-bridge-theme";
 function currentTheme() { return document.documentElement.dataset.theme === "light" ? "light" : "dark"; }
 function applyTheme(t, save) {
   document.documentElement.dataset.theme = t;
   document.querySelectorAll("[data-theme-set]").forEach(function (b) {
     b.setAttribute("aria-pressed", String(b.dataset.themeSet === t));
   });
-  if (save) { try { localStorage.setItem(THEME_KEY, t); } catch (e) {} }
+  if (save) {
+    fetch("/api/theme", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ theme: t })
+    }).then(r => r.json()).then(resp => {
+      if (!resp.ok) toast("主题保存失败，请查看日志", true);
+      else toast("主题已保存");
+    }).catch(() => toast("主题保存失败：无法连接", true));
+  }
 }
 document.querySelectorAll("[data-theme-set]").forEach(function (b) {
   b.addEventListener("click", function () { applyTheme(b.dataset.themeSet, true); });
@@ -500,6 +534,7 @@ function refresh(force) {
     document.getElementById("f_iv").textContent = s.push_interval;
     document.getElementById("f_ui").textContent = s.ui_type;
     document.getElementById("f_port").textContent = s.status_port;
+    if (s.theme === "dark" || s.theme === "light") applyTheme(s.theme, false);
     const sel = document.getElementById("ui_sel");
     if (sel && !sel.matches(":focus-within")) comboSetValue(sel, s.ui_type);
     const serSel = document.getElementById("ser_sel");
@@ -576,6 +611,7 @@ def snapshot():
         "push_interval": PUSH_INTERVAL,
         "status_port": STATUS_PORT,
         "ui_type": UI_TYPE,
+        "theme": THEME,
         "serial_ports": detect_ports(),
         "now": now,
         "logs": logs[-60:],
@@ -584,7 +620,9 @@ def snapshot():
 class StatusHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path in ("/", "/index.html"):
-            body = STATUS_PAGE.encode("utf-8")
+            page = STATUS_PAGE.replace("__DEFAULT_THEME__",
+                                       THEME if THEME in ("dark", "light") else "auto")
+            body = page.encode("utf-8")
             ctype = "text/html; charset=utf-8"
         elif self.path == "/api/status":
             body = json.dumps(snapshot(), ensure_ascii=False).encode("utf-8")
@@ -605,6 +643,8 @@ class StatusHandler(BaseHTTPRequestHandler):
             key, val = "ui_type", "ui_type"
         elif self.path == "/api/serial_dev":
             key, val = "serial_dev", "serial_dev"
+        elif self.path == "/api/theme":
+            key, val = "theme", "theme"
         else:
             self.send_response(404)
             self.end_headers()
@@ -616,8 +656,12 @@ class StatusHandler(BaseHTTPRequestHandler):
             body = {}
         if not isinstance(body, dict):
             body = {}
-        ok = set_ui_type(body.get(val, "")) if key == "ui_type" \
-            else set_serial_dev(body.get(val, ""))
+        if key == "ui_type":
+            ok = set_ui_type(body.get(val, ""))
+        elif key == "theme":
+            ok = set_theme(body.get(val, ""))
+        else:
+            ok = set_serial_dev(body.get(val, ""))
         payload = json.dumps({"ok": ok, key: body.get(val, "")}).encode("utf-8")
         self.send_response(200 if ok else 400)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -663,6 +707,18 @@ def set_ui_type(t):
     UI_TYPE = t
     _rewrite_conf("UI_TYPE", t)
     log(f"数据界面已切换为: {t}")
+    return True
+
+
+def set_theme(t):
+    """状态页切换主题外观：立即生效，并回写 bridge.conf 使重启后保留。"""
+    global THEME
+    t = (t or "").strip().lower()
+    if t not in ("dark", "light", "auto"):
+        return False
+    THEME = t
+    _rewrite_conf("THEME", t)
+    log(f"主题外观已切换为: {t}")
     return True
 
 
@@ -809,7 +865,7 @@ def net_speeds():
 
 # ---------------------------------------------------------------- 主循环
 def main():
-    log(f"启动 ESP32 OLED bridge (fpk)  串口={SERIAL}  周期={PUSH_INTERVAL}s")
+    log(f"Fnfo 推送服务已启动 (fpk)  串口={SERIAL}  周期={PUSH_INTERVAL}s  主题={THEME}")
     start_status_server()
     fd = open_serial()
     round_no = 0

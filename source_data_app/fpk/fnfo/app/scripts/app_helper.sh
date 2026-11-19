@@ -14,8 +14,13 @@ find_python() {
 }
 
 # 把向导选择写入 etc/bridge.conf；向导未给出的项回退到现有配置，首次安装写默认值
+# THEME 不由向导设置：始终沿用现有值（状态页切换主题后回写在此），首次安装默认 auto
 update_conf() {
-    local serial="" ui_type=""
+    local serial="" ui_type="" theme=""
+    if [ -f "${TRIM_PKGETC}/bridge.conf" ]; then
+        . "${TRIM_PKGETC}/bridge.conf"
+        theme="${THEME:-}"
+    fi
     if [ -n "${wizard_serial_custom:-}" ]; then
         serial="${wizard_serial_custom}"
     elif [ -n "${wizard_serial_dev:-}" ]; then
@@ -31,9 +36,10 @@ update_conf() {
         [ -z "${serial}" ]  && serial="${SERIAL_DEV:-/dev/ttyACM0}"
         [ -z "${ui_type}" ] && ui_type="${UI_TYPE:-default}"
     fi
+    [ -z "${theme}" ] && theme="auto"
 
     mkdir -p "${TRIM_PKGETC}"
-    printf 'SERIAL_DEV=%s\nUI_TYPE=%s\n' "${serial}" "${ui_type}" \
+    printf 'SERIAL_DEV=%s\nUI_TYPE=%s\nTHEME=%s\n' "${serial}" "${ui_type}" "${theme}" \
         > "${TRIM_PKGETC}/bridge.conf.tmp" \
         && mv -f "${TRIM_PKGETC}/bridge.conf.tmp" "${TRIM_PKGETC}/bridge.conf"
 }

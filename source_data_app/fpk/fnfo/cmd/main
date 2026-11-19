@@ -49,6 +49,7 @@ start_process() {
     . "${CONF_FILE}" 2>/dev/null || true
     SERIAL_DEV="${SERIAL_DEV:-/dev/ttyACM0}"
     UI_TYPE="${UI_TYPE:-default}"
+    THEME="${THEME:-auto}"
 
     local py
     py="$(find_python)"
@@ -62,7 +63,7 @@ start_process() {
     mkdir -p "${TRIM_PKGVAR}"
     APPVER="$(read_app_version)"
     log_msg "bridge 启动: 版本=${APPVER:-unknown} appdest=${TRIM_APPDEST}"
-    SERIAL_DEV="${SERIAL_DEV}" UI_TYPE="${UI_TYPE}" BRIDGE_CONF="${CONF_FILE}" \
+    SERIAL_DEV="${SERIAL_DEV}" UI_TYPE="${UI_TYPE}" THEME="${THEME}" BRIDGE_CONF="${CONF_FILE}" \
         BRIDGE_VERSION="${APPVER:-unknown}" \
         nohup "${py}" -u "${TRIM_APPDEST}/bridge.py" >> "${RUN_LOG}" 2>&1 &
     printf '%s\n' "$!" > "${PID_FILE}"
