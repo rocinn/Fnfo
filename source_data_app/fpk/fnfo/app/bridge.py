@@ -75,7 +75,8 @@ STATUS_PAGE = """<!doctype html>
 <title>ESP32 状态屏 Bridge</title>
 <style>
   :root { color-scheme: dark; }
-  body { margin: 0; font-family: system-ui, "Microsoft YaHei", sans-serif;
+  body { margin: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column;
+         font-family: system-ui, "Microsoft YaHei", sans-serif;
          background: #0b1220; color: #e2e8f0; }
   header { padding: 20px 24px 8px; display: flex; align-items: center; gap: 12px; }
   h1 { font-size: 20px; margin: 0; }
@@ -83,7 +84,9 @@ STATUS_PAGE = """<!doctype html>
            background: #1e293b; color: #94a3b8; }
   .badge.ok   { background: #052e1a; color: #34d399; }
   .badge.wait { background: #3b2f06; color: #fbbf24; }
-  main { padding: 8px 28px 32px; }
+  main { padding: 8px 28px 32px; flex: 1; min-height: 0; overflow: hidden;
+         display: flex; flex-direction: column; }
+  main > .cards, main > .card, main > h2 { flex: 0 0 auto; }   /* 只有日志区可被压缩 */
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
            gap: 14px; margin-bottom: 14px; }
   .card { background: #111c2e; border: 1px solid #24344d; border-radius: 10px;
@@ -98,13 +101,17 @@ STATUS_PAGE = """<!doctype html>
   .sel { width: 100%; padding: 6px 10px; border-radius: 8px; background: #0d1626;
          color: #e2e8f0; border: 1px solid #24344d; font-size: 14px; box-sizing: border-box; }
   .sel:focus { outline: 1px solid #3b82f6; }
+  .btn { padding: 6px 14px; border-radius: 8px; background: #1e293b; color: #e2e8f0;
+         border: 1px solid #24344d; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: #273549; }
+  .btn:disabled { opacity: .5; cursor: default; }
   .setrow { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
   .setitem { flex: 1 1 240px; }
   h2 { font-size: 14px; color: #7c8ba1; margin: 18px 0 8px; font-weight: 600; }
   pre, code { font-family: Consolas, Menlo, monospace; }
   #logs { background: #0d1626; border: 1px solid #24344d; border-radius: 8px;
           padding: 10px 14px; font-size: 12px; line-height: 1.7; color: #94a3b8;
-          max-height: 320px; overflow-y: auto; white-space: pre-wrap; }
+          flex: 1; min-height: 0; overflow-y: auto; white-space: pre-wrap; }
   footer { text-align: center; color: #475569; font-size: 12px; padding: 8px 0 24px; }
 </style>
 </head>
@@ -127,13 +134,17 @@ STATUS_PAGE = """<!doctype html>
   <div class="card" style="margin-bottom:16px">
     <div class="k">设备设置（选择即生效并保存，重启后保留）</div>
     <div class="setrow">
-      <div class="setitem"><div class="k">串口设备</div><select id="ser_sel" class="sel"></select></div>
+      <div class="setitem"><div class="k">串口设备</div>
+        <div style="display:flex;gap:8px">
+          <select id="ser_sel" class="sel"></select>
+          <button id="ser_refresh" class="btn" type="button" title="重新检测串口设备（如刚插入的设备）">刷新</button>
+        </div></div>
       <div class="setitem"><div class="k">数据界面（uiType）</div><select id="ui_sel" class="sel">
         <option value="default">经典布局（IP 大字居中）</option>
         <option value="card">分区卡片布局</option>
       </select></div>
     </div>
-    <div class="sub">串口下拉列出当前检测到的设备；切换串口自动重新打开，设备不存在时自动等待重连；两项与应用设置安装时的初始值互通，以最后保存为准</div>
+    <div class="sub">串口下拉列出当前检测到的设备，点右侧「刷新」可重新检测（例如刚插入的设备）；切换串口自动重新打开，设备不存在时自动等待重连；配置保存于 bridge.conf，重启后保留</div>
   </div>
   <h2>运行日志（最近 60 条，最新在最上；每 10 条记 1 条 TX 内容）</h2>
   <div id="logs">-</div>
@@ -149,8 +160,8 @@ function fmtUp(s) {
 function esc(t) {
   return (t || "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 }
-function refresh() {
-  fetch("/api/status").then(r => r.json()).then(s => {
+function refresh(force) {
+  return fetch("/api/status").then(r => r.json()).then(s => {
     const badge = document.getElementById("badge");
     if (s.serial_open) { badge.textContent = "运行中 · 正在推送"; badge.className = "badge ok"; }
     else { badge.textContent = "运行中 · 等待串口"; badge.className = "badge wait"; }
@@ -189,7 +200,7 @@ function refresh() {
     const sel = document.getElementById("ui_sel");
     if (sel && !sel.matches(":focus")) sel.value = s.ui_type;
     const serSel = document.getElementById("ser_sel");
-    if (serSel && !serSel.matches(":focus")) {
+    if (serSel && (force || !serSel.matches(":focus"))) {
       const ports = (s.serial_ports || []).slice();
       if (ports.indexOf(s.serial_dev) < 0) ports.unshift(s.serial_dev);
       const opts = ports.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join("");
@@ -223,10 +234,26 @@ document.getElementById("ser_sel").onchange = function () {
     refresh();
   }).catch(() => { alert("设置失败：无法连接"); });
 };
+document.getElementById("ser_refresh").onclick = function () {
+  const btn = this;
+  btn.disabled = true;
+  refresh(true).finally(() => { btn.disabled = false; });
+};
 </script>
 </body>
 </html>
 """
+
+def detect_ports():
+    """列出串口设备：/dev/ttyACM*、/dev/ttyUSB*，以及不与二者重复的 /dev/serial/by-id/*。
+    by-id 下的符号链接通常指向同一个 tty 设备（如 ESP32 的 USB JTAG/Serial 调试单元
+    会同时枚举出 /dev/ttyACM0 和一条很长的 by-id 路径），同设备时只保留短路径。"""
+    ports = sorted(set(glob.glob("/dev/ttyACM*") + glob.glob("/dev/ttyUSB*")))
+    covered = {os.path.realpath(p) for p in ports}
+    for p in sorted(glob.glob("/dev/serial/by-id/*")):
+        if os.path.realpath(p) not in covered:
+            ports.append(p)
+    return ports
 
 def snapshot():
     with LOG_LOCK:
@@ -245,8 +272,7 @@ def snapshot():
         "push_interval": PUSH_INTERVAL,
         "status_port": STATUS_PORT,
         "ui_type": UI_TYPE,
-        "serial_ports": sorted(set(glob.glob("/dev/ttyACM*") + glob.glob("/dev/ttyUSB*")
-                                   + glob.glob("/dev/serial/by-id/*"))),
+        "serial_ports": detect_ports(),
         "now": now,
         "logs": logs[-60:],
     }

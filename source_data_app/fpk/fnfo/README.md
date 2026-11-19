@@ -12,8 +12,8 @@ bridge 内置的状态页（8964 端口，内容铺满窗口宽度）：串口�
 ## 打包与安装
 
 ```bash
-./build.sh                          # Windows / fnOS / macOS 均可，产出 esp32-oled-bridge.fpk
-appcenter-cli install-fpk esp32-oled-bridge.fpk
+./build.sh                          # Windows / fnOS / macOS 均可，产出 esp32-oled-bridge-v<版本号>.fpk
+appcenter-cli install-fpk esp32-oled-bridge-v<版本号>.fpk
 ```
 
 或：应用中心 → 设置 → 开启「手动安装应用」→ 上传 fpk 文件。
@@ -40,17 +40,17 @@ ICON.PNG / ICON_256.PNG  应用图标（由 ../tools/make_icons.py 生成，改�
 config/privilege         run-as root（访问 /dev/ttyACM* 需要；个人手动安装可用，
                          上架官方应用中心时受限制）
 config/resource          资源声明（本应用无 docker / 无数据共享，空 JSON）
-wizard/install           安装向导：串口下拉框 + 自定义路径输入框 + 数据界面
-                         （uiType）下拉框
+wizard/install           安装向导：仅提示、无需填写任何配置（初始值为默认串口
+                         /dev/ttyACM0 + 经典布局；安装后到状态页「设备设置」卡片修改）
 wizard/config            应用设置表单：仅提示设置已迁移到状态页（串口/界面
-                         的日常修改在状态页「设备设置」卡片中完成）；
-                         config_init 会尽力把当前真实串口设备动态注入下拉框选项
+                         的日常修改在状态页「设备设置」卡片中完成）
 cmd/main                 生命周期管理 start/stop/status（pidfile + pgrep 兜底）
 cmd/install_init         安装前准备（无操作，fnpack 要求文件存在）
 cmd/install_callback     安装完成：落盘向导选择的串口，记录检测到的串口设备
 cmd/upgrade_*            升级前/后（保留 etc/var 数据，记日志）
 cmd/uninstall_*          卸载前/后（无操作，var 按系统默认保留）
-cmd/config_init          打开设置前：动态刷新下拉框（尽力而为，失败静默）
+cmd/config_init          打开设置前：无操作（设置已迁移到状态页，保留占位以满足
+                         fnpack 对 9 个生命周期脚本的要求）
 cmd/config_callback      保存设置：更新配置并自动重启 bridge
 app/bridge.py            桥接守护进程（纯标准库 termios 串口，无需 pyserial），
                          内嵌状态页 HTTP 服务（8964，标准库 http.server）；
@@ -71,11 +71,13 @@ app/ui/images            桌面图标（由 ../tools/make_icons.py 一并生成�
 
 ## 运行时数据流
 
-应用设置（下拉框）→ `etc/bridge.conf`（SERIAL_DEV=... / UI_TYPE=...）→ `cmd/main start`
+状态页「设备设置」（或安装默认/已有配置）→ `etc/bridge.conf`（SERIAL_DEV=... / UI_TYPE=...）→ `cmd/main start`
 以 root 拉起 `app/bridge.py`（stderr/stdout 重定向到 `var/bridge.log`）→
 每秒一行 JSON 写串口 → ESP32 OLED 刷新。串口拔掉自动重连，进程永不退出。
-串口设备与数据界面（uiType）除应用设置外，也可在状态页直接修改
+串口设备与数据界面（uiType）在状态页「设备设置」卡片直接修改
 （POST /api/serial_dev、/api/ui_type，均回写 bridge.conf 并即时生效，重启后保留）。
+串口下拉实时列出当前检测到的设备（by-id 符号链接与 tty 同设备时自动去重，
+不再出现一长串 by-id 条目），下拉右侧「刷新」按钮可立即重新检测（例如刚插入的设备）。
 
 bridge 同时在 8964 端口提供状态页（`/` 页面 + `/api/status` JSON），
 桌面图标即指向该页；端口被占用时仅记日志，不影响串口推送。

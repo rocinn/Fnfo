@@ -1,62 +1,11 @@
 [
   {
-    "stepTitle": "串口配置",
-    "stepDescription": "选择 ESP32 开发板对应的串口设备",
+    "stepTitle": "准备安装",
+    "stepDescription": "无需填写配置，安装后到状态页设置",
     "items": [
       {
         "type": "tips",
-        "helpText": "ESP32-C3 原生 USB 通常枚举为 /dev/ttyACM0（SSH 执行 `ls /dev/ttyACM*` 可确认）。若 NAS 上插了多个 USB 串口设备导致编号漂移，建议在下方「自定义串口路径」填写 /dev/serial/by-id/ 路径（`ls /dev/serial/by-id/` 查看），该路径对设备稳定不变。启动应用后，可从桌面图标打开状态页查看串口与推送状态。"
-      },
-      {
-        "type": "select",
-        "field": "wizard_serial_dev",
-        "label": "串口设备",
-        "initValue": "/dev/ttyACM0",
-        "options": [
-          { "label": "/dev/ttyACM0", "value": "/dev/ttyACM0" },
-          { "label": "/dev/ttyACM1", "value": "/dev/ttyACM1" },
-          { "label": "/dev/ttyACM2", "value": "/dev/ttyACM2" },
-          { "label": "/dev/ttyACM3", "value": "/dev/ttyACM3" },
-          { "label": "/dev/ttyUSB0", "value": "/dev/ttyUSB0" },
-          { "label": "/dev/ttyUSB1", "value": "/dev/ttyUSB1" },
-          { "label": "/dev/ttyUSB2", "value": "/dev/ttyUSB2" },
-          { "label": "/dev/ttyUSB3", "value": "/dev/ttyUSB3" }
-        ],
-        "rules": [
-          { "required": true, "message": "请选择串口设备" }
-        ]
-      },
-      {
-        "type": "text",
-        "field": "wizard_serial_custom",
-        "label": "自定义串口路径（可选）",
-        "initValue": "",
-        "rules": [
-          { "pattern": "^$|^/dev/.+", "message": "请填写以 /dev/ 开头的设备路径，或留空" }
-        ]
-      }
-    ]
-  },
-  {
-    "stepTitle": "界面配置",
-    "stepDescription": "选择 ESP32 屏幕的数据显示界面",
-    "items": [
-      {
-        "type": "tips",
-        "helpText": "决定 ESP32 收到数据后的数据显示界面（推送 JSON 的 uiType 字段）。无数据/离线时的提示文字不受影响。安装后可在「应用设置」中修改，保存后自动重启生效。"
-      },
-      {
-        "type": "select",
-        "field": "wizard_ui_type",
-        "label": "数据界面",
-        "initValue": "default",
-        "options": [
-          { "label": "经典布局（默认）", "value": "default" },
-          { "label": "分区卡片布局", "value": "card" }
-        ],
-        "rules": [
-          { "required": true, "message": "请选择数据界面样式" }
-        ]
+        "helpText": "本应用安装过程无需填写任何配置。默认串口 /dev/ttyACM0、经典布局；安装后打开 fnOS 桌面上的「ESP32 状态屏」图标，在「设备设置」卡片中切换串口与数据界面，选择即生效、自动保存、重启后保留。"
       }
     ]
   }

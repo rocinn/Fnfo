@@ -1,5 +1,5 @@
 #!/bin/bash
-# 在本目录生成 esp32-oled-bridge.fpk。
+# 在本目录生成 esp32-oled-bridge-v<版本号>.fpk（版本号取自 manifest）。
 # 可在 fnOS 上执行（自带 fnpack），也可在 Windows / macOS 装 fnpack 后执行：
 # https://developer.fnnas.com/docs/cli/fnpack/ 下载对应平台二进制放入 PATH。
 set -e
@@ -27,13 +27,28 @@ rm -rf app/__pycache__
 
 "${FNPACK}" build
 
-# Windows 上 fnpack 会丢失可执行位（所有文件 666），用 python 脚本修正 tar 内权限
-PY="$(command -v python3 || command -v python)"
+# Windows 上 fnpack 会丢失可执行位（所有文件 666），修正 tar 内权限。
+# 优先用 python 版；没有可用的 python（PATH 里可能是商店占位符）时用等价的 Node 版
+PY=""
+for c in python3 python; do
+    if command -v "${c}" >/dev/null 2>&1 && "${c}" -c "import sys" >/dev/null 2>&1; then
+        PY="${c}"
+        break
+    fi
+done
+NODE="$(command -v node || true)"
 if [ -n "${PY}" ] && [ -f "../tools/fix_fpk_modes.py" ]; then
     "${PY}" "${HERE}/../tools/fix_fpk_modes.py" esp32-oled-bridge.fpk
+elif [ -n "${NODE}" ] && [ -f "../tools/fix_fpk_modes.js" ]; then
+    "${NODE}" "${HERE}/../tools/fix_fpk_modes.js" esp32-oled-bridge.fpk
 else
-    echo "警告: 未找到 python，跳过可执行位修正（建议安装 python 后重打包）"
+    echo "警告: 未找到可用的 python / node，跳过可执行位修正（fnOS 上可能无法启动）"
 fi
 
-echo "完成：${HERE}/esp32-oled-bridge.fpk"
-echo "安装：appcenter-cli install-fpk esp32-oled-bridge.fpk   （或应用中心-设置-手动安装）"
+# 产物带版本号，方便区分与升级对照（fnpack 固定输出 <appname>.fpk，这里读取 manifest 后重命名）
+APPVER="$(sed -n 's/^version=//p' manifest | tr -d '[:space:]')"
+OUT="esp32-oled-bridge-v${APPVER}.fpk"
+mv -f esp32-oled-bridge.fpk "${OUT}"
+
+echo "完成：${HERE}/${OUT}"
+echo "安装：appcenter-cli install-fpk ${OUT}   （或应用中心-设置-手动安装）"
