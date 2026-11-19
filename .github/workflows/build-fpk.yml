@@ -30,24 +30,23 @@ jobs:
           cd fpk/esp32-oled-bridge
           bash build.sh
 
-      - name: Rename with version
+      # build.sh 已按 manifest 版本号重命名产物，这里只解析版本并校验产物存在
+      - name: Resolve version
         run: |
           VER=$(sed -n 's/^version[^=]*= *//p' fpk/esp32-oled-bridge/manifest | tr -d ' \r')
-          cd fpk/esp32-oled-bridge
-          mv esp32-oled-bridge.fpk "esp32-oled-bridge-v${VER}.fpk"
-          ls -l "esp32-oled-bridge-v${VER}.fpk"
+          ls -l "fpk/esp32-oled-bridge/fnfo-v${VER}.fpk"
           echo "VER=${VER}" >> "$GITHUB_ENV"
 
       - name: Smoke check
         run: |
-          tar -tzf "fpk/esp32-oled-bridge/esp32-oled-bridge-v${VER}.fpk" > /dev/null
+          tar -tzf "fpk/esp32-oled-bridge/fnfo-v${VER}.fpk" > /dev/null
           echo "fpk tar 完整性 OK"
 
       - name: Upload artifact
         uses: https://gitea.com/actions/upload-artifact@v3
         with:
-          name: esp32-oled-bridge-v${{ env.VER }}
-          path: fpk/esp32-oled-bridge/esp32-oled-bridge-v${{ env.VER }}.fpk
+          name: fnfo-v${{ env.VER }}
+          path: fpk/esp32-oled-bridge/fnfo-v${{ env.VER }}.fpk
           if-no-files-found: error
 
       # GITEA_TOKEN 无软件包写权限（Gitea 官方限制），需在仓库设置里配置 PACKAGES_TOKEN（PAT，含 package:write）
@@ -57,9 +56,9 @@ jobs:
         run: |
           API="${GITHUB_SERVER_URL}/api/packages"
           OWNER="${GITHUB_REPOSITORY%/*}"
-          FPK="fpk/esp32-oled-bridge/esp32-oled-bridge-v${VER}.fpk"
+          FPK="fpk/esp32-oled-bridge/fnfo-v${VER}.fpk"
           HTTP=$(curl -s -o /tmp/pub-resp.txt -w '%{http_code}' -X PUT \
-            "${API}/${OWNER}/generic/esp32-oled-bridge/${VER}/esp32-oled-bridge-v${VER}.fpk?overwrite=true" \
+            "${API}/${OWNER}/generic/esp32-oled-bridge/${VER}/fnfo-v${VER}.fpk?overwrite=true" \
             -H "Authorization: token ${TOKEN}" \
             -H "Content-Type: application/octet-stream" \
             --data-binary "@${FPK}")
@@ -73,7 +72,7 @@ jobs:
           TOKEN: ${{ secrets.PACKAGES_TOKEN }}
         run: |
           TAG="${GITHUB_REF##*/}"
-          FPK="fpk/esp32-oled-bridge/esp32-oled-bridge-v${VER}.fpk"
+          FPK="fpk/esp32-oled-bridge/fnfo-v${VER}.fpk"
           API="${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}"
           AUTH="Authorization: token ${TOKEN}"
 
@@ -99,8 +98,8 @@ jobs:
           fi
 
           HTTP=$(api -X POST \
-            "${API}/releases/${RID}/assets?name=esp32-oled-bridge-v${VER}.fpk" \
+            "${API}/releases/${RID}/assets?name=fnfo-v${VER}.fpk" \
             -H "${AUTH}" -H "Content-Type: application/octet-stream" \
             --data-binary "@${FPK}")
           echo "上传附件: HTTP ${HTTP} $(cat /tmp/rel-resp.txt)"
-          case "${HTTP}" in 2*) echo "Release ${TAG} 已附上 esp32-oled-bridge-v${VER}.fpk";; *) exit 1;; esac
+          case "${HTTP}" in 2*) echo "Release ${TAG} 已附上 fnfo-v${VER}.fpk";; *) exit 1;; esac

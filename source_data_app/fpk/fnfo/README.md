@@ -12,8 +12,8 @@ bridge 内置的状态页（8964 端口，内容铺满窗口宽度）：串口�
 ## 打包与安装
 
 ```bash
-./build.sh                          # Windows / fnOS / macOS 均可，产出 esp32-oled-bridge-v<版本号>.fpk
-appcenter-cli install-fpk esp32-oled-bridge-v<版本号>.fpk
+./build.sh                          # Windows / fnOS / macOS 均可，产出 fnfo-v<版本号>.fpk
+appcenter-cli install-fpk fnfo-v<版本号>.fpk
 ```
 
 或：应用中心 → 设置 → 开启「手动安装应用」→ 上传 fpk 文件。

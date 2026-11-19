@@ -1,5 +1,5 @@
 #!/bin/bash
-# 在本目录生成 esp32-oled-bridge-v<版本号>.fpk（版本号取自 manifest）。
+# 在本目录生成 fnfo-v<版本号>.fpk（版本号取自 manifest）。
 # 可在 fnOS 上执行（自带 fnpack），也可在 Windows / macOS 装 fnpack 后执行：
 # https://developer.fnnas.com/docs/cli/fnpack/ 下载对应平台二进制放入 PATH。
 set -e
@@ -47,7 +47,7 @@ fi
 
 # 产物带版本号，方便区分与升级对照（fnpack 固定输出 <appname>.fpk，这里读取 manifest 后重命名）
 APPVER="$(sed -n 's/^version=//p' manifest | tr -d '[:space:]')"
-OUT="esp32-oled-bridge-v${APPVER}.fpk"
+OUT="fnfo-v${APPVER}.fpk"
 mv -f esp32-oled-bridge.fpk "${OUT}"
 
 echo "完成：${HERE}/${OUT}"

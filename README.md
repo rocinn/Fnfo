@@ -130,16 +130,16 @@ journalctl -u fnos-bridge -f        # 看日志
 
 ```bash
 cd fpk/esp32-oled-bridge
-./build.sh          # 产出 esp32-oled-bridge.fpk（已在本机 Windows 验证通过）
+./build.sh          # 产出 fnfo-v<版本号>.fpk（已在本机 Windows 验证通过）
 ```
 
 安装（二选一）：
 
 ```bash
-appcenter-cli install-fpk esp32-oled-bridge.fpk   # 命令行直装（推荐，无需开设置）
+appcenter-cli install-fpk fnfo-v<版本号>.fpk   # 命令行直装（推荐，无需开设置）
 ```
 
-或应用中心 → 设置 → 打开「手动安装应用」→ 选择 `esp32-oled-bridge.fpk`（该开关默认关闭，也可 `appcenter-cli manual-install enable` 打开）。
+或应用中心 → 设置 → 打开「手动安装应用」→ 选择 `fnfo-v<版本号>.fpk`（该开关默认关闭，也可 `appcenter-cli manual-install enable` 打开）。
 
 安装向导里选串口（或填 `/dev/serial/by-id/` 自定义路径）和数据界面样式（uiType）→ 启动，这两项作为初始配置（默认 /dev/ttyACM0 + 经典布局）。**之后的日常修改都在状态页的「设备设置」卡片里直接切换**（立即生效、自动保存），应用设置中不再提供这两项。
 
