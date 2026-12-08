@@ -22,8 +22,21 @@ if [ -z "${FNPACK}" ]; then
 fi
 
 # Linux/macOS：打包前补齐可执行位（Windows 文件系统无执行位，交给后面的 fix 脚本处理）
-chmod +x cmd/* app/bridge.py app/scripts/app_helper.sh build.sh 2>/dev/null || true
-rm -rf app/__pycache__
+chmod +x cmd/* app/bridge.py app/ble_worker.py app/scripts/app_helper.sh build.sh 2>/dev/null || true
+# 清理全部 __pycache__（app/esp_prov 等子目录也会有），避免 .pyc 混入 FPK
+find app -name "__pycache__" -type d -prune -exec rm -rf {} + 2>/dev/null || true
+
+# 打包前门（2.1）：离线 BLE 依赖必须就位；manifest 与固件版本号必须一致
+# （版本号硬编码会漏改——升版本只改 manifest 与固件 FNFO_FW_VERSION 两处，此处做一致性校验）
+test -f app/vendor/requirements.lock
+test -d app/vendor/bleak
+test -d app/vendor/cryptography
+test -f app/esp_prov/LICENSE
+APPVER="$(sed -n 's/^version=//p' manifest | tr -d '[:space:]')"
+echo "${APPVER}" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' \
+  || { echo "manifest 版本号非法: '${APPVER}'（应为 x.y.z）" >&2; exit 1; }
+grep -q "FNFO_FW_VERSION[[:space:]]*\"${APPVER}\"" ../../ESP32_display_fnfo20/ESP32_display_fnfo20.ino \
+  || { echo "manifest version=${APPVER} 与固件 FNFO_FW_VERSION 不一致，两处需同步升级" >&2; exit 1; }
 
 "${FNPACK}" build
 

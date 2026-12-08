@@ -1,7 +1,7 @@
 appname=fnfo
-version=1.2.5
+version=2.1.0
 display_name=Fnfo
-desc=读取 NAS 的 CPU / 内存 / 温度 / 运行时间 / 网速，通过 USB 串口每秒推送给 ESP32 OLED 小屏显示。桌面图标打开状态页，可查看串口与推送状态，并切换串口设备与数据界面。
+desc=通过 USB 串口或蓝牙 BLE 加密推送 NAS 状态到 ESP32-C3 小屏。
 source=thirdparty
 maintainer=rocinn
 platform=x86

@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-ESP32 OLED 状态屏桥接（fnOS fpk 应用版，零第三方依赖）
+ESP32 OLED 状态屏桥接（fnOS fpk 应用版，Fnfo 2.1）
 
 与仓库根目录的 fnos_bridge.py 功能一致：
   - CPU / 内存 / 温度 / 运行时间 / 网速 全部直读 /proc、/sys，不依赖 fnOS API
-  - 每 1 秒把一行 JSON 写到 USB 串口，ESP32 收到后刷新 OLED
-  - 串口不存在 / 中途断开时自动等待重连，进程永不退出
+  - 每 1 秒推送一次 JSON 状态，ESP32 收到后刷新屏幕
+  - 设备不存在 / 中途断开时自动等待重试，进程永不退出
+
+2.1 数据通道（无 Wi-Fi；串口与蓝牙可同时启用，主循环在安全点应用开关）：
+  - serial：USB 串口（默认，始终可用，连接与推送开关解耦）
+  - ble：app/ble_worker.py，BlueZ/WinRT + Bleak + 乐鑫 protocomm Security 1
+    加密推送（fnfo-push 端点）；BLE 只用于数据传输，不承担 Wi-Fi 配网
 
 与 fnos_bridge.py 的差异：
   - 串口用标准库 termios 实现（fpk 内无需 pip 安装 pyserial）
-  - SERIAL_DEV / PUSH_INTERVAL / UI_TYPE / THEME 由 cmd/main 从应用配置（bridge.conf）注入；
-    UI_TYPE 与 THEME 可在状态页切换，切换后回写 bridge.conf，重启后保留
+  - SERIAL_DEV / SERIAL_PUSH / BLE_PUSH / BLE_* / UI_TYPE / THEME 由 cmd/main
+    从应用配置（bridge.conf）注入；可在状态页切换，切换后回写 bridge.conf，重启后保留
   - 日志直接打印到 stdout，由 cmd/main 重定向到 var/bridge.log
   - 内嵌一个状态页 HTTP 服务（默认 8964 端口）：桌面图标点开即可看到
-    串口打开状态、推送统计、最近发送内容和日志尾部，并可切换数据界面（uiType）
+    推送状态、串口/蓝牙通道卡片和日志尾部
 
 推送 JSON 中的 uiType 字段决定 ESP32 的数据显示界面：
 default 经典三段式（缺省）/ card 分区卡片式；
@@ -25,20 +30,56 @@ import glob
 import json
 import os
 import re
+import shlex
 import socket
 import sys
-import termios
 import threading
 import time
+import urllib.parse
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+try:
+    import termios                # Linux/fnOS：串口配置（NAS 主路径）
+except ImportError:               # Windows：termios 不存在，串口走 pyserial
+    termios = None
+
+_PYSERIAL = None                  # Windows 下的 pyserial 模块（安装后启用串口推送）
+if os.name == "nt":
+    try:
+        import serial as _PYSERIAL
+        from serial.tools import list_ports as _serial_list_ports
+    except ImportError:
+        _PYSERIAL = None
+
+# 运行目录与离线依赖：vendor 内是解包后的 wheel（含 Rust/C 原生扩展，不能当 zip 导入）
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+VENDOR_DIR = os.path.join(APP_DIR, "vendor")
+# vendor 内含 Linux 原生扩展；Windows 源码运行与 EXE 都使用本机/打包的 WinRT 依赖。
+if os.name != "nt" and os.path.isdir(VENDOR_DIR) and VENDOR_DIR not in sys.path:
+    sys.path.insert(0, VENDOR_DIR)
+if APP_DIR not in sys.path:
+    sys.path.insert(0, APP_DIR)
 
 UI_TYPES = ("default", "card")
 
 SERIAL        = os.environ.get("SERIAL_DEV", "/dev/ttyACM0")
 PUSH_INTERVAL = float(os.environ.get("PUSH_INTERVAL", "1"))
 STATUS_PORT   = int(os.environ.get("STATUS_PORT", "8964"))
-VERSION       = os.environ.get("BRIDGE_VERSION", "dev")   # cmd/main 从 manifest 注入
+
+def _packaged_pc_version():
+    """PyInstaller 构建时由 exe-v* 标签写入；普通 FPK 仍由 cmd/main 注入 manifest 版本。"""
+    if not getattr(sys, "frozen", False):
+        return "dev"
+    try:
+        base = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+        with open(os.path.join(base, "pc_version.txt"), encoding="ascii") as f:
+            version = f.read().strip()
+        return version if re.fullmatch(r"\d+\.\d+\.\d+", version) else "dev"
+    except (OSError, UnicodeError):
+        return "dev"
+
+VERSION       = os.environ.get("BRIDGE_VERSION", _packaged_pc_version())
 CONF_FILE     = os.environ.get("BRIDGE_CONF", "")          # cmd/main 注入，状态页改 uiType / 主题后回写持久化
 UI_TYPE       = os.environ.get("UI_TYPE", "default").strip().lower()   # ESP32 数据界面样式
 if UI_TYPE not in UI_TYPES:
@@ -46,10 +87,40 @@ if UI_TYPE not in UI_TYPES:
 THEME         = os.environ.get("THEME", "auto").strip().lower()        # 状态页主题外观
 if THEME not in ("dark", "light", "auto"):
     THEME = "auto"
+
+def _env_on(key, default):
+    """布尔环境变量：未设置时用 default；"1"/"on"/"true"/"yes" 视为开。"""
+    v = os.environ.get(key)
+    if v is None or v.strip() == "":
+        return default
+    return v.strip().lower() in ("1", "on", "true", "yes")
+
+# 2.1 双通道：串口（默认开）与 BLE 可同时推送（互不阻塞）
+SERIAL_PUSH_ON = _env_on("SERIAL_PUSH", True)                       # 默认串口开
+BLE_PUSH_ON = _env_on("BLE_PUSH", False)                            # BLE 推送，默认关
+BLE_ADAPTER = os.environ.get("BLE_ADAPTER", "hci0")
+BLE_DEVICE_ADDR = os.environ.get("BLE_DEVICE_ADDR", "")
 HOST_PROC     = "/proc"
 HOST_SYS      = "/sys"
 
+# Windows（PC 版）：默认串口自动挑第一个 COM 口（SERIAL_DEV 环境变量显式配置时不覆盖）
+if os.name == "nt" and _PYSERIAL and os.environ.get("SERIAL_DEV") is None \
+        and SERIAL.startswith("/dev/"):
+    try:
+        _coms = sorted(p.device for p in _serial_list_ports.comports())
+        if _coms:
+            SERIAL = _coms[0]
+    except Exception:
+        pass
+
 # ---------------------------------------------------------------- 运行状态（状态页用）
+def _transport_summary(serial_on, ble_on=False):
+    """纯参数式：STATE 构建期间（STATE 尚不存在）也要能调用。"""
+    parts = []
+    if bool(serial_on): parts.append("serial")
+    if bool(ble_on): parts.append("ble")
+    return "+".join(parts) if parts else "none"
+
 STATE = {
     "serial_dev": SERIAL,
     "serial_open": False,
@@ -58,10 +129,27 @@ STATE = {
     "tx_total": 0,
     "tx_last_time": None,
     "tx_last_line": "",
-    "tx_ok": False,          # 最近一轮是否成功写串口
+    "tx_ok": False,          # 最近一轮是否至少一路成功推送
+    "serial_push": SERIAL_PUSH_ON,      # 串口通道开关（可与其他通道同时开）
+    "ble_push": BLE_PUSH_ON,            # BLE 推送通道开关
+    "transport": _transport_summary(SERIAL_PUSH_ON, BLE_PUSH_ON),  # 兼容字段：当前启用通道摘要
+    "transport_error": "",              # 最近一次通道切换失败原因
+    "push": {
+        "mode": _transport_summary(SERIAL_PUSH_ON, BLE_PUSH_ON),
+        "serial_last_success": None,    # 串口通道最近成功时刻
+        "ble_last_success": None,       # BLE 通道最近成功时刻
+        "last_success_time": None,      # 任意通道最近成功时刻
+        "last_error": "",
+    },
 }
-LOG_RING = deque(maxlen=200)
+LOG_RING = deque(maxlen=2048)
 LOG_LOCK = threading.Lock()
+
+# 状态页请求的待执行变更：HTTP 线程只写 pending，主循环在安全点消费
+PENDING = {"serial": None, "ble": None}   # None=无变更
+SERIAL_SENDER = None              # 常驻串口连接（主循环创建，独立于推送开关）
+BLE_SENDER = None                 # BLE 推送通道 sender（启用时存在）
+FAIL_LOG = {"n": 0}               # 整轮全失败计数（限频日志用）
 
 # ---------------------------------------------------------------- 日志
 def log(m):
@@ -146,8 +234,9 @@ STATUS_PAGE = """<!doctype html>
     --warn-line: rgba(157,103,0,.32);
   }
   * { box-sizing: border-box; }
-  html, body { height: 100%; }
-  body { margin: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column;
+  html, body { min-height: 100%; }
+  body { margin: 0; min-height: 100vh; overflow-x: hidden; overflow-y: auto;
+         display: flex; flex-direction: column;
          font-family: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI",
                       system-ui, -apple-system, "Microsoft YaHei", sans-serif;
          color: var(--text-1);
@@ -161,7 +250,7 @@ STATUS_PAGE = """<!doctype html>
            radial-gradient(1100px 560px at 78% -12%, rgba(0,120,212,.11), transparent 60%),
            radial-gradient(900px 520px at 8% 112%, rgba(0,150,200,.08), transparent 62%),
            linear-gradient(180deg, #f7f9fc 0%, #f0f3f7 55%, #e9edf2 100%); }
-  header { padding: 26px 32px 12px; display: flex; align-items: center; gap: 16px;
+  header { padding: 26px 16px 12px; display: flex; align-items: center; gap: 16px;
            flex-wrap: wrap; }
   .title-wrap { margin-right: auto; }
   .subtitle { font-size: 13px; color: var(--text-3); margin-top: 3px; }
@@ -177,9 +266,9 @@ STATUS_PAGE = """<!doctype html>
   .infobadge.wait .dot { background: var(--warn); box-shadow: 0 0 8px rgba(255,209,102,.55);
                          animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .45; } }
-  main { padding: 10px 32px 26px; flex: 1; min-height: 0; overflow: hidden;
+  main { padding: 10px 16px 26px; flex: 1; min-height: 0; overflow: visible;
          display: flex; flex-direction: column; }
-  main > .cards, main > .setcard, main > h2 { flex: 0 0 auto; }   /* 只有日志区可被压缩 */
+  main > .cards, main > .setcard, main > h2 { flex: 0 0 auto; }   /* 卡片区固定，超出视口时整页滚动 */
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
            gap: 16px; margin-bottom: 16px; }
   .card { position: relative; border-radius: 8px; padding: 16px 18px 14px;
@@ -212,14 +301,39 @@ STATUS_PAGE = """<!doctype html>
               transition: width .5s ease; }
   .prog.warn > i { background: linear-gradient(90deg, var(--warn), var(--warn)); }
   .btn { height: 34px; padding: 0 16px; border-radius: 4px; cursor: pointer; white-space: nowrap;
-         border: 1px solid var(--stroke); background: var(--btn-bg); color: var(--text-1);
+         border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent);
          font: inherit; font-size: 13.5px; font-weight: 600;
          backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
          transition: background .15s, border-color .15s, transform .06s; }
-  .btn:hover { background: var(--card-hover); border-color: var(--stroke-hi); }
+  .btn:hover { background: var(--accent-deep); border-color: var(--accent-deep); }
   .btn:active { transform: scale(.97); }
-  .btn:disabled { opacity: .45; cursor: default; transform: none; }
+  .btn:disabled { background: var(--btn-bg); border-color: var(--stroke); color: var(--text-3);
+                  cursor: default; transform: none; }
+  .btn-danger { background: var(--err); border-color: var(--err); }
+  .btn-danger:hover { background: #a32316; border-color: #a32316; }
+  .btn-danger:disabled { background: var(--btn-bg); border-color: var(--stroke); color: var(--text-3); }
+  .btn-plain { background: var(--btn-bg); border-color: var(--stroke-hi); color: var(--text-1); }
+  .btn-plain:hover { background: var(--card-hover); border-color: var(--stroke-hi); }
+  /* ---------------- Fluent 开关（推送通道切换） ---------------- */
+  .toggle { position: relative; width: 40px; height: 20px; border-radius: 999px; cursor: pointer;
+            border: 1px solid var(--stroke-hi); background: var(--btn-bg); padding: 0;
+            transition: background .15s, border-color .15s; }
+  .toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+                   border-radius: 50%; background: var(--text-2); transition: left .15s ease, background .15s; }
+  .toggle[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+  .toggle[aria-checked="true"]::after { left: 22px; background: var(--on-accent); }
+  .toggle:disabled { opacity: .45; cursor: default; }
+  /* ---------------- Fluent 文本/下拉输入（2.0 新卡片） ---------------- */
+  .in { height: 34px; padding: 0 10px; border-radius: 4px; width: 100%; min-width: 0;
+        border: 1px solid var(--stroke-hi); border-bottom-color: var(--text-4);
+        background: var(--btn-bg); color: var(--text-1); font: inherit; font-size: 14px;
+        backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+  .in:focus-visible { outline: none; border-color: var(--accent); border-bottom-color: var(--accent); }
+  .in::placeholder { color: var(--text-4); }
+  select.in { cursor: pointer; }
+  .in:disabled { opacity: .45; cursor: default; }
   /* ---------------- Fluent ComboBox ---------------- */
+  .card.combo-host { z-index: 100; }   /* 弹层展开时提升整个父卡片，避免被后续卡片遮挡 */
   .combo { position: relative; flex: 1; min-width: 0; }
   .combo-btn { display: flex; align-items: center; gap: 8px; width: 100%; height: 34px;
                padding: 0 10px 0 12px; border-radius: 4px; cursor: pointer; text-align: left;
@@ -240,7 +354,7 @@ STATUS_PAGE = """<!doctype html>
                 mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2 4l4 4 4-4' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>") center / contain no-repeat;
                 transition: transform .15s ease; }
   .combo.open .combo-chev { transform: rotate(180deg); }
-  .combo-popup { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 30;
+  .combo-popup { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 1000;
                  max-height: 240px; overflow-y: auto; padding: 4px; border-radius: 8px;
                  background: var(--popup-bg); border: 1px solid var(--stroke);
                  box-shadow: var(--popup-shadow);
@@ -273,7 +387,7 @@ STATUS_PAGE = """<!doctype html>
   h2::before { content: ""; display: inline-block; width: 3px; height: 12px; border-radius: 2px;
                background: var(--accent); margin-right: 8px; vertical-align: -1px; }
   pre, code { font-family: "Cascadia Code", "Cascadia Mono", Consolas, Menlo, monospace; }
-  #logs { flex: 1; min-height: 0; overflow-y: auto; border-radius: 8px; padding: 12px 16px;
+  #logs { flex: 1 0 160px; min-height: 160px; overflow-y: auto; border-radius: 8px; padding: 12px 16px;
           background: var(--logs-bg); border: 1px solid var(--stroke);
           backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px);
           font-size: 12px; line-height: 1.75; color: var(--text-2); white-space: pre-wrap; }
@@ -305,10 +419,10 @@ STATUS_PAGE = """<!doctype html>
   /* ---------------- 移动端适配（窄屏手机直接访问状态页） ---------------- */
   @media (max-width: 640px) {
     body { height: auto; min-height: 100vh; overflow: auto; }   /* 整页滚动，不再挤压日志区 */
-    header { padding: 16px 16px 8px; gap: 10px; }
+    header { padding: 16px 8px 8px; gap: 10px; }
     .subtitle { font-size: 12px; }
     .infobadge { height: 28px; padding: 0 12px; font-size: 12px; }
-    main { padding: 6px 16px 14px; overflow: visible; }
+    main { padding: 6px 8px 14px; overflow: visible; }
     .cards { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
     .card { padding: 12px 14px 10px; }
     .card .k { font-size: 11px; margin-bottom: 6px; }
@@ -326,12 +440,18 @@ STATUS_PAGE = """<!doctype html>
     footer { padding: 2px 0 16px; font-size: 11px; }
     #toast { bottom: 18px; max-width: calc(100vw - 32px); text-align: center; }
   }
+  /* ---------------- 通道卡片窄屏适配 ---------------- */
+  @media (max-width: 640px) {
+    #channel_card .setitem, #ble_link_card .setitem { flex: 1 1 100%; }
+    #channel_card .in, #ble_link_card .in { height: 40px; min-height: 40px; font-size: 14px; }
+    #channel_card .btn, #ble_link_card .btn { min-height: 40px; }
+  }
 </style>
 </head>
 <body>
 <header>
   <div class="title-wrap">
-    <div class="subtitle">USB 串口数据推送 · 每秒刷新</div>
+    <div class="subtitle">NAS / PC 状态推送 · USB 串口 / 蓝牙 BLE · 每秒刷新</div>
   </div>
   <span class="infobadge" id="badge"><span class="dot"></span><span id="badge_text">加载中…</span></span>
 </header>
@@ -350,7 +470,7 @@ STATUS_PAGE = """<!doctype html>
   <div class="card setcard" style="margin-bottom:18px">
     <div class="k">设备设置<span class="k-hint">选择即生效并保存，重启后保留</span></div>
     <div class="setrow">
-      <div class="setitem"><div class="k">串口设备</div>
+      <div class="setitem"><div class="k">串口设备<span class="k-hint">配置后始终尝试连接，与推送开关无关</span></div>
         <div style="display:flex;gap:8px">
           <div class="combo" id="ser_sel" data-combo>
             <button type="button" class="combo-btn" aria-haspopup="listbox" aria-expanded="false">
@@ -379,10 +499,39 @@ STATUS_PAGE = """<!doctype html>
         </div></div>
     </div>
   </div>
-  <h2>运行日志（最近 60 条，最新在最上；每 10 条记 1 条 TX 内容）</h2>
+  <div class="card setcard" id="channel_card" style="margin-bottom:18px">
+    <div class="k">推送通道<span class="k-hint">串口与蓝牙两路可独立同时开启、互不干扰；未连接或不通的通道自动跳过推送。开关立即生效并保存</span></div>
+    <div class="setrow">
+      <div class="setitem"><div class="k">USB 串口<span class="k-hint">默认通道；仅控制数据推送，不控制串口连接</span></div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <button id="toggle_serial" class="toggle" role="switch" aria-checked="true" aria-label="USB 串口推送开关" type="button"></button>
+          <span class="sub" id="toggle_serial_state">推送已开启</span>
+        </div></div>
+      <div class="setitem"><div class="k">蓝牙 BLE<span class="k-hint">第 2 通道；protocomm Security 1 加密推送，仅控制数据推送</span></div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <button id="toggle_ble" class="toggle" role="switch" aria-checked="false" aria-label="蓝牙 BLE 推送开关" type="button"></button>
+          <span class="sub" id="toggle_ble_state">推送已关闭</span>
+        </div></div>
+    </div>
+    <div class="sub" id="channel_error" style="margin-top:12px">无通道错误</div>
+  </div>
+  <div class="card setcard" id="ble_link_card" style="margin-bottom:18px">
+    <div class="k">蓝牙连接<span class="k-hint">自动发现 FNFO_BLE 设备 · 推送开关在上方「推送通道」模块</span></div>
+    <div class="setrow">
+      <div class="setitem"><div class="k">连接状态</div>
+        <div class="v" id="ble_connection">未连接</div>
+        <div class="sub" id="ble_link_state">开启后自动发现 Fnfo 设备</div></div>
+      <div class="setitem"><div class="k">设备地址</div>
+        <div class="sub" id="ble_device_address">自动发现（FNFO_BLE）</div></div>
+      <div class="setitem setitem-narrow"><div class="k">蓝牙环境</div>
+        <button id="ble_check" class="btn" type="button">检测蓝牙环境</button>
+        <div class="sub" id="ble_env" style="margin-top:8px">尚未检测</div></div>
+    </div>
+  </div>
+  <h2>运行日志（最近 2048 条，最新在最上）</h2>
   <div id="logs">-</div>
 </main>
-<footer>v<b id="f_ver">-</b> · 推送周期 <b id="f_iv">1</b>s · 数据界面 <b id="f_ui">-</b> · 状态页端口 <b id="f_port">-</b></footer>
+<footer>v<b id="f_ver">-</b> · 数据界面 <b id="f_ui">-</b> · 状态页端口 <b id="f_port">-</b></footer>
 <div id="toast" role="status"></div>
 <script>
 function currentTheme() { return document.documentElement.dataset.theme === "light" ? "light" : "dark"; }
@@ -412,11 +561,17 @@ var CHECK_SVG = '<svg class="check" viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8
 function comboClose(el) {
   el.classList.remove("open");
   el.querySelector(".combo-btn").setAttribute("aria-expanded", "false");
+  // 同一卡片可能有多个 ComboBox（串口/数据界面）：只要还有一个展开就不能撤掉层级提升，
+  // 否则另一个弹层会在 click 命中测试时被下方卡片遮挡，出现点击穿透。
+  const card = el.closest(".card");
+  if (card && !card.querySelector(".combo.open")) card.classList.remove("combo-host");
 }
 function comboOpen(el) {
   document.querySelectorAll(".combo.open").forEach(comboClose);
   el.classList.add("open");
   el.querySelector(".combo-btn").setAttribute("aria-expanded", "true");
+  const card = el.closest(".card");
+  if (card) card.classList.add("combo-host");
 }
 function comboRender(el) {
   var popup = el.querySelector(".combo-popup");
@@ -434,11 +589,13 @@ function comboSetOptions(el, options, value, silent) {
     el._value = el._options[0].value;
     if (!silent) el.dispatchEvent(new CustomEvent("combo:change", { detail: { value: el._value } }));
   }
+  el.value = el._value;
   comboRender(el);
 }
 function comboSetValue(el, value, silent) {
   if (el._value === value) return;
   el._value = value;
+  el.value = value;
   comboRender(el);
 }
 function initCombo(el) {
@@ -446,6 +603,8 @@ function initCombo(el) {
     return { value: item.dataset.value, text: item.querySelector("span").textContent };
   });
   el._value = "";
+  el.value = "";
+  comboRender(el);
   el.querySelector(".combo-btn").addEventListener("click", function () {
     el.classList.contains("open") ? comboClose(el) : comboOpen(el);
   });
@@ -493,18 +652,32 @@ function refresh(force) {
   return fetch("/api/status").then(r => r.json()).then(s => {
     const badge = document.getElementById("badge");
     const badgeText = document.getElementById("badge_text");
-    if (s.serial_open) { badgeText.textContent = "运行中 · 正在推送"; badge.className = "infobadge ok"; }
-    else { badgeText.textContent = "运行中 · 等待串口"; badge.className = "infobadge wait"; }
+    const enabledChannels = [];
+    if (s.serial_push) enabledChannels.push("串口");
+    if (s.ble_push) enabledChannels.push("蓝牙");
+    if (!enabledChannels.length) {
+      badgeText.textContent = "未启用推送通道"; badge.className = "infobadge";
+    } else {
+      const channelsReady = (!s.serial_push || s.serial_open)
+          && (!s.ble_push || s.ble_connected);
+      badgeText.textContent = "运行中 · " + enabledChannels.join(" + ")
+          + (channelsReady ? " 推送中" : "（部分通道待连接）");
+      badge.className = channelsReady ? "infobadge ok" : "infobadge wait";
+    }
 
     document.getElementById("c_serial").textContent = s.serial_dev;
-    document.getElementById("c_serial_sub").textContent =
-        "发送周期 " + s.push_interval + "s";
+    document.getElementById("c_serial_sub").textContent = s.serial_push
+        ? "发送周期 " + s.push_interval + "s"
+        : "串口推送已关闭（连接仍保持）";
 
     const open = document.getElementById("c_open");
     if (s.serial_open) { open.textContent = "已打开"; open.className = "v ok"; }
     else { open.textContent = "等待设备"; open.className = "v wait"; }
     document.getElementById("c_open_sub").textContent =
-        s.serial_error ? "错误：" + s.serial_error : "串口不可用时自动重连";
+        s.serial_error ? "错误：" + s.serial_error
+        : (s.serial_open
+            ? (s.serial_push ? "正在推送数据" : "仅连接，数据推送已关闭")
+            : "串口已配置，将自动重连（与推送开关无关）");
 
     const tx = document.getElementById("c_tx");
     const prog = document.getElementById("tx_prog");
@@ -531,7 +704,6 @@ function refresh(force) {
     document.getElementById("logs").textContent =
         (s.logs || []).slice().reverse().join("\\n") || "（暂无）";
     document.getElementById("f_ver").textContent = s.version;
-    document.getElementById("f_iv").textContent = s.push_interval;
     document.getElementById("f_ui").textContent = s.ui_type;
     document.getElementById("f_port").textContent = s.status_port;
     if (s.theme === "dark" || s.theme === "light") applyTheme(s.theme, false);
@@ -542,6 +714,35 @@ function refresh(force) {
       const ports = (s.serial_ports || []).slice();
       if (ports.indexOf(s.serial_dev) < 0) ports.unshift(s.serial_dev);
       comboSetOptions(serSel, ports.map(p => ({ value: p, text: p })), s.serial_dev);
+    }
+
+    /* ---- 通道错误并入推送通道卡片；累计与最近发送保留在顶部数据卡片 ---- */
+    const push = s.push || {};
+    document.getElementById("channel_error").textContent =
+        (push.last_error || s.transport_error) ? "最近通道错误：" + (push.last_error || s.transport_error)
+        : "无通道错误";
+
+    // 通道开关：两路可同时启用
+    const tser = document.getElementById("toggle_serial");
+    tser.setAttribute("aria-checked", String(!!s.serial_push));
+    document.getElementById("toggle_serial_state").textContent =
+        s.serial_push ? "推送已开启" : "推送已关闭";
+    const tbl = document.getElementById("toggle_ble");
+    if (tbl) {
+      tbl.setAttribute("aria-checked", String(!!s.ble_push));
+      document.getElementById("toggle_ble_state").textContent = s.ble_push ? "推送已开启" : "推送已关闭";
+      const connection = document.getElementById("ble_connection");
+      connection.textContent = s.ble_connected ? "已连接" : (s.ble_push ? "连接中" : "未连接");
+      connection.className = s.ble_connected ? "v ok" : (s.ble_push ? "v wait" : "v");
+      const bls = document.getElementById("ble_link_state");
+      if (s.ble_push) {
+        bls.textContent = s.ble_connected ? "Security 1 会话正常，正在加密推送"
+            : "正在自动发现并连接，断开后每 2 秒重试";
+      } else {
+        bls.textContent = "通道已关闭，串口推送不受影响";
+      }
+      document.getElementById("ble_device_address").textContent =
+          s.ble_address || "自动发现（FNFO_BLE）";
     }
   }).catch(() => {
     const badge = document.getElementById("badge");
@@ -578,6 +779,43 @@ document.getElementById("ser_refresh").onclick = function () {
   btn.disabled = true;
   refresh(true).finally(() => { btn.disabled = false; });
 };
+
+/* ---------------- 通道开关与蓝牙环境 ---------------- */
+async function apiPost(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || !data.ok) throw new Error(data.error || "请求失败");
+  return data;
+}
+document.getElementById("ble_check").onclick = async function () {
+  const btn = this; btn.disabled = true;
+  const env = document.getElementById("ble_env");
+  try {
+    const r = await fetch("/api/bluetooth").then(r => r.json());
+    if (r.available && (r.adapters || []).length) {
+      env.textContent = "蓝牙可用：" + r.adapters.map(a =>
+          a.name + "（" + a.address + (a.powered ? "，已开启）" : "，已关闭）")).join("、");
+    } else {
+      env.textContent = "蓝牙不可用：" + (r.error || "未知原因") + "（USB 串口通道不受影响）";
+    }
+  } catch (e) { env.textContent = "无法获取蓝牙环境：" + e.message; }
+  btn.disabled = false;
+};
+async function setChannel(channel, on) {
+  const body = {};
+  body[channel] = on;
+  try {
+    await apiPost("/api/transport", body);
+    toast("通道开关已下发，即将生效");
+    refresh();
+  } catch (e) { toast(e.message, true); }
+}
+document.getElementById("toggle_serial").onclick = function () {
+  setChannel("serial", document.getElementById("toggle_serial").getAttribute("aria-checked") !== "true");
+};
+document.getElementById("toggle_ble").onclick = function () {
+  setChannel("ble", document.getElementById("toggle_ble").getAttribute("aria-checked") !== "true");
+};
 </script>
 </body>
 </html>
@@ -586,7 +824,10 @@ document.getElementById("ser_refresh").onclick = function () {
 def detect_ports():
     """列出串口设备：/dev/ttyACM*、/dev/ttyUSB*，以及不与二者重复的 /dev/serial/by-id/*。
     by-id 下的符号链接通常指向同一个 tty 设备（如 ESP32 的 USB JTAG/Serial 调试单元
-    会同时枚举出 /dev/ttyACM0 和一条很长的 by-id 路径），同设备时只保留短路径。"""
+    会同时枚举出 /dev/ttyACM0 和一条很长的 by-id 路径），同设备时只保留短路径。
+    Windows（PC 版）用 pyserial 枚举 COM 口。"""
+    if os.name == "nt" and _PYSERIAL:
+        return sorted({p.device for p in _serial_list_ports.comports()})
     ports = sorted(set(glob.glob("/dev/ttyACM*") + glob.glob("/dev/ttyUSB*")))
     covered = {os.path.realpath(p) for p in ports}
     for p in sorted(glob.glob("/dev/serial/by-id/*")):
@@ -614,67 +855,169 @@ def snapshot():
         "theme": THEME,
         "serial_ports": detect_ports(),
         "now": now,
-        "logs": logs[-60:],
+        "logs": logs[-2048:],
+        "transport": STATE["transport"],
+        "transport_error": STATE["transport_error"],
+        "serial_push": bool(STATE["serial_push"]),
+        "ble_push": bool(STATE["ble_push"]),
+        "ble_connected": bool(STATE.get("ble_connected")),
+        "push": dict(STATE["push"]),
+        "ble_address": STATE.get("ble_address") or BLE_DEVICE_ADDR,  # 已保存或自动发现的公开设备地址
     }
 
+# ---------------------------------------------------------------- HTTP 公共助手
+class _PayloadTooLarge(Exception):
+    pass
+
+
+SECRET_KEYS = {"password", "pop", "token"}
+
+
+def _strip_secrets(obj):
+    """公开 JSON 兜底脱敏：递归剔除任何名为 password/pop/token 的键。"""
+    if isinstance(obj, dict):
+        return {k: _strip_secrets(v) for k, v in obj.items()
+                if str(k).lower() not in SECRET_KEYS}
+    if isinstance(obj, list):
+        return [_strip_secrets(v) for v in obj]
+    return obj
+
+
+def same_origin(handler):
+    """写状态接口的同源校验：Sec-Fetch-Site 明确跨站一律拒绝；Origin 与 Host 不一致拒绝。
+    UI 确认对话框只是体验层，不能替代服务端校验（规格 6.1）。"""
+    fetch_site = handler.headers.get("Sec-Fetch-Site", "")
+    if fetch_site and fetch_site not in ("same-origin", "none"):
+        return False
+    origin = handler.headers.get("Origin", "")
+    if not origin:
+        return True
+    try:
+        parsed = urllib.parse.urlsplit(origin)
+        return parsed.scheme == "http" and parsed.netloc == handler.headers.get("Host", "")
+    except ValueError:
+        return False
+
+
+_BT_CACHE = {"t": 0.0, "info": None}
+
+
+def bluetooth_snapshot():
+    """蓝牙环境信息（5 秒缓存，避免页面 2 秒轮询时反复跑 D-Bus 预检）。"""
+    if ble_worker is None:
+        return {"available": False, "adapters": [],
+                "error": f"蓝牙模块不可用（{BLE_IMPORT_ERROR}）"}
+    now = time.time()
+    if _BT_CACHE["info"] is None or now - _BT_CACHE["t"] >= 5:
+        _BT_CACHE["info"] = ble_worker.preflight()
+        _BT_CACHE["t"] = now
+    return dict(_BT_CACHE["info"])
+
+
 class StatusHandler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        if self.path in ("/", "/index.html"):
-            page = STATUS_PAGE.replace("__DEFAULT_THEME__",
-                                       THEME if THEME in ("dark", "light") else "auto")
-            body = page.encode("utf-8")
-            ctype = "text/html; charset=utf-8"
-        elif self.path == "/api/status":
-            body = json.dumps(snapshot(), ensure_ascii=False).encode("utf-8")
-            ctype = "application/json; charset=utf-8"
-        else:
-            self.send_response(404)
-            self.end_headers()
-            return
-        self.send_response(200)
-        self.send_header("Content-Type", ctype)
+    # ---- 统一请求 / 响应助手 ----
+    def send_json(self, status, payload):
+        body = json.dumps(_strip_secrets(payload), ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 
-    def do_POST(self):
-        if self.path == "/api/ui_type":
-            key, val = "ui_type", "ui_type"
-        elif self.path == "/api/serial_dev":
-            key, val = "serial_dev", "serial_dev"
-        elif self.path == "/api/theme":
-            key, val = "theme", "theme"
-        else:
-            self.send_response(404)
-            self.end_headers()
-            return
+    def read_json(self, limit=4096):
+        """读取 JSON body：Content-Length 超 4KB 抛 _PayloadTooLarge，只接受 dict。"""
         try:
             length = int(self.headers.get("Content-Length", 0))
-            body = json.loads(self.rfile.read(length) or b"{}")
+        except (TypeError, ValueError):
+            return {}
+        if length > limit:
+            raise _PayloadTooLarge
+        try:
+            body = json.loads(self.rfile.read(min(length, limit)) or b"{}")
         except (ValueError, TypeError, json.JSONDecodeError):
-            body = {}
-        if not isinstance(body, dict):
-            body = {}
-        if key == "ui_type":
-            ok = set_ui_type(body.get(val, ""))
-        elif key == "theme":
-            ok = set_theme(body.get(val, ""))
+            return {}
+        return body if isinstance(body, dict) else {}
+
+    def route_path(self):
+        return urllib.parse.urlsplit(self.path).path.rstrip("/") or "/"
+
+    # ---- GET ----
+    def do_GET(self):
+        path = self.route_path()
+        if path in ("/", "/index.html"):
+            page = STATUS_PAGE.replace("__DEFAULT_THEME__",
+                                       THEME if THEME in ("dark", "light") else "auto")
+            body = page.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+        elif path == "/api/status":
+            snap = snapshot()
+            snap["bluetooth"] = bluetooth_snapshot()
+            self.send_json(200, snap)
+        elif path == "/api/bluetooth":
+            self.send_json(200, {"ok": True, **bluetooth_snapshot()})
         else:
-            ok = set_serial_dev(body.get(val, ""))
-        payload = json.dumps({"ok": ok, key: body.get(val, "")}).encode("utf-8")
-        self.send_response(200 if ok else 400)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(payload)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(payload)
+            self.send_json(404, {"ok": False, "error": "not_found"})
+
+    # ---- POST ----
+    def do_POST(self):
+        # 所有写状态 API 先过同源校验：跨站一律 403
+        if not same_origin(self):
+            self.send_json(403, {"ok": False, "error": "跨站请求已拒绝"})
+            return
+        path = self.route_path()
+        try:
+            if path == "/api/ui_type":
+                body = self.read_json()
+                ok = set_ui_type(body.get("ui_type", ""))
+                self.send_json(200 if ok else 400, {"ok": ok, "ui_type": body.get("ui_type", "")})
+            elif path == "/api/serial_dev":
+                body = self.read_json()
+                ok = set_serial_dev(body.get("serial_dev", ""))
+                self.send_json(200 if ok else 400, {"ok": ok, "serial_dev": body.get("serial_dev", "")})
+            elif path == "/api/theme":
+                body = self.read_json()
+                ok = set_theme(body.get("theme", ""))
+                self.send_json(200 if ok else 400, {"ok": ok, "theme": body.get("theme", "")})
+            elif path == "/api/transport":
+                self.handle_transport()
+            else:
+                self.send_json(404, {"ok": False, "error": "not_found"})
+        except _PayloadTooLarge:
+            self.send_json(413, {"ok": False, "error": "请求体过大"})
+
+    # ---- 接口处理函数 ----
+    def handle_transport(self):
+        """通道开关：{"serial":bool,"ble":bool}（可同时开启）。"""
+        body = self.read_json()
+        targets = {}
+        for ch in ("serial", "ble"):
+            if ch in body:
+                if not isinstance(body[ch], bool):
+                    self.send_json(400, {"ok": False, "error": f"{ch} 必须为 true/false"})
+                    return
+                targets[ch] = body[ch]
+        if not targets:
+            self.send_json(400, {"ok": False, "error": "参数必须为 serial/ble 布尔"})
+            return
+        for ch, on in targets.items():
+            set_channel(ch, on)
+        self.send_json(200, {"ok": True, "serial": bool(STATE["serial_push"]),
+                             "ble": bool(STATE["ble_push"]), "pending": True})
 
     def log_message(self, fmt, *args):
         pass               # 访问日志不进 bridge.log
 
 def _rewrite_conf(key, value):
-    """回写 bridge.conf 中某个 KEY= 行（不存在则追加）；失败仅记日志，不影响本次切换。"""
+    """回写 bridge.conf 中某个 KEY= 行（不存在则追加）；失败仅记日志，不影响本次切换。
+    值用 shlex.quote 转义（与 app_helper.sh 的 %q 兼容）：含空格/美元符号的
+    SSID/Token 下次 source 仍还原为原字符串；临时文件按 0600 创建并 chmod，
+    原子替换后权限不放宽。"""
     if not CONF_FILE:
         return
     try:
@@ -684,15 +1027,17 @@ def _rewrite_conf(key, value):
             with open(CONF_FILE, encoding="utf-8") as f:
                 for line in f:
                     if line.startswith(key + "="):
-                        lines.append(f"{key}={value}\n")
+                        lines.append(f"{key}={shlex.quote(str(value))}\n")
                         replaced = True
                     else:
                         lines.append(line)
         if not replaced:
-            lines.append(f"{key}={value}\n")
+            lines.append(f"{key}={shlex.quote(str(value))}\n")
         tmp = CONF_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.writelines(lines)
+        os.chmod(tmp, 0o600)
         os.replace(tmp, CONF_FILE)
     except OSError as e:
         log(f"回写 {key} 到 {CONF_FILE} 失败（不影响本次切换）: {e}")
@@ -730,7 +1075,9 @@ def set_serial_dev(dev):
     """状态页切换串口设备：校验 /dev/ 路径，回写配置，并请求主循环重开串口。"""
     global SERIAL
     dev = (dev or "").strip()
-    if not re.fullmatch(r"/dev/[A-Za-z0-9_./+-]+", dev):
+    valid_dev = re.fullmatch(r"/dev/[A-Za-z0-9_./+-]+", dev) or (
+        os.name == "nt" and re.fullmatch(r"COM\d+", dev, re.I))
+    if not valid_dev:
         return False
     if dev == SERIAL:
         return True
@@ -740,6 +1087,27 @@ def set_serial_dev(dev):
     REOPEN["requested"] = True
     log(f"串口设备已切换为: {dev}，正在重新打开...")
     return True
+
+
+def set_channel(channel, on):
+    """状态页请求开关某个推送通道（两路可同时开启）：只校验并写 pending，
+    由主循环在安全点执行。"""
+    if channel not in ("serial", "ble") or not isinstance(on, bool):
+        return False
+    # BLE 推送无需预置设备地址：为空时 BlePushSender 自动按服务名/UUID 发现设备
+    if bool(STATE[f"{channel}_push"]) == on:
+        return True                                   # 状态未变，直接受理
+    PENDING[channel] = on
+    return True
+
+
+try:
+    import ble_worker
+except Exception as _ble_exc:
+    ble_worker = None
+    BLE_IMPORT_ERROR = f"{type(_ble_exc).__name__}: {_ble_exc}"
+else:
+    BLE_IMPORT_ERROR = ""
 
 
 def start_status_server():
@@ -764,37 +1132,160 @@ def lan_ip():
     s.close()
     return ip
 
-# ---------------------------------------------------------------- 串口：循环等待，绝不退出
-def open_serial():
-    """打开串口并配置为 115200 原始模式，失败则每 2 秒重试（设备未插/权限问题都不退出）。"""
-    while True:
+# ---------------------------------------------------------------- 推送 sender：同一时刻只有主循环持有的一个
+def _termios_setup(fd):
+    """串口 115200 原始模式（个别驱动不支持完整 termios 属性时忽略，USB CDC 下不影响写入）。"""
+    if termios is None:            # Windows：pyserial 已自行配置波特率
+        return
+    attrs = termios.tcgetattr(fd)
+    attrs[0] &= ~(termios.IGNBRK | termios.BRKINT | termios.PARMRK
+                  | termios.ISTRIP | termios.INLCR | termios.IGNCR
+                  | termios.ICRNL | termios.IXON)
+    attrs[1] &= ~termios.OPOST
+    attrs[2] &= ~(termios.CSIZE | termios.PARENB)
+    attrs[2] |= termios.CS8 | termios.CLOCAL | termios.CREAD
+    attrs[3] &= ~(termios.ECHO | termios.ECHONL | termios.ICANON
+                  | termios.ISIG | termios.IEXTEN)
+    attrs[4] = termios.B115200
+    attrs[5] = termios.B115200
+    termios.tcsetattr(fd, termios.TCSANOW, attrs)
+
+
+class SerialSender:
+    """USB 串口 sender：非阻塞打开、失败每 2 秒重试，绝不阻塞主循环。
+    Linux/fnOS 走 os.open + termios；Windows（PC 版）走 pyserial。"""
+
+    def __init__(self, dev):
+        self.dev = dev
+        self.fd = None                 # Linux：os 句柄；Windows：pyserial.Serial 对象
+        self.retry_at = 0
+
+    def close(self):
+        if self.fd is not None:
+            if os.name == "nt" and _PYSERIAL:
+                try: self.fd.close()
+                except Exception: pass
+            else:
+                try: os.close(self.fd)
+                except OSError: pass
+        self.fd = None
+        STATE["serial_open"] = False
+
+    def _windows_pick_com(self):
+        """Windows：配置的 COM 口尚未出现或重插后编号变化时，自动改绑第一个可用 COM 口。"""
+        _coms = sorted(p.device for p in _serial_list_ports.comports())
+        if _coms and self.dev not in _coms:
+            log(f"串口 {self.dev} 不在当前设备列表（{', '.join(_coms)}），改绑 {_coms[0]}")
+            self.dev = _coms[0]
+            STATE["serial_dev"] = self.dev
+
+    def _open(self):
+        if os.name == "nt" and _PYSERIAL:
+            # 占位符（启动时无 COM 口）或配置的 COM 口消失（重插后编号变化）时自动改绑
+            self._windows_pick_com()
+            self.fd = _PYSERIAL.Serial(self.dev, 115200, timeout=0.05)
+            return
+        self.fd = os.open(self.dev, os.O_RDWR | getattr(os, "O_NOCTTY", 0)
+                          | getattr(os, "O_NONBLOCK", 0))
         try:
-            fd = os.open(SERIAL, os.O_RDWR | getattr(os, "O_NOCTTY", 0)
-                         | getattr(os, "O_NONBLOCK", 0))
-            try:
-                attrs = termios.tcgetattr(fd)
-                attrs[0] &= ~(termios.IGNBRK | termios.BRKINT | termios.PARMRK
-                              | termios.ISTRIP | termios.INLCR | termios.IGNCR
-                              | termios.ICRNL | termios.IXON)
-                attrs[1] &= ~termios.OPOST
-                attrs[2] &= ~(termios.CSIZE | termios.PARENB)
-                attrs[2] |= termios.CS8 | termios.CLOCAL | termios.CREAD
-                attrs[3] &= ~(termios.ECHO | termios.ECHONL | termios.ICANON
-                              | termios.ISIG | termios.IEXTEN)
-                attrs[4] = termios.B115200
-                attrs[5] = termios.B115200
-                termios.tcsetattr(fd, termios.TCSANOW, attrs)
-            except termios.error:
-                pass          # 个别驱动不支持完整 termios 属性，USB CDC 下不影响写入
-            STATE["serial_open"] = True
-            STATE["serial_error"] = ""
-            log(f"串口已打开: {SERIAL}")
-            return fd
+            _termios_setup(self.fd)
+        except termios.error:
+            pass          # 个别驱动不支持完整 termios 属性，USB CDC 下不影响写入
+
+    def connect(self):
+        """按配置尝试打开串口；与是否推送数据无关，失败由主循环每 2 秒重试。"""
+        if self.fd is not None:
+            return True
+        if time.monotonic() < self.retry_at:
+            return False
+        self.retry_at = time.monotonic() + 2
+        try:
+            self._open()
         except OSError as e:
             STATE["serial_open"] = False
             STATE["serial_error"] = str(e)
-            log(f"串口 {SERIAL} 暂不可用（{e}），2秒后重试...")
-            time.sleep(2)
+            return False
+        STATE["serial_open"] = True
+        STATE["serial_error"] = ""
+        log(f"串口已打开: {self.dev}")
+        return True
+
+    def send(self, payload, line):
+        if not self.connect():
+            raise OSError(STATE["serial_error"] or "串口暂不可用")
+        try:
+            if os.name == "nt" and _PYSERIAL:
+                self.fd.write(line)
+            else:
+                os.write(self.fd, line)
+        except BlockingIOError:
+            raise                       # 缓冲满不算故障：句柄保留，下轮重试
+        except OSError:
+            self.close()                # 设备拔出等导致句柄失效：立即丢弃，下轮 connect() 换新句柄
+            raise
+
+    def read_reply(self, timeout=2.0):
+        """读取设备串口回包（首个换行结尾的 JSON 行，如 {"cmd":"status"} 的应答）；
+        与推送写共用同一 fd，只收设备主动回传的数据，不会读到本机写入的推送内容。"""
+        if self.fd is None:
+            return b""
+        deadline = time.monotonic() + timeout
+        buf = b""
+        while time.monotonic() < deadline:
+            if os.name == "nt" and _PYSERIAL:
+                try:
+                    waiting = self.fd.in_waiting
+                    if waiting:
+                        buf += self.fd.read(waiting)
+                except BlockingIOError:
+                    pass
+                except OSError:
+                    self.close()        # 句柄失效（设备拔出）：丢弃句柄，回包按超时处理
+                    return b""
+            else:
+                try:
+                    buf += os.read(self.fd, 4096)
+                except BlockingIOError:
+                    pass
+                except OSError:
+                    self.close()
+                    return b""
+            if b"\n" in buf:
+                line, _, _ = buf.partition(b"\n")
+                return line.strip()
+            time.sleep(0.05)
+        return b""
+
+
+def apply_channel(channel, on):
+    """主循环安全点执行通道开关。串口开关只控制数据推送，不关闭串口连接。"""
+    global SERIAL_SENDER, BLE_SENDER
+    try:
+        if channel == "serial":
+            if SERIAL_SENDER is None:
+                SERIAL_SENDER = SerialSender(SERIAL)
+            STATE["serial_push"] = bool(on)
+            _rewrite_conf("SERIAL_PUSH", "1" if on else "0")
+        elif channel == "ble":
+            if on and BLE_SENDER is None:
+                if ble_worker is None:
+                    raise RuntimeError(f"蓝牙模块不可用（{BLE_IMPORT_ERROR}）")
+                BLE_SENDER = ble_worker.BlePushSender(BLE_DEVICE_ADDR, BLE_ADAPTER)
+            elif not on and BLE_SENDER is not None:
+                BLE_SENDER.close()
+                BLE_SENDER = None
+            STATE["ble_push"] = bool(on)
+            _rewrite_conf("BLE_PUSH", "1" if on else "0")
+        STATE["transport"] = _transport_summary(bool(STATE["serial_push"]),
+                                                bool(STATE["ble_push"]))
+        STATE["push"]["mode"] = STATE["transport"]
+        STATE["transport_error"] = ""
+        log(f"推送通道 {'启用' if on else '停用'}: {channel}")
+        return True
+    except Exception as exc:
+        STATE["transport_error"] = f"{channel}: {exc}"
+        log(f"{channel} 通道切换失败（{exc}）")
+        return False
 
 # ---------------------------------------------------------------- 数据采集
 _prev_cpu = None
@@ -863,56 +1354,199 @@ def net_speeds():
         _prev_net[name] = {"rx": rx, "tx": tx, "t": now}
     return rx_sum, tx_sum
 
+# ---------------------------------------------------------------- Windows（PC 版）采集：ctypes 替代 /proc、/sys
+if os.name == "nt":
+    import ctypes
+
+    def cpu_usage():
+        """GetSystemTimes 双采样差值计算 CPU 使用率。"""
+        global _prev_cpu
+
+        class _LI(ctypes.Structure):
+            _fields_ = [("LowPart", ctypes.c_ulong), ("HighPart", ctypes.c_long)]
+
+        idle, kernel, user = _LI(), _LI(), _LI()
+        if not ctypes.windll.kernel32.GetSystemTimes(
+                ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user)):
+            return 0.0
+        to64 = lambda v: (v.HighPart << 32) + v.LowPart
+        cur = (to64(idle), to64(kernel) + to64(user))
+        if _prev_cpu is None:
+            _prev_cpu = cur
+            return 0.0
+        d = [c - p for c, p in zip(cur, _prev_cpu)]
+        _prev_cpu = cur
+        return round((1 - d[0] / d[1]) * 100, 1) if d[1] else 0.0
+
+    def mem_pct():
+        class _MS(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+        m = _MS()
+        m.dwLength = ctypes.sizeof(m)
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+            return 0
+        return round(m.dwMemoryLoad, 1)
+
+    def uptime_s():
+        return int(ctypes.windll.kernel32.GetTickCount64() // 1000)
+
+    def cpu_temp():
+        return None                        # Windows 无 /sys/class/thermal
+
+    def net_speeds():
+        return 0, 0                        # 设备屏不显示网速，PC 版简化为 0
+
 # ---------------------------------------------------------------- 主循环
-def main():
-    log(f"Fnfo 推送服务已启动 (fpk)  串口={SERIAL}  周期={PUSH_INTERVAL}s  主题={THEME}")
-    start_status_server()
-    fd = open_serial()
+def push_loop():
+    """1Hz 推送主循环：NAS 在主线程运行；PC 版（exe）在 daemon 线程运行。
+    两通道可同时推送：各通道独立尝试，不通的通道自动跳过并记录自己的错误。"""
+    global SERIAL_SENDER, BLE_SENDER
+    # 串口连接独立于推送开关；BLE sender 随通道惰性创建。
+    if SERIAL_SENDER is None:
+        SERIAL_SENDER = SerialSender(SERIAL)
+    SERIAL_SENDER.connect()
+    if STATE["ble_push"] and BLE_SENDER is None:
+        BLE_SENDER = ble_worker.BlePushSender(BLE_DEVICE_ADDR, BLE_ADAPTER)  # 地址为空时自动发现设备
     round_no = 0
     while True:
-        if REOPEN["requested"]:             # 状态页切换了串口设备：关旧 fd，按新设备重开
+        # ---- 安全点：消费状态页的通道开关 / 串口变更请求 ----
+        if PENDING["serial"] is not None:
+            on = PENDING["serial"]
+            PENDING["serial"] = None
+            apply_channel("serial", on)
+        if PENDING["ble"] is not None:
+            on = PENDING["ble"]
+            PENDING["ble"] = None
+            apply_channel("ble", on)
+        if REOPEN["requested"]:             # 状态页切换串口后，无论推送开关是否开启都重连
             REOPEN["requested"] = False
             log(f"按状态页请求切换到串口 {SERIAL}")
             try:
-                os.close(fd)
-            except OSError:
+                if SERIAL_SENDER is not None: SERIAL_SENDER.close()
+            except Exception:
                 pass
-            STATE["serial_open"] = False
-            fd = open_serial()
-        round_no += 1
+            SERIAL_SENDER = SerialSender(SERIAL)
+            SERIAL_SENDER.connect()
+
+        # 串口按设备配置持续尝试连接；关闭推送只会跳过下方 send()。
+        if SERIAL_SENDER is None:
+            SERIAL_SENDER = SerialSender(SERIAL)
         try:
-            rx, tx = net_speeds()
-            d = dict(
-                ip=lan_ip(), port=5666,
-                cpu=cpu_usage(), mem=mem_pct(),
-                cputemp=cpu_temp(), uptime=uptime_s(),
-                rx=rx, tx=tx, ts=int(time.time()), online=True,
-                uiType=UI_TYPE,
-            )
-            line = (json.dumps(d, separators=(",", ":")) + "\n").encode()
+            SERIAL_SENDER.connect()
+        except Exception as exc:
+            STATE["serial_open"] = False
+            STATE["serial_error"] = str(exc)
+
+        # ---- 1Hz 双通道推送：各自独立尝试，互不阻塞 ----
+        round_no += 1
+        rx, tx = net_speeds()
+        d = dict(
+            ip=lan_ip(), port=5666,
+            cpu=cpu_usage(), mem=mem_pct(),
+            cputemp=cpu_temp(), uptime=uptime_s(),
+            rx=rx, tx=tx, ts=int(time.time()), online=True,
+            uiType=UI_TYPE,
+        )
+        line = (json.dumps(d, separators=(",", ":")) + "\n").encode()
+        now = time.time()
+        sent_any = False
+
+        if STATE["serial_push"] and SERIAL_SENDER is not None:
             try:
-                os.write(fd, line)
-                STATE["tx_total"] += 1
-                STATE["tx_last_time"] = time.time()
-                STATE["tx_last_line"] = line.decode(errors="replace").strip()
-                STATE["tx_ok"] = True
+                SERIAL_SENDER.send(d, line)
+                sent_any = True
+                STATE["push"]["serial_last_success"] = now
+                if round_no % 20 == 1:      # 串口侧每 20 轮记一次，避免日志膨胀
+                    log(f"TX(serial) -> {line.decode(errors='replace').strip()}")
             except BlockingIOError:
-                pass          # 设备暂时写不进（缓冲满），本轮丢弃，下个周期重试
-            if round_no % 10 == 1:          # 每10条记一次日志，避免日志膨胀
-                log(f"TX -> {STATE['tx_last_line']}")
-        except OSError as e:                # 串口被拔 / 写入失败：关闭重开
-            STATE["tx_ok"] = False
-            log(f"串口写入失败（{e}），重新打开串口...")
+                pass                        # 缓冲满：本轮丢弃，下个周期重试
+            except Exception as e:
+                STATE["serial_error"] = str(e)
+                STATE["push"]["last_error"] = f"串口: {e}"
+
+        if STATE["ble_push"] and BLE_SENDER is not None:
             try:
-                os.close(fd)
-            except OSError:
-                pass
-            fd = open_serial()
-        except Exception as e:
-            log(f"出错: {type(e).__name__}: {e}")
+                BLE_SENDER.send(d, line)        # 非阻塞：内部队列，断线自动重连
+                if BLE_SENDER.is_connected():
+                    sent_any = True
+                    STATE["push"]["ble_last_success"] = now
+                    if round_no % 20 == 3:
+                        log(f"TX(ble) -> {line.decode(errors='replace').strip()}")
+                else:
+                    STATE["push"]["last_error"] = "蓝牙: 设备未连接（范围内且处于推送模式？）"
+            except Exception as e:
+                STATE["push"]["last_error"] = f"蓝牙: {e}"
+
+        if sent_any:
+            STATE["tx_total"] += 1
+            STATE["tx_last_time"] = now
+            STATE["tx_last_line"] = line.decode(errors="replace").strip()
+            STATE["tx_ok"] = True
+            STATE["push"]["last_success_time"] = now
+            FAIL_LOG["n"] = 0
+        else:
+            STATE["tx_ok"] = False
+            enabled = [c for c, f in (("serial", STATE["serial_push"]),
+                                      ("ble", STATE["ble_push"])) if f]
+            if enabled:
+                FAIL_LOG["n"] += 1
+                if FAIL_LOG["n"] == 1 or FAIL_LOG["n"] % 10 == 0:   # 失败日志限频（不含请求头）
+                    log(f"推送失败（{'/'.join(enabled)}，累计{FAIL_LOG['n']}次）")
+
+        STATE["ble_connected"] = bool(BLE_SENDER is not None and BLE_SENDER.is_connected())
+        if BLE_SENDER is not None:
+            STATE["ble_address"] = BLE_SENDER.address
+        # 一路成功不能清除另一通道的错误；状态页展示本轮各启用通道的真实状态。
+        channel_errors = []
+        if STATE["serial_push"] and not STATE["serial_open"]:
+            channel_errors.append("串口: " + (STATE["serial_error"] or "等待设备"))
+        if STATE["ble_push"] and not STATE["ble_connected"]:
+            channel_errors.append("蓝牙: 设备未连接（自动重连中）")
+        STATE["push"]["last_error"] = "；".join(channel_errors)
+
         time.sleep(PUSH_INTERVAL)
 
+def main():
+    log(f"Fnfo 推送服务已启动  串口通道={'开' if SERIAL_PUSH_ON else '关'}  "
+        f"BLE通道={'开' if BLE_PUSH_ON else '关'}  串口={SERIAL}  "
+        f"周期={PUSH_INTERVAL}s  主题={THEME}")
+    start_status_server()
+    if getattr(sys, "frozen", False):
+        # PC 版（PyInstaller exe）：日志落盘 → 后台线程推送 → pywebview 原生窗口内嵌状态页；
+        # 窗口关闭即应用退出。窗口起不来时退化为纯后台服务（浏览器访问状态页端口）。
+        try:
+            sys.stdout = sys.stderr = open(
+                os.path.join(os.path.dirname(sys.executable), "fnfo-pc.log"), "a", buffering=1)
+        except Exception:
+            pass
+        threading.Thread(target=push_loop, daemon=True).start()
+        try:
+            import webview
+            # 宽度保证 4 张数据卡单行排列（grid 每列 minmax(220px,1fr) + 间距）
+            webview.create_window("Fnfo", f"http://127.0.0.1:{STATUS_PORT}/",
+                                  width=1200, height=760, min_size=(420, 480))
+            webview.start()
+            log("窗口已关闭，退出")
+            return
+        except Exception as exc:
+            log(f"原生窗口启动失败（{exc}），退化为后台服务：http://127.0.0.1:{STATUS_PORT}/")
+            push_loop()
+    else:
+        push_loop()
+
+
 if __name__ == "__main__":
+    import signal
+    def _on_stop(signum, frame):
+        raise SystemExit(0)
+    for _sig in ("SIGTERM", "SIGINT"):
+        try: signal.signal(getattr(signal, _sig), _on_stop)
+        except (AttributeError, ValueError, OSError): pass
     try:
         main()
     except KeyboardInterrupt:

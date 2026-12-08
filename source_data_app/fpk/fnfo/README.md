@@ -1,15 +1,30 @@
-# fnfo（fnOS fpk 应用包源码）
+# fnfo（fnOS fpk 应用包源码，2.1.0）
 
-把仓库根目录 `fnos_bridge.py` 的功能包装成 fnOS 应用中心的 Native 应用：
-图形化选择串口、点启动即常驻、断连自动重连。数据协议与 ESP32 固件完全兼容，无需改动。
+把仓库根目录 `fnos_bridge.py` 的功能包装成 fnOS 应用中心的 Native 应用，并在 2.1
+定型为**串口 / 蓝牙 BLE 双通道推送**（2.0 的 Wi-Fi HTTP 推送与蓝牙配网已移除）：
+
+- `serial`（第 1 通道，默认，1.x 兼容）：每秒一行 JSON 写 USB 串口，纯标准库 termios，无需 pyserial
+- `ble`（第 2 通道，`app/ble_worker.py`）：raw protocomm Security 1 会话建立后向 `fnfo-push`
+  自定义端点（GATT FF54）每秒写加密 JSON；按广播名 `FNFO_*`/`PROV_*` 前缀或 Service UUID
+  自动发现设备，断线每 2 秒重连、队列丢最旧保最新；BLE 只用于数据传输，不承担配网
+- 两通道独立推送：串口与 BLE 可同时开启、互不阻塞，不通的通道自动跳过并记录自己的错误；状态页开关切换
+- **串口连接与推送解耦**：设备设置中的串口配置始终尝试连接（失败每 2 秒重试），
+  USB 串口开关只决定是否发送数据，不关闭串口
+- 状态页包含「设备设置 / 推送通道 / 蓝牙连接」模块；推送统计并入顶部数据卡，
+  通道错误并入推送通道卡；所有写接口校验 Origin/Sec-Fetch-Site
+- BLE 依赖（bleak/dbus-fast/protobuf/cryptography 及闭包）**离线打包**在 `app/vendor/`
+  （解包 wheel + `requirements.lock`，见 `app/esp_prov/README.md` 与 vendor 内 dist-info 许可证）
 
 > 应用曾用名 `esp32-oled-bridge`：安装 fnfo 时会自动停止并卸载旧版、迁移
 > 串口/界面/主题配置（`cmd/install_callback` → `migrate_legacy_app`），无需手动处理。
+> 1.x 串口固件（`ESP32_display_robot_card`）完全兼容；蓝牙通道需刷 2.1 固件
+> `ESP32_display_fnfo20`（见仓库根 README 6.1）。从 2.0 升级时，旧配置中的
+> `PUSH_TRANSPORT`/`WIFI_*` 键会在 `update_conf` 重写时自动丢弃。
 
 应用启动后，**fnOS 桌面会出现「Fnfo」图标**，点击在 fnOS 桌面窗口内打开
-bridge 内置的状态页（8964 端口，内容铺满窗口宽度）：串口设备与打开状态、推送统计
-（累计行数/最近发送时间）、运行日志（最近 60 条，最新在最上，含周期性 TX 内容），
-页脚显示版本号（cmd/main 启动时从 manifest 提取注入），2 秒自动刷新。
+bridge 内置的状态页（8964 端口，内容铺满窗口宽度）：设备设置、推送通道与错误、
+蓝牙连接、串口状态、顶部推送统计、运行日志（最新在最上，含周期性 TX 内容），
+页脚显示版本号，2 秒自动刷新。
 `upgrade_callback` 在升级后强制重启 bridge，避免残留旧版本进程。
 
 ## 打包与安装
@@ -28,11 +43,25 @@ fnpack 获取：fnOS 自带；Windows/macOS 从 <https://developer.fnnas.com/doc
 
 ## CI 自动构建（Gitea Actions）
 
-仓库带 `.gitea/workflows/build-fpk.yml`：**推送 `fpk-*` 标签**（如
-`git tag fpk-v1.1.7 && git push origin fpk-v1.1.7`）才触发构建，产出 fpk
-并创建 Release 挂为附件（NAS 上直接下载、应用中心手动安装）；平时 push 分支
-不构建，Actions 页面也可手动触发（仅产 Artifacts，不发 Release）。前提是
-Gitea 开启 Actions 并注册了 act_runner（runner 以 Docker 容器方式运行即可）。
+`.gitea/workflows/` 支持三类独立标签，均上传 **Actions Artifacts + Gitea Packages**；
+标签触发时还创建同名 **Release** 并附上产物：
+
+| 标签示例 | 工作流 / runner | 产物 |
+| --- | --- | --- |
+| `fpk-v2.1.0` | `build-fpk.yml` / `ubuntu-latest` | `fnfo-v2.1.0.fpk` |
+| `exe-v2.1.0` | `build-exe.yml` / **`windows-latest`** | `fnfo-pc-v2.1.0.exe` + SHA256 |
+| `bin-v2.1.0` | `build-bin.yml` / `ubuntu-latest` | ESP32-C3 应用 BIN、merged BIN + SHA256 |
+
+例如：`git tag exe-v2.1.0 && git push origin exe-v2.1.0`；固件同理使用
+`git tag bin-v2.1.0 && git push origin bin-v2.1.0`。EXE/BIN 的标签版本会同时写入
+程序内部版本号和文件名，无需先修改源码。Actions 页面手动触发时填写 `x.y.z`，
+只构建和发布，不创建标签 Release。
+
+**EXE 必须注册带 `windows-latest` 标签的 Windows act_runner**（PyInstaller 不能从
+Linux 交叉生成 Windows EXE）；FPK/BIN 可继续使用现有 Ubuntu/Docker runner。
+三个工作流都复用仓库 Secret `PACKAGES_TOKEN`（需 package:write 与 repository:write）。
+Packages 统一发布到 `generic/fnfo/<版本>/`，按文件名区分 FPK、EXE 和固件。
+同一标签重跑时会先删除对应旧 Packages 文件与 Release 附件再重传，避免重复文件导致失败。
 
 ## 结构
 
@@ -48,8 +77,8 @@ config/privilege         run-as root（访问 /dev/ttyACM* 需要；个人手动
 config/resource          资源声明（本应用无 docker / 无数据共享，空 JSON）
 wizard/install           安装向导：仅提示、无需填写任何配置（初始值为默认串口
                          /dev/ttyACM0 + 经典布局；安装后到状态页「设备设置」卡片修改）
-wizard/config            应用设置表单：仅提示设置已迁移到状态页（串口/界面
-                         的日常修改在状态页「设备设置」卡片中完成）
+wizard/config            应用设置表单：仅提示设置已迁移到状态页（串口/蓝牙/界面
+                         的日常修改在状态页卡片中完成）
 cmd/main                 生命周期管理 start/stop/status（pidfile + pgrep 兜底）
 cmd/install_init         安装前准备（无操作，fnpack 要求文件存在）
 cmd/install_callback     安装完成：落盘向导选择的串口，记录检测到的串口设备
@@ -58,11 +87,20 @@ cmd/uninstall_*          卸载前/后（无操作，var 按系统默认保留�
 cmd/config_init          打开设置前：无操作（设置已迁移到状态页，保留占位以满足
                          fnpack 对 9 个生命周期脚本的要求）
 cmd/config_callback      保存设置：更新配置并自动重启 bridge
-app/bridge.py            桥接守护进程（纯标准库 termios 串口，无需 pyserial），
+app/bridge.py            桥接守护进程：/proc、/sys 采集 + 双通道推送状态机
+                         （SerialSender 非阻塞串口 / BlePushSender 加密 BLE，独立推送）+
                          内嵌状态页 HTTP 服务（8964，标准库 http.server）；
-                         UI_TYPE 环境变量决定推送 JSON 里 uiType 字段（数据显示界面），
-                         状态页页脚显示当前值
-app/scripts/app_helper.sh  cmd/* 共用：python 查找 / 配置落盘 / 串口探测
+                         UI_TYPE 决定推送 JSON 里 uiType 字段，状态页页脚显示当前值
+app/ble_worker.py        BLE 推送 worker：BlueZ 预检（服务/适配器/电源/rfkill/权限 → 中文错误）
+                         + 自动发现/重连的 fnfo-push Security 1 加密推送 sender（BlePushSender）
+app/esp_prov/            乐鑫 ESP-IDF protocomm 客户端精简版（固定提交，Apache-2.0，窄补丁，
+                         仅保留 BLE 推送所需的 Security 1 会话与自定义端点加解密；
+                         来源与裁剪说明见其 README.md）
+app/vendor/              离线 BLE 依赖闭包（解包 wheel：bleak/dbus-fast/protobuf/
+                         cryptography/cffi/pycparser + requirements.lock；
+                         启动时自动把该目录加入 sys.path）
+app/scripts/app_helper.sh  cmd/* 共用：python 查找 / 配置落盘（%q 转义，0600）/
+                           串口探测 / 安全配置摘要 log_conf_safe（不输出敏感值）
 app/ui/config            桌面入口声明（fnOS 生成桌面图标）。type=iframe：点击后
                          在 fnOS 桌面窗口内加载状态页（桌面窗口模式），而非浏览器
                          新标签页。title/port/icon 为硬编码值——实测部分 fnOS 版本
@@ -78,16 +116,32 @@ app/ui/images            桌面图标（由 ../tools/make_icons.py 一并生成�
 
 ## 运行时数据流
 
-状态页「设备设置」（或安装默认/已有配置）→ `etc/bridge.conf`（SERIAL_DEV=... / UI_TYPE=...）→ `cmd/main start`
-以 root 拉起 `app/bridge.py`（stderr/stdout 重定向到 `var/bridge.log`）→
-每秒一行 JSON 写串口 → ESP32 OLED 刷新。串口拔掉自动重连，进程永不退出。
+`etc/bridge.conf` 配置键（`app_helper.sh update_conf` 补缺省、`%q` 转义、0600 权限；
+`log_conf_safe` 只输出通道开关与适配器状态，敏感值不进日志）：
+
+```ini
+SERIAL_DEV=/dev/ttyACM0        UI_TYPE=default       THEME=auto
+SERIAL_PUSH=1                  # 仅控制串口数据推送（1/0），串口连接始终按 SERIAL_DEV 尝试
+BLE_PUSH=0                     # BLE 通道开关（1/0），默认关；两路可同时为 1
+BLE_ADAPTER=hci0               BLE_DEVICE_ADDR=
+```
+
+状态页「设备设置」（或安装默认/已有配置）→ `bridge.conf` → `cmd/main start` 以 root
+拉起 `app/bridge.py`（stderr/stdout 重定向到 `var/bridge.log`）→ 主循环每秒构造 JSON，
+经各启用 sender 独立推送：`serial` 写串口（拔掉自动重试）/ `ble` 经 Security 1 写
+`fnfo-push`（自动发现与重连）。通道切换由状态页发起，主循环安全点执行，各路错误互不清除；
+开关状态回写 bridge.conf，重启保留。
 串口设备与数据界面（uiType）在状态页「设备设置」卡片直接修改
 （POST /api/serial_dev、/api/ui_type，均回写 bridge.conf 并即时生效，重启后保留）。
-串口下拉实时列出当前检测到的设备（by-id 符号链接与 tty 同设备时自动去重，
-不再出现一长串 by-id 条目），下拉右侧「刷新」按钮可立即重新检测（例如刚插入的设备）。
 
-bridge 同时在 8964 端口提供状态页（`/` 页面 + `/api/status` JSON），
-桌面图标即指向该页；端口被占用时仅记日志，不影响串口推送。
+bridge 在 8964 端口提供状态页（`/` 页面 + `/api/status` JSON）与通道 API：
+`/api/bluetooth`（BlueZ 预检）、`/api/transport`（`{"serial":bool,"ble":bool}`）。
+所有写接口校验 Origin/Sec-Fetch-Site；公开响应递归剔除 password/pop/token 键；
+日志限频且不含请求头。
+桌面图标即指向状态页；端口被占用时仅记日志，不影响推送。
+
+安全边界：公开 API 与日志不含推送负载、密码、PoP、Token；
+无 BlueZ/适配器时 USB 串口通道继续工作并显示中文错误。
 
 ## 与 systemd 方式的关系
 

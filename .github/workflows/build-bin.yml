@@ -1,0 +1,167 @@
+name: build-firmware-bin
+
+# 推送 bin-v1.0.0 等标签时编译 ESP32-C3 应用与整片固件；手动触发需填写 x.y.z。
+"on":
+  push:
+    tags: ["bin-v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "固件版本（x.y.z，例如 1.0.0）"
+        required: true
+        default: "2.1.0"
+
+permissions:
+  contents: write
+  packages: write
+
+# 同一分支/标签的手动重跑自动取消上一次未完成的构建
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: https://gitea.com/actions/checkout@v4
+
+      # 缓存已安装的 esp32 核心（含 riscv 工具链，~1.4GB）与库——首次运行后
+      # 每次构建跳过下载解压，节省数分钟；升核心/库版本后改 key 重建缓存
+      - name: Cache Arduino core and libraries
+        uses: https://gitea.com/actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/arduino-data
+          key: arduino-esp32-3.0.7-cn-lib-gfx1.7.0-u8g2-2.36.19-json7.4.3
+
+      - name: Resolve version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/bin-v* ]]; then
+            VER="${GITHUB_REF_NAME#bin-v}"
+          else
+            VER='${{ inputs.version }}'
+          fi
+          if [[ ! "${VER}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "版本必须为 x.y.z：${VER}" >&2
+            exit 2
+          fi
+          echo "VER=${VER}" >> "$GITHUB_ENV"
+          echo "Building firmware v${VER}"
+
+      - name: Install Arduino CLI 1.6.0
+        run: |
+          curl -fsSL -o /tmp/arduino-cli.tar.gz \
+            https://downloads.arduino.cc/arduino-cli/arduino-cli_1.6.0_Linux_64bit.tar.gz
+          tar -xzf /tmp/arduino-cli.tar.gz -C /tmp arduino-cli
+          sudo install -m 0755 /tmp/arduino-cli /usr/local/bin/arduino-cli
+          arduino-cli version
+
+      - name: Install tested ESP32 core and libraries
+        run: |
+          cat > "${RUNNER_TEMP}/arduino-cli.yaml" <<EOF
+          directories:
+            data: ${RUNNER_TEMP}/arduino-data
+            user: ${RUNNER_TEMP}/arduino-user
+            downloads: ${RUNNER_TEMP}/arduino-downloads
+          EOF
+          {
+            echo "ARDUINO_CONFIG_FILE=${RUNNER_TEMP}/arduino-cli.yaml"
+            echo "ARDUINO_DATA_DIR=${RUNNER_TEMP}/arduino-data"
+            echo "ARDUINO_USER_DIR=${RUNNER_TEMP}/arduino-user"
+          } >> "$GITHUB_ENV"
+          INDEX="https://espressif.github.io/arduino-esp32/package_esp32_dev_index_cn.json"
+          arduino-cli --config-file "${RUNNER_TEMP}/arduino-cli.yaml" core update-index --additional-urls "${INDEX}"
+          arduino-cli --config-file "${RUNNER_TEMP}/arduino-cli.yaml" core install esp32:esp32@3.0.7-cn --additional-urls "${INDEX}"
+          arduino-cli --config-file "${RUNNER_TEMP}/arduino-cli.yaml" lib install \
+            "GFX Library for Arduino@1.7.0" "U8g2@2.36.19" "ArduinoJson@7.4.3"
+
+      - name: Apply compatibility patches and build firmware
+        run: PYTHON=python3 bash tools/firmware/build.sh "${VER}"
+
+      - name: Smoke check
+        run: |
+          cd "dist/bin-v${VER}"
+          sha256sum -c "fnfo-esp32c3-v${VER}-SHA256SUMS.txt"
+          ls -lh
+
+      - name: Upload artifact
+        uses: https://gitea.com/actions/upload-artifact@v3
+        with:
+          name: fnfo-firmware-v${{ env.VER }}
+          path: dist/bin-v${{ env.VER }}/
+          if-no-files-found: error
+
+      - name: Publish to Packages (软件包模块)
+        env:
+          TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+        run: |
+          API="${GITHUB_SERVER_URL}/api/packages"
+          OWNER="${GITHUB_REPOSITORY%/*}"
+          for FILE in dist/bin-v${VER}/*; do
+            NAME="$(basename "${FILE}")"
+            URI="${API}/${OWNER}/generic/fnfo/${VER}/${NAME}"
+            HTTP=$(curl -s -o /tmp/pub-resp.txt -w '%{http_code}' -X DELETE \
+              "${URI}" -H "Authorization: token ${TOKEN}")
+            case "${HTTP}" in
+              204|404) ;;
+              *) echo "删除旧 Packages 文件失败：HTTP ${HTTP} $(cat /tmp/pub-resp.txt)"; exit 1;;
+            esac
+            HTTP=$(curl -s -o /tmp/pub-resp.txt -w '%{http_code}' -X PUT \
+              "${URI}" -H "Authorization: token ${TOKEN}" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary "@${FILE}")
+            echo "HTTP ${HTTP} ${NAME} $(cat /tmp/pub-resp.txt)"
+            case "${HTTP}" in 2*) ;; *) exit 1;; esac
+          done
+
+      - name: Create release and attach firmware (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          API="${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}"
+          AUTH="Authorization: token ${TOKEN}"
+          api() { curl -s -o /tmp/rel-resp.txt -w '%{http_code}' "$@"; }
+
+          RID=""
+          HTTP=$(api "${API}/releases/tags/${TAG}" -H "${AUTH}")
+          if [ "${HTTP}" = "200" ]; then
+            RID=$(python3 -c 'import json;print(json.load(open("/tmp/rel-resp.txt"))["id"])')
+            echo "复用已有 Release ${TAG}（id=${RID}）"
+          else
+            if [ "${HTTP}" != "404" ]; then
+              echo "查询 Release: HTTP ${HTTP} $(cat /tmp/rel-resp.txt)"
+              exit 1
+            fi
+            HTTP=$(api -X POST "${API}/releases" \
+              -H "${AUTH}" -H "Content-Type: application/json" \
+              -d "{\"tag_name\":\"${TAG}\",\"name\":\"fnfo ${TAG}\",\"body\":\"ESP32-C3 固件 v${VER}（串口 + 蓝牙双通道）。应用 BIN 写到 0x10000；merged 整片镜像写到 0x0（会整片擦除，设备全部状态回到出厂）。\"}")
+            echo "创建 Release: HTTP ${HTTP} $(cat /tmp/rel-resp.txt)"
+            case "${HTTP}" in
+              2*) RID=$(python3 -c 'import json;print(json.load(open("/tmp/rel-resp.txt"))["id"])');;
+              *) exit 1;;
+            esac
+          fi
+          test -n "${RID}"
+          HTTP=$(api "${API}/releases/${RID}/assets" -H "${AUTH}")
+          if [ "${HTTP}" != "200" ]; then
+            echo "查询 Release 附件失败：HTTP ${HTTP} $(cat /tmp/rel-resp.txt)"
+            exit 1
+          fi
+          cp /tmp/rel-resp.txt /tmp/rel-assets.json
+
+          for FILE in dist/bin-v${VER}/*; do
+            NAME="$(basename "${FILE}")"
+            ASSET_ID=$(python3 -c 'import json,sys; print(next((str(a["id"]) for a in json.load(open("/tmp/rel-assets.json")) if a["name"] == sys.argv[1]), ""))' "${NAME}")
+            if [ -n "${ASSET_ID}" ]; then
+              HTTP=$(api -X DELETE "${API}/releases/${RID}/assets/${ASSET_ID}" -H "${AUTH}")
+              case "${HTTP}" in 204|404) ;; *) echo "删除旧附件失败：HTTP ${HTTP}"; exit 1;; esac
+            fi
+            HTTP=$(api -X POST "${API}/releases/${RID}/assets?name=${NAME}" \
+              -H "${AUTH}" -H "Content-Type: application/octet-stream" \
+              --data-binary "@${FILE}")
+            echo "上传附件 ${NAME}: HTTP ${HTTP} $(cat /tmp/rel-resp.txt)"
+            case "${HTTP}" in 2*) ;; *) exit 1;; esac
+          done

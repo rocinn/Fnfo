@@ -12,7 +12,7 @@ log_msg() {
 }
 
 update_conf
-log_msg "config_callback: 串口配置已更新为 $(cat "${TRIM_PKGETC}/bridge.conf" 2>/dev/null)"
+log_msg "config_callback: 配置已更新，$(log_conf_safe)"
 
 # 运行中则重启加载新配置；未运行则保持停止状态（下次启动自然生效）
 if "${CMD_DIR}/main" status; then

@@ -13,7 +13,7 @@ log_msg() {
     echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${TRIM_PKGVAR}/info.log"
 }
 
-log_msg "upgrade_callback: 升级完成，当前配置: $(cat "${TRIM_PKGETC}/bridge.conf" 2>/dev/null)"
+log_msg "upgrade_callback: 升级完成，$(log_conf_safe)"
 
 # 无论系统是否已重启应用，都停止后重新拉起（start 对已在运行的进程是幂等的，
 # 但为了确保换到新代码，这里总是先 stop 再 start）

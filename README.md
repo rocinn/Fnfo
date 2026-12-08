@@ -1,28 +1,35 @@
-# fnOS 状态显示屏方案（ESP32-C3 Super Mini + 0.96 寸彩屏，USB 串口直连版）
+# fnOS 状态显示屏方案（ESP32-C3 Super Mini + 0.96 寸彩屏；Fnfo 2.1 串口 / 蓝牙 BLE 双通道推送）
+
+> **Fnfo 2.1**：数据通道只有两种——**USB 串口**（第 1 通道，默认，插上即用）与**蓝牙 BLE 加密推送**
+> （第 2 通道，乐鑫 protocomm Security 1）。2.0 的 Wi-Fi HTTP 推送、蓝牙配网、设备 HTTP API、mDNS
+> 已全部移除：设备不再联网，NAS 配置保持不变即可工作。
+> 固件用 `ESP32_display_fnfo20/`（烧录要点见 6.1），串口模式与 1.x 完全兼容；串口 / BLE 两通道
+> 独立开关（可同时推送），由状态页切换。
 
 ## 1. 方案概述
 
 在 fnOS NAS 上插一块 ESP32-C3 Super Mini 开发板 + 0.96 寸 SPI 彩屏小屏（ST7735S），实时显示 NAS 的 IP 地址、CPU/内存占用、CPU 温度、运行时间、网络速度和当前时间。
 
-```javascript
-┌────────────┐   USB线(供电+数据)   ┌──────────────┐   SPI   ┌──────────────┐
-│  fnOS NAS  │ ───────────────────► │    ESP32     │ ──────► │ 0.96寸 彩色TFT│
-│            │   串口115200         │  读JSON刷新  │         │ ST7735S 160x80│
-│ bridge脚本 │   每1秒一行JSON      │              │         │              │
-└────────────┘                      └──────────────┘         └──────────────┘
+```text
+┌────────────┐  USB线(供电+数据)   ┌──────────────┐   SPI   ┌───────────────┐
+│  fnOS NAS  │ ──────────────────► │    ESP32     │ ──────► │ 0.96寸 彩色TFT │
+│            │  ①串口 115200       │  读JSON刷新  │         │ ST7735S 160x80 │
+│ bridge脚本 │  每1秒一行JSON      │              │         │               │
+│            │  ②蓝牙 BLE          │              │         │               │
+└────────────┘  Security 1 加密    └──────────────┘         └───────────────┘
 ```
 
 **为什么不走 fnOS API**：fnOS 内部接口是 WebSocket + RSA/AES 加密协议，且开启两步验证后程序登录受限。本方案直接读取 Linux 的 `/proc`、`/sys`，零依赖、零账号、抗协议升级。
 
-**为什么用 USB 不用 WiFi**：一根线供电+传数据，不受路由器影响，NAS 重启屏自动恢复，无需配网。
+**为什么默认走 USB 串口**：一根线供电+传数据，不受路由器影响，NAS 重启屏自动恢复，无需任何配网。蓝牙 BLE 作为第 2 通道用于不便走线的场景（Security 1 加密传输，免配网免路由器）。
 
 ## 2. 硬件清单
 
 | 物品 | 说明 |
 | --- | --- |
-| ESP32-C3 Super Mini | 开发板，原生 USB（无外挂串口芯片） |
+| ESP32-C3 Super Mini | 开发板，原生 USB（无外挂串口芯片），自带蓝牙 BLE |
 | 0.96 寸 SPI 彩屏 | 8 针 ST7735S，80×160（横向使用），4 线 SPI，65K 色 |
-| USB 数据线 | 连 NAS USB 口，建议 2 米内 |
+| USB 数据线 | 连 NAS USB 口，建议 2 米内（串口通道必需；BLE 通道也由 USB 供电） |
 
 ### 彩屏接线（与烧录时一致）
 
@@ -42,23 +49,23 @@
 ## 3. 屏幕布局
 
 ```text
- ▓▓▓▓▓▓ 192.168.5.135 ▓▓▓▓▓▓   ← 蓝底白字横条，视觉主体
+ ▓▓▓▓▓▓ 192.168.5.135 ▓▓▓▓▓▓   ← 蓝底白字横条，视觉主体（NAS 的 IP）
 ░ CPU     5% ░│░ 内存     16% ░ ← 白底卡片区：标签灰字 + 彩色数值，同行、条内居中
  ▓▓▓▓▓ 已运行 9天14时 ▓▓▓▓▓   ← 深灰页脚条
 ```
 
 - 显示 IP / CPU / 内存 / 运行时间；IP 大字置于顶部蓝条
-- 无数据时播放像素机器人等待动画（天线红灯闪 + 眨眼）
+- 无数据时播放像素机器人等待动画（天线红灯闪 + 眨眼，顶栏显示蓝牙广播名 FNFO_BLE）
 - 超过 3 秒无数据切回机器人动画并提示"NAS离线，重连中"
 - 温度/网速/时间戳字段协议仍保留，但屏幕不显示
 
 ## 4. 数据协议
 
-桥脚本每 1 秒通过串口发送一行 JSON（末尾 `\n`）：
+桥脚本每 1 秒推送一行 JSON（末尾 `\n`；串口明文，蓝牙经 protocomm Security 1 加密，负载相同）：
 
 ```json
 {"ip":"192.168.5.135","port":5666,"cpu":4.3,"mem":16.0,"cputemp":43,
- "uptime":830379,"rx":7852,"tx":42560,"ts":1789830666,"online":true,"uiType":"robot"}
+ "uptime":830379,"rx":7852,"tx":42560,"ts":1789830666,"online":true,"uiType":"card"}
 ```
 
 | 字段 | 含义 | 来源 |
@@ -71,9 +78,11 @@
 | rx / tx | 全网卡上下行速率 B/s | /proc/net/dev 差值 |
 | ts | 发送时刻 Unix 时间戳 | time.time() |
 | online | 桥存活标志 | 固定 true；异常时发 false |
-| uiType | 数据显示界面样式 | 环境变量 UI_TYPE：default（缺省，经典三段式，IP 大字居中）/ card（分区卡片式，反白顶条 IP + CPU/内存左右分区 + 反白页脚）；缺失或非法值 ESP32 按 default 处理，旧固件忽略此字段 |
+| uiType | 数据显示界面样式 | default（经典三段式，IP 大字居中）/ card（分区卡片式，默认）；缺失或非法值按 default 处理 |
 
-OLED 主固件 `ESP32_display.ino` 内置经典/卡片两套数据显示界面，按 uiType 动态切换（无数据/离线时的提示文字不变）；4 个动画变体草图仍可作为独立固件单独烧录。
+固件多通道优先级：**串口(0) > 蓝牙(1)**。高优先级通道 3 秒内有数据 = 活跃，期间忽略低优先级数据；高优先级通道停止推送 3 秒后（拔线/断连/关开关），低优先级通道自动接管（故障自动转移）。
+
+串口诊断命令（每行一条 JSON，115200）：`{"cmd":"status"}` → 回报固件版本、通道状态、heap 等。
 
 ## 5. NAS 侧部署（fnOS）
 
@@ -120,7 +129,7 @@ sudo systemctl enable --now fnos-bridge
 journalctl -u fnos-bridge -f        # 看日志
 ```
 
-脚本行为：串口不存在时循环等待（ESP32 没上电/被拔掉都不会退出）；写串口失败自动重开；日志同时写控制台和 `bridge.log`（每 10 条记 1 条，防止日志膨胀）。
+脚本行为：串口不存在时循环等待（ESP32 没上电/被拔掉都不会退出）；写串口失败自动重开；日志同时写控制台和 `bridge.log`。
 
 ### 5.4 应用中心 fpk 安装（替代 systemd，推荐）
 
@@ -130,7 +139,7 @@ journalctl -u fnos-bridge -f        # 看日志
 
 ```bash
 cd fpk/esp32-oled-bridge
-./build.sh          # 产出 fnfo-v<版本号>.fpk（已在本机 Windows 验证通过）
+./build.sh          # 产出 fnfo-v<版本号>.fpk
 ```
 
 安装（二选一）：
@@ -141,22 +150,113 @@ appcenter-cli install-fpk fnfo-v<版本号>.fpk   # 命令行直装（推荐，�
 
 或应用中心 → 设置 → 打开「手动安装应用」→ 选择 `fnfo-v<版本号>.fpk`（该开关默认关闭，也可 `appcenter-cli manual-install enable` 打开）。
 
-安装向导里选串口（或填 `/dev/serial/by-id/` 自定义路径）和数据界面样式（uiType）→ 启动，这两项作为初始配置（默认 /dev/ttyACM0 + 经典布局）。**之后的日常修改都在状态页的「设备设置」卡片里直接切换**（立即生效、自动保存），应用设置中不再提供这两项。
+应用启动后 **fnOS 桌面出现「Fnfo」图标**，点击在 fnOS 桌面窗口内打开状态页（8964 端口）：
 
-应用启动后 **fnOS 桌面出现「Fnfo」图标**，点击在 fnOS 桌面窗口内打开状态页（8964 端口，客户端式窗口而非浏览器标签）：串口设备/打开状态（等待设备还是已打开，含错误信息）、推送统计（累计行数、最近发送时间）、最近发送的 JSON 内容、最近 60 条运行日志，2 秒自动刷新——不用 SSH 就能确认"有没有在发"。运行日志文件在应用 `var/bridge.log`。
+- **设备设置**卡片：串口设备下拉（带刷新）、数据界面、主题外观
+- **推送通道**卡片：「USB 串口」「蓝牙 BLE」两个独立开关（可同时开启，立即生效并保存）
+- **蓝牙连接**卡片：连接状态、设备地址（自动发现 FNFO_BLE）、蓝牙环境检测
+- 顶部数据卡：串口打开状态、推送统计、进程运行时间；运行日志在卡片下方，2 秒自动刷新
 
-与 systemd 方式**二选一**（串口互斥，同时跑会互相干扰）。
+运行日志文件在应用 `var/bridge.log`。与 systemd 方式**二选一**（串口互斥，同时跑会互相干扰）。
 
 ## 6. ESP32 侧烧录
 
 1. Arduino IDE 安装库：**GFX Library for Arduino**（by moononournation，库管理器搜此名）、**U8g2**（by oliver，只取其中文字库）、**ArduinoJson 7.x**（by Benoit Blanchon）。
-2. 开发板选 **ESP32C3 Dev Module**（若列表中没有此项，先在开发板管理器安装 **esp32 by Espressif Systems**，需 2.x 以上，否则没有 USB CDC On Boot 选项），并确认两项关键设置：
+2. 开发板选 **ESP32C3 Dev Module**（若列表中没有此项，先在开发板管理器安装 **esp32 by Espressif Systems**，需 3.x 以上），并确认两项关键设置：
    - **USB CDC On Boot: Enabled**（必须！不开则 Serial 走 UART0，收不到 NAS 数据，屏幕停在"等待NAS数据"）
    - Flash Size: 4MB
-3. 打开 `ESP32_display_robot_card.ino` 上传；卡住 Connecting 时按住 BOOT 直到写入开始。
+3. 打开 `ESP32_display_fnfo20/ESP32_display_fnfo20.ino` 上传；卡住 Connecting 时按住 BOOT 直到写入开始。
 4. 首次编译慢（中文字体大）属正常；给 Windows Defender 加白名单可明显提速。
 5. 上传完成后，把 ESP32 从电脑拔下，插到 NAS 的 USB 口。
 6. 首次点亮如画面偏移/颠倒/红蓝对调，按 sketch 文件头注释里的宏微调（`TFT_COL_OFFSET` / `TFT_ROW_OFFSET` / 旋转参数 / `TFT_BGR`）。
+
+### 6.1 Fnfo 2.1 固件 `ESP32_display_fnfo20`（串口 + 蓝牙双通道）
+
+在 1.x `ESP32_display_robot_card` 显示逻辑完全不变的前提下：
+
+- **USB 串口**（第 1 通道）：每秒一行 JSON，明文，插上即用（与 1.x 协议一致）
+- **蓝牙 BLE**（第 2 通道）：raw protocomm GATT 服务（乐鑫 Security 1：X25519 + PoP + AES-CTR），
+  广播名 `FNFO_BLE`，PoP 固定 `fnfo2026`（`FNFO_POP` 宏，可自行修改后重烧并同步改主机端）
+  - GATT 端点：`prov-session`=FF51（会话握手）、`proto-ver`=FF53（协议版本）、
+    `fnfo-push`=FF54（加密 JSON 推送）；服务 UUID 为自定义 128-bit（`FNFO_SERVICE_UUID_TEXT`），
+    主机端按 `FNFO_` 前缀广播名或该 UUID 自动发现设备
+  - 2.0 起的 Wi-Fi 配网/重配网/HTTP API/mDNS 已移除；BLE 只用于数据传输，
+    protocomm 走 raw API（不加载配网管理器，完全不触碰 Wi-Fi）
+- **多通道数据接收 + 优先级**：串口(0) > 蓝牙(1)，3 秒接管（见第 4 节）
+- **串口诊断命令**：`{"cmd":"status"}` 回报固件版本 / BLE 就绪 / heap / 各通道最近收包时间
+
+烧录参数：
+
+| 项 | 取值 |
+| --- | --- |
+| 开发板 | ESP32C3 Dev Module |
+| USB CDC On Boot | **Enabled**（必须） |
+| Partition Scheme | **Huge APP (3MB)**（常驻 BLE 推送服务需要；默认 1.3MB 放不下） |
+| Flash Size | 4MB |
+| Core Debug Level | None |
+| 核心包 | esp32 core **3.x**。GitHub 下载受阻时可用乐鑫官方中国镜像 index：`https://espressif.github.io/arduino-esp32/package_esp32_dev_index_cn.json`（版本号带 `-cn` 后缀，本机实测 3.0.7-cn 可用） |
+| 库 | GFX Library for Arduino 1.7.0、U8g2、ArduinoJson 7.x |
+
+版本化固件产物位于 `dist/bin-v<版本>/`：
+
+- `fnfo-esp32c3-v<版本>.bin`：应用固件，已使用相同 bootloader/Huge APP 分区的设备写到 `0x10000`
+- `fnfo-esp32c3-v<版本>-merged.bin`：含 bootloader、分区表和应用的 4MB 整片镜像，首次烧录写到 `0x0`；
+  **整片写入会整片擦除**，仅升级时不要使用 merged 镜像
+
+安全约定：固件与 NAS 侧日志/状态页**不打印推送负载与 PoP**；PoP 显示在固件宏中（不是秘密，
+作用是确认连接者能物理看到设备）。
+
+### 6.2 PC 伴侣程序 `dist/exe-v<版本>/fnfo-pc-v<版本>.exe`（功能与 fpk 一致）
+
+把 NAS 版桥接程序用 PyInstaller 冻结成单文件 exe（pywebview 原生窗口内嵌状态页），
+在 Windows PC 上提供与 fpk 完全一致的功能：串口 / BLE 双通道推送本机状态到设备。
+构建：
+
+```powershell
+python -m pip install -r tools/pc/requirements.lock
+python tools/pc/build.py --version 2.1.0
+```
+
+新构建输出到 `dist/exe-v2.1.0/fnfo-pc-v2.1.0.exe`（`--version exe-v2.1.0` 也可，
+版本同时写入程序内部）。构建产物统一放在 `dist/`，`tools/pc/` 只保留构建脚本与图标。
+双击 EXE 自动弹出原生窗口，日志写到 EXE 同目录的 `fnfo-pc.log`；
+串口自动绑定第一个 COM 口（设备后插也能自动识别），任务栏/窗口带 Fnfo 图标。
+关闭窗口即退出。Windows 采集用 ctypes（GetSystemTimes/GlobalMemoryStatusEx），
+无需 /proc；BLE 使用打包的 Windows 原生 WinRT/cryptography，不加载 FPK 的 Linux vendor 扩展。
+
+> PC 版需要 pyserial（Windows 串口）；NAS 版仍为纯标准库 termios，不依赖 pyserial。
+
+> 本机工具链备注（2026-11 实测）：esp32 core 3.0.7-cn + GFX 1.7.0 需三处本地兼容补丁——
+> ① `esp_attr.h` 的 `FLAG_ATTR_IMPL` 宏用 `extern "C++"` 包裹（-cn SDK 缺上游修复，缺失时
+> 任何 sketch 都报 `conflicting declaration of C function`）；
+> ② `Arduino_ESP32SPI.cpp` 在 IDF <5.3 时走 legacy `periph_ctrl` 时钟 API（IDF5.1 无
+> `PERIPH_RCC_ATOMIC`/`spi_ll_enable_bus_clock`）；
+> ③ `Arduino_ESP32QSPI.cpp` 的 `isr_cpu_id` 字段同理（IDF ≥5.2 才有）。
+> core ≥3.1（IDF ≥5.2）后①③可去除。
+
+### 6.3 CI 标签构建与发布（Gitea Actions）
+
+| 推送标签 | 生成产物 | 发布位置 |
+| --- | --- | --- |
+| `fpk-v<版本>` | `fnfo-v<版本>.fpk` | Artifacts、Packages、Release |
+| `exe-v<版本>` | `fnfo-pc-v<版本>.exe` + SHA256 | Artifacts、Packages、Release |
+| `bin-v<版本>` | 应用 BIN、merged BIN + SHA256 | Artifacts、Packages、Release |
+
+示例：`git tag exe-v2.1.0 && git push origin exe-v2.1.0`，固件将前缀换成
+`bin-v` 即可。EXE/BIN 版本直接由标签注入程序，不要求先修改源码；手动触发时输入
+`x.y.z`。**FPK 版本取自 manifest，且 build.sh 门禁校验 manifest 与固件
+`FNFO_FW_VERSION` 必须一致**——升版本只改 `fpk/esp32-oled-bridge/manifest` 与
+固件 `FNFO_FW_VERSION` 两处（数值相同），再打 `fpk-v<版本>` 标签；标签与版本不符时
+CI 直接失败。Packages 地址统一为 `generic/fnfo/<版本>/`，密钥复用 `PACKAGES_TOKEN`。
+
+FPK/BIN 使用 `ubuntu-latest`。**EXE 工作流使用 `windows-latest`，必须额外注册
+Windows act_runner**；Linux/Docker runner 不能交叉构建原生 Windows EXE。
+固件工作流自动安装 Arduino CLI 1.6.0、esp32 3.0.7-cn 和锁定版本库，并应用与本机
+验证一致的兼容补丁，再编译固件；esp32 核心与库经 Actions 缓存（升核心/库版本时
+改 workflow 里的 cache key 重建），重复构建可省去 ~1.4GB 的每次下载。三个工作流
+均开启并发取消（同标签重跑自动终止上一次未完成构建）。也可在本机已配好 Arduino
+环境后运行：`PYTHON=python3 bash tools/firmware/build.sh bin-v2.1.0`，
+输出到 `dist/bin-v2.1.0/`。
 
 ## 7. 3D 打印外壳（case/）
 
@@ -187,7 +287,7 @@ appcenter-cli install-fpk fnfo-v<版本号>.fpk   # 命令行直装（推荐，�
 | 花屏/雪花点 | sketch 里 SPI 频率 `40000000` 降到 `20000000`；SPI 杜邦线尽量短 |
 | 背光不亮 | BLK 引脚要接 3V3 |
 | 中文显示不了 | 确认 U8g2 库已安装（Arduino_GFX 从它取中文字库） |
-| 编译报错 `'PERIPH_SPI2_MODULE' was not declared` | esp32 核心包 4.0.0-alpha（IDF6）与 GFX 库 1.6.9 不兼容；已对本机 GFX 库 `src/databus/Arduino_ESP32SPI.cpp` 打 C3/IDF6 补丁（照核心包写法使能 SPI2 时钟）。重装 GFX 库会覆盖补丁：复发时可改用 esp32 核心稳定版 3.x，或等 GFX 库上游修复 |
+| 编译报错 `'ESP_INTR_CPU_AFFINITY_AUTO' was not declared` / `'PERIPH_RCC_ATOMIC' was not declared` | GFX 库 1.6.9/1.7.0 按「核心主版本 ≥3」启用 IDF 5.3+ 的 API，但 core 3.0.x 用 IDF 5.1。本机已打两处补丁：`GFX.../src/databus/Arduino_ESP32SPI.cpp` 改为 IDF <5.3 走 legacy `periph_ctrl` API；SDK 头 `esp_attr.h` 的 `FLAG_ATTR_IMPL` 加 `extern "C++"` 包裹（-cn 重打包缺上游修复，缺失时任何 sketch 都报 `conflicting declaration of C function`）。升级 esp32 核心 ≥3.1 后这两处补丁可去除；报错 `'PERIPH_SPI2_MODULE' was not declared` 是旧 4.0.0-alpha 环境遗留，现已改用 3.0.7-cn（安装源见 6.1） |
 | 小数项显示 0 | `doc["x"] \\| 0` 对 double 会返回默认值，必须用 `doc["x"].as<float>()`（本版已处理） |
 | 屏幕卡在"等待NAS数据"（烧录成功） | 先查 USB CDC On Boot 是否 Enabled（见烧录章节）；再在 NAS 上 `cat /dev/ttyACM0` 看有没有 JSON；没有则查服务日志 |
 | NAS 上找不到 ttyUSB0 | C3 原生 USB 枚举为 `/dev/ttyACM0`（`ls /dev/ttyACM*` 查看），不是 ttyUSB0 |
@@ -195,22 +295,31 @@ appcenter-cli install-fpk fnfo-v<版本号>.fpk   # 命令行直装（推荐，�
 | CPU 一直 0 | 首帧为 0 属正常；持续为 0 检查服务日志是否有报错 |
 | 重启 NAS 后不显示 | 确认 systemd 服务 enable 了；脚本会等 ESP32 上电自动续上 |
 | 串口名漂移（ttyACM0→1） | NAS 插了多个 USB 串口设备，服务里改用 `/dev/serial/by-id/xxx`（`ls /dev/serial/by-id/` 查看） |
+| 蓝牙通道连不上 | 状态页「蓝牙连接」卡片点「检测蓝牙环境」（fnOS 需 BlueZ 服务 + hci0 已开启且未被 rfkill 阻止）；设备需上电且在范围内，广播名 FNFO_BLE |
+| 从 2.0 升级后 Wi-Fi 通道没了 | 2.1 已移除全部 Wi-Fi 逻辑（含设备端配网/HTTP API），如需无线通道请使用蓝牙 BLE；旧 bridge.conf 中的 `WIFI_*` 键会在升级时自动清理 |
 
 ## 9. 文件清单
 
 | 文件 | 用途 |
 | --- | --- |
 | `fnos_bridge.py` | NAS 侧桥接脚本（直读 /proc /sys，串口推送 + 文件日志，systemd 部署用） |
-| `fpk/esp32-oled-bridge/` | fnOS 应用中心 fpk 包源码（图形化配置串口 + 启停，见 5.4） |
+| `fnos_sim.py` | PC 侧 NAS 模拟器（串口推送随机数据，调试屏幕用） |
+| `docs/superpowers/` | 历史设计文档存档（2026-10 C3 Super Mini 点亮方案；2.0 蓝牙配网+WiFi 设计已随功能移除删除） |
+| `fpk/esp32-oled-bridge/` | fnOS 应用中心 fpk 包源码（串口/蓝牙双通道 + 状态页，见 5.4） |
 | `fpk/tools/` | fpk 辅助脚本：图标生成、Windows 打包权限修正 |
+| `tools/pc/` | **PC 伴侣程序**：通用 PyInstaller spec、标签/本机构建脚本、依赖锁与图标（见 6.2） |
+| `tools/firmware/` | ESP32-C3 固件构建脚本与可重复应用的 Arduino/GFX 兼容补丁（见 6.3） |
+| `.gitea/workflows/` | FPK、Windows EXE、ESP32 固件的标签构建与 Release/Packages 发布流程 |
+| `.tools/` | 本机构建工具存放处（fnpack、arduino-cli，见 fpk build.sh / 6.3）；已 gitignore，不入库 |
 | `case/` | 3D 打印外壳三件套：OpenSCAD 源码 + STL + 预览图 + 配色预览页（见第 7 节） |
 | `ESP32_display.ino` | ESP32 草图（U8g2 中文显示 + 超时离线提示，OLED 旧版） |
-| `ESP32_display_robot_card/` | 本分支草图：机器人等待动画 + 数据页（0.96 寸彩屏 160×80）。uiType=card 分区卡片页 / uiType=default 经典三段式（缺省卡片），字段缺失或非法值按卡片处理 |
+| `ESP32_display_robot_card/` | 本分支草图：机器人等待动画 + 数据页（0.96 寸彩屏 160×80）。uiType=card 分区卡片页 / uiType=default 经典三段式（缺省卡片），字段缺失或非法值按卡片处理。**1.x 纯串口固件，继续维护保证串口兼容** |
+| `ESP32_display_fnfo20/` | **Fnfo 2.1 固件**：robot_card 显示逻辑 + 串口/蓝牙双通道优先级（串口>蓝牙，3 秒接管）+ raw protocomm Security 1 BLE 推送（fnfo-push 端点，广播名 FNFO_BLE）+ 串口 status 诊断命令（见 6.1） |
 | `方案说明.md` | 本文档 |
 
 ## 10. 后续可扩展方向
 
 - 滚动告警：桥脚本检测 CPU>90% / 磁盘 SMART 异常时推送 `alert` 字段，屏上滚动警示
 - 多页翻屏：按键切换历史曲线（配合 u8g2 绘图）
-- WiFi 版：桥脚本改为 HTTP 输出，ESP32 走无线，屏可摆任意位置
+- Wi-Fi 无线通道：2.0 曾实现（蓝牙配网 + HTTP 推送），2.1 已按需移除；如需远距离摆放可考虑恢复
 - 固件 OTA：ESP32 加 ArduinoOTA，以后改界面不用拔线

@@ -50,6 +50,10 @@ start_process() {
     SERIAL_DEV="${SERIAL_DEV:-/dev/ttyACM0}"
     UI_TYPE="${UI_TYPE:-default}"
     THEME="${THEME:-auto}"
+    SERIAL_PUSH="${SERIAL_PUSH:-1}"     # 通道开关：默认串口开、BLE 关
+    BLE_PUSH="${BLE_PUSH:-0}"
+    BLE_ADAPTER="${BLE_ADAPTER:-hci0}"
+    BLE_DEVICE_ADDR="${BLE_DEVICE_ADDR:-}"
 
     local py
     py="$(find_python)"
@@ -63,8 +67,11 @@ start_process() {
     mkdir -p "${TRIM_PKGVAR}"
     APPVER="$(read_app_version)"
     log_msg "bridge 启动: 版本=${APPVER:-unknown} appdest=${TRIM_APPDEST}"
-    SERIAL_DEV="${SERIAL_DEV}" UI_TYPE="${UI_TYPE}" THEME="${THEME}" BRIDGE_CONF="${CONF_FILE}" \
-        BRIDGE_VERSION="${APPVER:-unknown}" \
+    SERIAL_DEV="${SERIAL_DEV}" UI_TYPE="${UI_TYPE}" THEME="${THEME}" \
+        SERIAL_PUSH="${SERIAL_PUSH:-1}" BLE_PUSH="${BLE_PUSH:-0}" \
+        BLE_ADAPTER="${BLE_ADAPTER}" BLE_DEVICE_ADDR="${BLE_DEVICE_ADDR}" \
+        DBUS_SYSTEM_BUS_ADDRESS="${DBUS_SYSTEM_BUS_ADDRESS:-unix:path=/var/run/dbus/system_bus_socket}" \
+        BRIDGE_CONF="${CONF_FILE}" BRIDGE_VERSION="${APPVER:-unknown}" \
         nohup "${py}" -u "${TRIM_APPDEST}/bridge.py" >> "${RUN_LOG}" 2>&1 &
     printf '%s\n' "$!" > "${PID_FILE}"
     sleep 1

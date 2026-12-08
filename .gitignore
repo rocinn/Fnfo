@@ -2,3 +2,10 @@ __pycache__/
 *.pyc
 *.fpk
 .tools/
+build/
+dist/
+tools/pc/*.exe
+tools/pc/*.log
+
+# ZCode 会话产物（本机计划/缓存，不入库）
+.zcode/
