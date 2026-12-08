@@ -8,6 +8,7 @@ BlueZ/WinRT + Bleak + 乐鑫 protocomm（esp_prov Security 1）实现 ESP32-C3
 不再承担 Wi-Fi 配网。模块职责：
 
   - BlePushSender()     常驻推送线程：断线自动重连、队列丢旧保新、非阻塞 send()
+  - scan_devices()      同步扫描周边 Fnfo 设备（状态页「蓝牙设备」下拉列表用）
   - preflight()         BlueZ 环境 / 适配器 / 电源 / 权限预检（状态页展示）
 
 BLE 传输、Security 1 加密与 protobuf 编解码全部复用 app/esp_prov/ 中的
@@ -71,6 +72,33 @@ PUSH_ENDPOINT = "fnfo-push"
 FNFO_POP = "fnfo2026"
 
 
+async def _scan_devices_async(adapter="", timeout=8):
+    """Bleak 扫描周边 Fnfo 设备：广播名 FNFO_ 前缀（2.1 固件唯一名 FNFO_+MAC 末 4 位）
+    或广播服务 UUID（兼容 2.0 固件）。返回 [{address, name, rssi}] 按 RSSI 降序；
+    扫描异常向上抛，由调用方决定提示方式。"""
+    from bleak import BleakScanner
+    kwargs = {"timeout": timeout, "return_adv": True}
+    if os.name != "nt" and adapter:
+        kwargs["adapter"] = adapter
+    found = []
+    for dev, adv in (await BleakScanner.discover(**kwargs)).values():
+        name = dev.name or adv.local_name or ""
+        uuids = [u.lower() for u in (adv.service_uuids or [])]
+        if name.upper().startswith("FNFO_") or SERVICE_UUID.lower() in uuids:
+            found.append({"address": dev.address, "name": name,
+                          "rssi": adv.rssi if isinstance(adv.rssi, int) else -200})
+    found.sort(key=lambda d: d["rssi"], reverse=True)
+    return found
+
+
+def scan_devices(adapter="", timeout=8):
+    """同步扫描入口（bridge.py 在 HTTP 线程直接调用，一次约 timeout 秒）。
+    结果 [{address, name, rssi}]；蓝牙依赖缺失时抛 RuntimeError。"""
+    if not BLE_DEPS_OK:
+        raise RuntimeError(ERROR_TEXT["dependency"] + (f"（{BLE_DEPS_ERROR}）" if BLE_DEPS_ERROR else ""))
+    return asyncio.run(_scan_devices_async(adapter, timeout))
+
+
 class BlePushSender:
     """protocomm Security 1 推送：专用线程、独立事件循环、断线自动重连。
     send() 非阻塞，队列满时丢最旧保最新；连接与发送失败仅反映到链路状态，
@@ -104,22 +132,14 @@ class BlePushSender:
         self._thread.join(timeout=5)
 
     async def _discover_address(self):
-        """未保存设备地址时自动发现：优先 2.1 固件广播名（FNFO_ 前缀），
-        名称匹配不到再按 Fnfo 服务 UUID 匹配（兼容仍运行 2.0 固件的设备）。"""
-        from bleak import BleakScanner
-        kwargs = {"timeout": 8, "return_adv": True}
-        if os.name != "nt":
-            kwargs["adapter"] = self.adapter
-        devices = await BleakScanner.discover(**kwargs)
-        for dev, adv in devices.values():
-            name = dev.name or adv.local_name or ""
-            if name.upper().startswith("FNFO_"):
-                return dev.address
-        for dev, adv in devices.values():
-            uuids = [u.lower() for u in (adv.service_uuids or [])]
-            if SERVICE_UUID.lower() in uuids:
-                return dev.address
-        return ""
+        """未保存设备地址时自动发现（复用 _scan_devices_async 的扫描结果）：
+        优先 2.1 固件唯一广播名（FNFO_ 前缀，最可靠），匹配不到再取服务 UUID
+        兜底设备（兼容仍运行 2.0 固件的设备）；同优先级取 RSSI 最强者。"""
+        devices = await _scan_devices_async(self.adapter)
+        for d in devices:
+            if d["name"].upper().startswith("FNFO_"):
+                return d["address"]
+        return devices[0]["address"] if devices else ""
 
     def _run(self):
         async def _main():

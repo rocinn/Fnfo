@@ -63,6 +63,34 @@ if APP_DIR not in sys.path:
 
 UI_TYPES = ("default", "card")
 
+# Windows（PC 版）没有 cmd/main 注入配置：exe 启动时读取同目录 fnfo-pc.conf（KEY=VALUE
+# 格式与 NAS 端 bridge.conf 相同，_rewrite_conf 可直接回写），把白名单键注入环境——
+# 显式设置的环境变量优先，空值跳过（沿用各键默认值）。源码运行/无文件时自然跳过。
+_PC_CONF_KEYS = ("SERIAL_DEV", "PUSH_INTERVAL", "STATUS_PORT", "UI_TYPE", "THEME",
+                 "SERIAL_PUSH", "BLE_PUSH", "BLE_ADAPTER", "BLE_DEVICE_ADDR")
+
+def _load_pc_conf():
+    if os.name != "nt" or not getattr(sys, "frozen", False):
+        return
+    path = os.path.join(os.path.dirname(sys.executable), "fnfo-pc.conf")
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.readlines()
+    except OSError:
+        return
+    for line in lines:
+        key, sep, val = line.strip().partition("=")
+        if not sep or key not in _PC_CONF_KEYS or key in os.environ:
+            continue
+        try:                                    # _rewrite_conf 用 shlex.quote 转义，读取端对应还原
+            parsed = shlex.split(val)[0] if val else ""
+        except ValueError:
+            parsed = val
+        if parsed:
+            os.environ[key] = parsed
+
+_load_pc_conf()
+
 SERIAL        = os.environ.get("SERIAL_DEV", "/dev/ttyACM0")
 PUSH_INTERVAL = float(os.environ.get("PUSH_INTERVAL", "1"))
 STATUS_PORT   = int(os.environ.get("STATUS_PORT", "8964"))
@@ -81,6 +109,8 @@ def _packaged_pc_version():
 
 VERSION       = os.environ.get("BRIDGE_VERSION", _packaged_pc_version())
 CONF_FILE     = os.environ.get("BRIDGE_CONF", "")          # cmd/main 注入，状态页改 uiType / 主题后回写持久化
+if not CONF_FILE and os.name == "nt" and getattr(sys, "frozen", False):
+    CONF_FILE = os.path.join(os.path.dirname(sys.executable), "fnfo-pc.conf")   # PC 版设置持久化
 UI_TYPE       = os.environ.get("UI_TYPE", "default").strip().lower()   # ESP32 数据界面样式
 if UI_TYPE not in UI_TYPES:
     UI_TYPE = "default"
@@ -516,13 +546,22 @@ STATUS_PAGE = """<!doctype html>
     <div class="sub" id="channel_error" style="margin-top:12px">无通道错误</div>
   </div>
   <div class="card setcard" id="ble_link_card" style="margin-bottom:18px">
-    <div class="k">蓝牙连接<span class="k-hint">自动发现 FNFO_BLE 设备 · 推送开关在上方「推送通道」模块</span></div>
+    <div class="k">蓝牙连接<span class="k-hint">扫描选定目标屏幕，未选定则自动发现 FNFO_ 开头设备 · 推送开关在上方「推送通道」模块</span></div>
     <div class="setrow">
       <div class="setitem"><div class="k">连接状态</div>
         <div class="v" id="ble_connection">未连接</div>
         <div class="sub" id="ble_link_state">开启后自动发现 Fnfo 设备</div></div>
       <div class="setitem"><div class="k">设备地址</div>
-        <div class="sub" id="ble_device_address">自动发现（FNFO_BLE）</div></div>
+        <div class="sub" id="ble_device_address">自动发现（FNFO_ 前缀）</div></div>
+      <div class="setitem"><div class="k">蓝牙设备<span class="k-hint">扫描约 8 秒；名字与屏幕顶栏一致，可按名/MAC 对照选定</span></div>
+        <div style="display:flex;gap:8px">
+          <div class="combo" id="ble_sel" data-combo>
+            <button type="button" class="combo-btn" aria-haspopup="listbox" aria-expanded="false">
+              <span class="combo-text"></span><span class="combo-chev"></span></button>
+            <div class="combo-popup" role="listbox"></div>
+          </div>
+          <button id="ble_refresh" class="btn" type="button" title="扫描周边 Fnfo 蓝牙设备（约 8 秒）">扫描设备</button>
+        </div></div>
       <div class="setitem setitem-narrow"><div class="k">蓝牙环境</div>
         <button id="ble_check" class="btn" type="button">检测蓝牙环境</button>
         <div class="sub" id="ble_env" style="margin-top:8px">尚未检测</div></div>
@@ -715,6 +754,12 @@ function refresh(force) {
       if (ports.indexOf(s.serial_dev) < 0) ports.unshift(s.serial_dev);
       comboSetOptions(serSel, ports.map(p => ({ value: p, text: p })), s.serial_dev);
     }
+    const bleSel = document.getElementById("ble_sel");
+    if (bleSel) {
+      bleSelected = s.ble_selected || "";
+      if (!bleSel._options.length) bleComboFill(bleSelected);          // 首次渲染出当前选项
+      else if (!bleSel.matches(":focus-within")) comboSetValue(bleSel, bleSelected);
+    }
 
     /* ---- 通道错误并入推送通道卡片；累计与最近发送保留在顶部数据卡片 ---- */
     const push = s.push || {};
@@ -737,12 +782,14 @@ function refresh(force) {
       const bls = document.getElementById("ble_link_state");
       if (s.ble_push) {
         bls.textContent = s.ble_connected ? "Security 1 会话正常，正在加密推送"
-            : "正在自动发现并连接，断开后每 2 秒重试";
+            : (s.ble_selected ? "正在连接选定设备，断开后每 2 秒重试"
+                              : "正在自动发现并连接，断开后每 2 秒重试");
       } else {
         bls.textContent = "通道已关闭，串口推送不受影响";
       }
       document.getElementById("ble_device_address").textContent =
-          s.ble_address || "自动发现（FNFO_BLE）";
+          s.ble_connected ? (s.ble_address || "已连接")
+          : (s.ble_selected || "自动发现（FNFO_ 前缀）");
     }
   }).catch(() => {
     const badge = document.getElementById("badge");
@@ -778,6 +825,46 @@ document.getElementById("ser_refresh").onclick = function () {
   const btn = this;
   btn.disabled = true;
   refresh(true).finally(() => { btn.disabled = false; });
+};
+
+/* ---------------- 蓝牙目标设备：扫描 + 选定（空值 = 自动发现） ---------------- */
+var bleDevices = [];                     // 最近一次 /api/ble_scan 结果（前端缓存，2 秒轮询不重扫）
+var bleSelected = "";                    // 最近快照里的选定值（扫描后回填下拉用）
+function bleComboFill(sel) {
+  const opts = [{ value: "", text: "自动发现（FNFO_ 前缀）" }];
+  (bleDevices || []).forEach(function (d) {
+    const rssi = (d.rssi && d.rssi !== -200) ? "，" + d.rssi + "dBm" : "";
+    opts.push({ value: d.address,
+                text: d.name ? d.name + "（" + d.address + rssi + "）" : d.address + rssi });
+  });
+  if (sel && !opts.some(o => o.value === sel)) opts.push({ value: sel, text: sel + "（已保存）" });
+  comboSetOptions(document.getElementById("ble_sel"), opts, sel || "");
+}
+document.getElementById("ble_sel").addEventListener("combo:change", function (e) {
+  fetch("/api/ble_device", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ble_device: e.detail.value })
+  }).then(r => r.json()).then(resp => {
+    if (!resp.ok) toast("蓝牙设备设置失败，请查看日志", true);
+    else toast(e.detail.value ? "已选定蓝牙设备，正在重新连接…" : "已恢复自动发现");
+    refresh();
+  }).catch(() => { toast("设置失败：无法连接", true); });
+});
+document.getElementById("ble_refresh").onclick = async function () {
+  const btn = this;
+  btn.disabled = true;
+  btn.textContent = "扫描中…";
+  try {
+    const r = await fetch("/api/ble_scan", { method: "POST" });
+    const data = await r.json();
+    if (!data.ok) { toast(data.error || "扫描失败", true); return; }
+    bleDevices = data.devices || [];
+    bleComboFill(bleSelected);
+    toast(data.cached ? "已使用最近扫描结果（5 秒内）"
+                      : "扫描完成，发现 " + bleDevices.length + " 台 Fnfo 设备");
+  } catch (e) { toast("扫描失败：" + e.message, true); }
+  finally { btn.disabled = false; btn.textContent = "扫描设备"; }
 };
 
 /* ---------------- 通道开关与蓝牙环境 ---------------- */
@@ -862,7 +949,10 @@ def snapshot():
         "ble_push": bool(STATE["ble_push"]),
         "ble_connected": bool(STATE.get("ble_connected")),
         "push": dict(STATE["push"]),
-        "ble_address": STATE.get("ble_address") or BLE_DEVICE_ADDR,  # 已保存或自动发现的公开设备地址
+        # ble_selected：状态页选定的目标设备（空串 = 自动发现）；ble_address：当前
+        # BLE 线程实际连接/发现的地址（未连接时为空），供「蓝牙连接」卡对照展示
+        "ble_selected": BLE_DEVICE_ADDR,
+        "ble_address": STATE.get("ble_address") or "",
     }
 
 # ---------------------------------------------------------------- HTTP 公共助手
@@ -980,6 +1070,12 @@ class StatusHandler(BaseHTTPRequestHandler):
                 body = self.read_json()
                 ok = set_serial_dev(body.get("serial_dev", ""))
                 self.send_json(200 if ok else 400, {"ok": ok, "serial_dev": body.get("serial_dev", "")})
+            elif path == "/api/ble_device":
+                body = self.read_json()
+                ok = set_ble_device(body.get("ble_device", ""))
+                self.send_json(200 if ok else 400, {"ok": ok, "ble_device": body.get("ble_device", "")})
+            elif path == "/api/ble_scan":
+                self.handle_ble_scan()
             elif path == "/api/theme":
                 body = self.read_json()
                 ok = set_theme(body.get("theme", ""))
@@ -1009,6 +1105,23 @@ class StatusHandler(BaseHTTPRequestHandler):
             set_channel(ch, on)
         self.send_json(200, {"ok": True, "serial": bool(STATE["serial_push"]),
                              "ble": bool(STATE["ble_push"]), "pending": True})
+
+    def handle_ble_scan(self):
+        """扫描周边 Fnfo 蓝牙设备（约 8 秒）：ThreadingHTTPServer 请求线程内执行，
+        不阻塞推送主循环；结果带时间戳缓存，重复点击/轮询在缓存期内直接复用。"""
+        body = self.read_json()
+        now = time.time()
+        if _BLE_SCAN_CACHE["ts"] and now - _BLE_SCAN_CACHE["ts"] < 5:
+            self.send_json(200, {"ok": True, "devices": _BLE_SCAN_CACHE["devices"], "cached": True})
+            return
+        try:
+            devices = ble_worker.scan_devices(BLE_ADAPTER) if ble_worker else []
+        except Exception as exc:
+            self.send_json(200, {"ok": False, "devices": [],
+                                 "error": f"扫描失败：{type(exc).__name__}: {exc}"})
+            return
+        _BLE_SCAN_CACHE.update(ts=now, devices=devices)
+        self.send_json(200, {"ok": True, "devices": devices})
 
     def log_message(self, fmt, *args):
         pass               # 访问日志不进 bridge.log
@@ -1069,6 +1182,26 @@ def set_theme(t):
 
 # 状态页请求切换串口时置位，由主循环安全地关闭旧 fd 并按新设备重开
 REOPEN = {"requested": False}
+# 状态页请求切换蓝牙目标设备时置位，由主循环安全地重建 BLE 推送线程（同 REOPEN 模式）
+BLE_REOPEN = {"requested": False}
+# /api/ble_scan 结果缓存（ts, devices）：避免重复点击时反复占用蓝牙适配器扫描
+_BLE_SCAN_CACHE = {"ts": 0.0, "devices": []}
+
+
+def set_ble_device(addr):
+    """状态页选择蓝牙目标设备：MAC 地址（空串 = 恢复自动发现 FNFO_ 前缀/服务 UUID）。
+    校验格式后回写配置，并请求主循环在安全点重建 BLE 推送线程。"""
+    global BLE_DEVICE_ADDR
+    addr = (addr or "").strip().upper()
+    if addr and not re.fullmatch(r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}", addr):
+        return False
+    if addr == BLE_DEVICE_ADDR:
+        return True
+    BLE_DEVICE_ADDR = addr
+    _rewrite_conf("BLE_DEVICE_ADDR", addr)
+    BLE_REOPEN["requested"] = True
+    log("蓝牙目标设备已切换为: " + (addr or "自动发现（FNFO_ 前缀）"))
+    return True
 
 
 def set_serial_dev(dev):
@@ -1274,6 +1407,7 @@ def apply_channel(channel, on):
             elif not on and BLE_SENDER is not None:
                 BLE_SENDER.close()
                 BLE_SENDER = None
+                STATE["ble_address"] = ""       # 通道停用后清掉最近连接地址，避免状态页残留
             STATE["ble_push"] = bool(on)
             _rewrite_conf("BLE_PUSH", "1" if on else "0")
         STATE["transport"] = _transport_summary(bool(STATE["serial_push"]),
@@ -1432,6 +1566,20 @@ def push_loop():
                 pass
             SERIAL_SENDER = SerialSender(SERIAL)
             SERIAL_SENDER.connect()
+        if BLE_REOPEN["requested"]:         # 状态页切换蓝牙目标设备：重建 BLE 推送线程
+            BLE_REOPEN["requested"] = False
+            STATE["ble_address"] = ""
+            if STATE["ble_push"] and BLE_SENDER is not None:
+                log(f"按状态页请求切换蓝牙设备 {BLE_DEVICE_ADDR or '自动发现'}，正在重建连接...")
+                try:
+                    BLE_SENDER.close()
+                except Exception:
+                    pass
+                try:
+                    BLE_SENDER = ble_worker.BlePushSender(BLE_DEVICE_ADDR, BLE_ADAPTER)
+                except Exception as exc:
+                    log(f"蓝牙推送线程重建失败（{exc}）")
+                    BLE_SENDER = None
 
         # 串口按设备配置持续尝试连接；关闭推送只会跳过下方 send()。
         if SERIAL_SENDER is None:

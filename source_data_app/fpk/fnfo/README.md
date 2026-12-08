@@ -1,17 +1,20 @@
-# fnfo（fnOS fpk 应用包源码，2.1.0）
+# fnfo（fnOS fpk 应用包源码，2.2.0）
 
 把仓库根目录 `fnos_bridge.py` 的功能包装成 fnOS 应用中心的 Native 应用，并在 2.1
 定型为**串口 / 蓝牙 BLE 双通道推送**（2.0 的 Wi-Fi HTTP 推送与蓝牙配网已移除）：
 
 - `serial`（第 1 通道，默认，1.x 兼容）：每秒一行 JSON 写 USB 串口，纯标准库 termios，无需 pyserial
 - `ble`（第 2 通道，`app/ble_worker.py`）：raw protocomm Security 1 会话建立后向 `fnfo-push`
-  自定义端点（GATT FF54）每秒写加密 JSON；按广播名 `FNFO_*`/`PROV_*` 前缀或 Service UUID
-  自动发现设备，断线每 2 秒重连、队列丢最旧保最新；BLE 只用于数据传输，不承担配网
+  自定义端点（GATT FF54）每秒写加密 JSON；2.2 固件广播名唯一（`FNFO_` + 蓝牙 MAC 末 4 位，
+  如 `FNFO_3A7F`），主机端按广播名前缀或 Service UUID 自动发现，也可在状态页扫描后
+  **选定指定设备**（多台屏幕在场时按名/MAC 对照选定，选定值持久化）；断线每 2 秒重连、
+  队列丢最旧保最新；BLE 只用于数据传输，不承担配网
 - 两通道独立推送：串口与 BLE 可同时开启、互不阻塞，不通的通道自动跳过并记录自己的错误；状态页开关切换
 - **串口连接与推送解耦**：设备设置中的串口配置始终尝试连接（失败每 2 秒重试），
   USB 串口开关只决定是否发送数据，不关闭串口
-- 状态页包含「设备设置 / 推送通道 / 蓝牙连接」模块；推送统计并入顶部数据卡，
-  通道错误并入推送通道卡；所有写接口校验 Origin/Sec-Fetch-Site
+- 状态页包含「设备设置 / 推送通道 / 蓝牙连接」模块；蓝牙连接卡片可扫描周边 Fnfo 屏并
+  选定目标设备（空值恢复自动发现）；推送统计并入顶部数据卡，通道错误并入推送通道卡；
+  所有写接口校验 Origin/Sec-Fetch-Site
 - BLE 依赖（bleak/dbus-fast/protobuf/cryptography 及闭包）**离线打包**在 `app/vendor/`
   （解包 wheel + `requirements.lock`，见 `app/esp_prov/README.md` 与 vendor 内 dist-info 许可证）
 
@@ -48,12 +51,12 @@ fnpack 获取：fnOS 自带；Windows/macOS 从 <https://developer.fnnas.com/doc
 
 | 标签示例 | 工作流 / runner | 产物 |
 | --- | --- | --- |
-| `fpk-v2.1.0` | `build-fpk.yml` / `ubuntu-latest` | `fnfo-v2.1.0.fpk` |
-| `exe-v2.1.0` | `build-exe.yml` / **`windows-latest`** | `fnfo-pc-v2.1.0.exe` + SHA256 |
-| `bin-v2.1.0` | `build-bin.yml` / `ubuntu-latest` | ESP32-C3 应用 BIN、merged BIN + SHA256 |
+| `fpk-v2.2.0` | `build-fpk.yml` / `ubuntu-latest` | `fnfo-v2.2.0.fpk` |
+| `exe-v2.2.0` | `build-exe.yml` / **`windows-latest`** | `fnfo-pc-v2.2.0.exe` + SHA256 |
+| `bin-v2.2.0` | `build-bin.yml` / `ubuntu-latest` | ESP32-C3 应用 BIN、merged BIN + SHA256 |
 
-例如：`git tag exe-v2.1.0 && git push origin exe-v2.1.0`；固件同理使用
-`git tag bin-v2.1.0 && git push origin bin-v2.1.0`。EXE/BIN 的标签版本会同时写入
+例如：`git tag exe-v2.2.0 && git push origin exe-v2.2.0`；固件同理使用
+`git tag bin-v2.2.0 && git push origin bin-v2.2.0`。EXE/BIN 的标签版本会同时写入
 程序内部版本号和文件名，无需先修改源码。Actions 页面手动触发时填写 `x.y.z`，
 只构建和发布，不创建标签 Release。
 
@@ -93,6 +96,8 @@ app/bridge.py            桥接守护进程：/proc、/sys 采集 + 双通道推
                          UI_TYPE 决定推送 JSON 里 uiType 字段，状态页页脚显示当前值
 app/ble_worker.py        BLE 推送 worker：BlueZ 预检（服务/适配器/电源/rfkill/权限 → 中文错误）
                          + 自动发现/重连的 fnfo-push Security 1 加密推送 sender（BlePushSender）
+                         + scan_devices()：状态页下拉的周边 Fnfo 设备扫描（FNFO_ 前缀或服务
+                         UUID，按 RSSI 降序）
 app/esp_prov/            乐鑫 ESP-IDF protocomm 客户端精简版（固定提交，Apache-2.0，窄补丁，
                          仅保留 BLE 推送所需的 Security 1 会话与自定义端点加解密；
                          来源与裁剪说明见其 README.md）
@@ -123,7 +128,7 @@ app/ui/images            桌面图标（由 ../tools/make_icons.py 一并生成�
 SERIAL_DEV=/dev/ttyACM0        UI_TYPE=default       THEME=auto
 SERIAL_PUSH=1                  # 仅控制串口数据推送（1/0），串口连接始终按 SERIAL_DEV 尝试
 BLE_PUSH=0                     # BLE 通道开关（1/0），默认关；两路可同时为 1
-BLE_ADAPTER=hci0               BLE_DEVICE_ADDR=
+BLE_ADAPTER=hci0               BLE_DEVICE_ADDR=      # 状态页选定的蓝牙设备 MAC，空 = 自动发现
 ```
 
 状态页「设备设置」（或安装默认/已有配置）→ `bridge.conf` → `cmd/main start` 以 root
@@ -131,11 +136,13 @@ BLE_ADAPTER=hci0               BLE_DEVICE_ADDR=
 经各启用 sender 独立推送：`serial` 写串口（拔掉自动重试）/ `ble` 经 Security 1 写
 `fnfo-push`（自动发现与重连）。通道切换由状态页发起，主循环安全点执行，各路错误互不清除；
 开关状态回写 bridge.conf，重启保留。
-串口设备与数据界面（uiType）在状态页「设备设置」卡片直接修改
-（POST /api/serial_dev、/api/ui_type，均回写 bridge.conf 并即时生效，重启后保留）。
+串口设备与数据界面（uiType）在状态页「设备设置」卡片直接修改，蓝牙目标设备在
+「蓝牙连接」卡片扫描选定（POST /api/serial_dev、/api/ui_type、/api/ble_device，
+均回写 bridge.conf 并即时生效，重启后保留；BLE 设备切换由主循环安全点重建推送线程）。
 
 bridge 在 8964 端口提供状态页（`/` 页面 + `/api/status` JSON）与通道 API：
-`/api/bluetooth`（BlueZ 预检）、`/api/transport`（`{"serial":bool,"ble":bool}`）。
+`/api/bluetooth`（BlueZ 预检）、`/api/transport`（`{"serial":bool,"ble":bool}`）、
+`/api/ble_scan`（扫描周边 Fnfo 设备，约 8 秒）、`/api/ble_device`（选定/恢复自动发现）。
 所有写接口校验 Origin/Sec-Fetch-Site；公开响应递归剔除 password/pop/token 键；
 日志限频且不含请求头。
 桌面图标即指向状态页；端口被占用时仅记日志，不影响推送。

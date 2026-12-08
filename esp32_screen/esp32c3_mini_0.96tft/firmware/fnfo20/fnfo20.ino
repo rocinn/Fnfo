@@ -1,5 +1,5 @@
 /*
- * Fnfo 状态显示屏 2.1 —— 机器人等待动画 + 分区卡片数据页 + 双通道推送（串口 / 蓝牙）
+ * Fnfo 状态显示屏 2.2 —— 机器人等待动画 + 分区卡片数据页 + 双通道推送（串口 / 蓝牙）
  * 屏幕：0.96 寸 TFT ST7735S，80x160（横向使用 160x80），4 线 SPI，8 针
  * 等待/离线：像素小机器人（天线红灯闪 + 眨眼）；数据页与 1.x ESP32_display_robot_card 完全一致
  *
@@ -7,7 +7,8 @@
  *   - 串口（第 1 通道，默认）：每行一条 JSON，115200，插上 USB 即始终可用
  *   - 蓝牙 BLE（第 2 通道）：raw protocomm GATT 服务（乐鑫 Security 1 加密），
  *     通过 "fnfo-push" 自定义端点接收加密 JSON。BLE 只用于数据传输，
- *     不再承担 Wi-Fi 配网；设备广播名 FNFO_BLE，PoP 见下方 FNFO_POP
+ *     不再承担 Wi-Fi 配网；设备广播名唯一（FNFO_ + 蓝牙 MAC 末 4 位，见 FNFO_BLE_PREFIX），
+ *     PoP 见下方 FNFO_POP
  *   - 多通道数据优先级：串口(0) > 蓝牙(1)——高优先级通道 3 秒内有数据 = 活跃，
  *     期间忽略低优先级数据；高优先级停止 3 秒后低优先级自动接管（故障自动转移）
  *
@@ -51,6 +52,7 @@
 #include <U8g2lib.h>                    // 只用字体数据；Arduino_GFX 探测到它会自动开启 U8g2 字体支持
 #include <Arduino_GFX_Library.h>
 #include <ArduinoJson.h>
+#include <esp_mac.h>                    // esp_read_mac：取蓝牙 MAC 生成唯一广播名
 #include <protocomm.h>
 #include <protocomm_ble.h>
 #include <protocomm_security1.h>
@@ -59,9 +61,11 @@
 #include <freertos/semphr.h>
 
 // ---- 配置宏（按需修改后重新烧录）----
-#define FNFO_FW_VERSION   "2.1.0"
-// BLE 广播名（主机端按 FNFO_ 前缀或服务 UUID 自动发现；≤29 字符）
-#define FNFO_BLE_NAME     "FNFO_BLE"
+#define FNFO_FW_VERSION   "2.2.0"
+// BLE 广播名前缀（≤29 字符约束见 protocomm_ble.h MAX_BLE_DEVNAME_LEN）：运行期拼接
+// 蓝牙 MAC 末 2 字节 hex 生成唯一广播名（如 FNFO_3A7F），多台设备可区分——屏幕顶栏
+// 显示同一名字，主机端按 FNFO_ 前缀或服务 UUID 自动发现后可在下拉列表按名/MAC 选定
+#define FNFO_BLE_PREFIX   "FNFO_"
 // protocomm Security 1 PoP：编译期固定，与 NAS 端 ble_worker.py 的 FNFO_POP 一致；
 // 仅用于确认「连接者能物理看到设备」，不是秘密（乐鑫 Security 1 限制：≤64 字符可见 ASCII）
 #define FNFO_POP          "fnfo2026"
@@ -142,6 +146,9 @@ char pushBuf[1400];
 size_t pushLen = 0;
 SemaphoreHandle_t pushMutex = nullptr;
 
+char fnfoBleName[12];                         // 运行期广播名 "FNFO_XXXX"（setup 里按蓝牙 MAC 生成）
+volatile bool bleConnected = false;           // 蓝牙 GATT 连接状态（事件回调维护，绘制代码只读）
+
 static esp_err_t pushEndpointHandler(uint32_t session_id, const uint8_t *inbuf,
                                      ssize_t inlen, uint8_t **outbuf, ssize_t *outlen,
                                      void *priv_data) {
@@ -170,6 +177,14 @@ static esp_err_t pushEndpointHandler(uint32_t session_id, const uint8_t *inbuf,
   return ESP_OK;
 }
 
+// protocomm BLE 传输在主机 GATT 连上/断开时向默认事件循环投递事件
+// （protocomm_ble.h 的 PROTOCOMM_TRANSPORT_BLE_EVENT）；仅翻转状态位，
+// 屏幕绘制在 loop 线程读取，不做任何耗时操作。
+static void bleProtoEvtHandler(void *arg, esp_event_base_t base, int32_t id, void *data) {
+  if (id == PROTOCOMM_TRANSPORT_BLE_CONNECTED) bleConnected = true;
+  else if (id == PROTOCOMM_TRANSPORT_BLE_DISCONNECTED) bleConnected = false;
+}
+
 void startBlePush() {
   if (blePushStarted) return;
   if (blePc) {                                // 上次启动失败遗留的半初始化实例
@@ -190,7 +205,7 @@ void startBlePush() {
     { "fnfo-push",    0xFF54 },
   };
   protocomm_ble_config_t bleCfg = {};
-  strlcpy(bleCfg.device_name, FNFO_BLE_NAME, sizeof(bleCfg.device_name));
+  strlcpy(bleCfg.device_name, fnfoBleName, sizeof(bleCfg.device_name));
   memcpy(bleCfg.service_uuid, fnfoServiceUuid, sizeof(bleCfg.service_uuid));
   bleCfg.nu_lookup = nuLookup;
   bleCfg.nu_lookup_count = sizeof(nuLookup) / sizeof(nuLookup[0]);
@@ -217,7 +232,7 @@ void startBlePush() {
     return;
   }
   blePushStarted = true;
-  Serial.println("[fnfo] BLE push service ready (FNFO_BLE)");
+  Serial.printf("[fnfo] BLE push service ready (%s)\n", fnfoBleName);
 }
 
 void applyJson(JsonDocument& doc, uint8_t channel);
@@ -228,6 +243,7 @@ void drawIdleBody(unsigned long t, const char* msg);
 void draw();
 void drawCardData();
 void drawClassicData();
+void drawFootSuffix(int y0);
 void centerTextIn(String s, int x0, int w, int y0, int h);
 
 void setup() {
@@ -243,6 +259,13 @@ void setup() {
   // 旧固件里该循环由 WiFi/配网库隐式创建，纯 BLE 固件必须自行创建，
   // 否则事件投递失败、protocomm 内部状态机失灵导致握手期间随机断连。
   esp_event_loop_create_default();
+  // 蓝牙连接指示：主机 GATT 连上/断开时翻转 bleConnected（见 bleProtoEvtHandler）
+  esp_event_handler_register(PROTOCOMM_TRANSPORT_BLE_EVENT, ESP_EVENT_ANY_ID,
+                             bleProtoEvtHandler, NULL);
+  // 唯一广播名：FNFO_ + 蓝牙 MAC 末 2 字节 hex，屏幕顶栏与主机扫描列表按此对照
+  uint8_t btMac[6] = {0};
+  esp_read_mac(btMac, ESP_MAC_BT);
+  snprintf(fnfoBleName, sizeof(fnfoBleName), FNFO_BLE_PREFIX "%02X%02X", btMac[4], btMac[5]);
   startBlePush();                             // BLE 数据服务（无 Wi-Fi，独占射频，无需延迟）
   blePushRetryAt = millis() + 3000;           // 启动失败时由 loop 定期重试
 }
@@ -323,7 +346,7 @@ void parseLine(String line) {
     st["ok"] = true;
     st["fw"] = FNFO_FW_VERSION;
     st["ble_ready"] = blePushStarted;
-    st["ble_name"] = FNFO_BLE_NAME;
+    st["ble_name"] = fnfoBleName;
     st["free_heap"] = ESP.getFreeHeap();
     st["last_rx_ms"] = lastRx ? millis() - lastRx : 0;
     st["last_serial_rx_ms"] = lastRxSerial ? millis() - lastRxSerial : 0;
@@ -398,6 +421,7 @@ void drawCardData() {
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
   canvas->setTextColor(COL_WHITE);
   centerTextIn("已运行 " + upStr, 0, 160, 57, 18);
+  drawFootSuffix(57);
 }
 
 // uiType=default：经典三段式（OLED 版同款布局移植到 160x80——CPU/内存 → 大号居中 IP → 已运行）
@@ -415,6 +439,24 @@ void drawClassicData() {
 
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
   centerTextIn("已运行 " + upStr, 0, 160, 58, 18);
+  drawFootSuffix(58);
+}
+
+// 页脚右侧追加蓝牙唯一标识后缀（fnfoBleName 的 4 位 hex，如 "3A7F"）：
+// 先量后缀与"已运行"主文案宽度，右侧放得下（间距 ≥6px）才画，避免与居中文本重叠。
+// 需在页脚文字字体（wqy14）已设置、主文案已画完之后调用；y0 与对应 centerTextIn 一致。
+void drawFootSuffix(int y0) {
+  const char *sfx = fnfoBleName + strlen(FNFO_BLE_PREFIX);
+  int16_t bx, by;
+  uint16_t bw, bh;
+  canvas->getTextBounds(sfx, 0, 100, &bx, &by, &bw, &bh);
+  int sfxW = bw, sfxBy = by, sfxBh = bh;
+  canvas->getTextBounds(("已运行 " + upStr).c_str(), 0, 100, &bx, &by, &bw, &bh);
+  int sx = 154 - sfxW;                        // 右对齐留 6px 边距（154 = 160 - 6）
+  if ((160 - (int)bw) / 2 + (int)bw + 6 > sx) return;
+  canvas->setTextColor(COL_GREY);
+  canvas->setCursor(sx, y0 + (18 - sfxBh) / 2 + (100 - sfxBy));
+  canvas->print(sfx);
 }
 
 // 无数据动画：按固件状态换底部信息条文案（机器人本体与动画参数不变）
@@ -422,19 +464,20 @@ void drawClassicData() {
 void drawIdleForState() {
   if (everOnline) { drawIdle(millis(), "NAS离线，重连中"); return; }
   if (blePushStarted) {
-    // 蓝牙服务就绪：顶栏显示广播名，方便对照主机扫描到的设备
+    // 蓝牙服务就绪：顶栏显示唯一广播名（FNFO_+MAC 末 4 位），方便对照主机扫描到的设备；
+    // 底部信息条按连接状态换文案——主机 GATT 连上即提示已连接
     canvas->fillScreen(COL_BG);
     canvas->fillRect(0, 0, 160, 16, COL_HEADBG);
     canvas->setFont(u8g2_font_wqy14_t_gb2312a);
     canvas->setTextColor(COL_WHITE);
     int16_t nx, ny;
     uint16_t nw, nh;
-    canvas->getTextBounds(FNFO_BLE_NAME, 0, 100, &nx, &ny, &nw, &nh);
+    canvas->getTextBounds(fnfoBleName, 0, 100, &nx, &ny, &nw, &nh);
     int nx0 = (160 - (int)nw) / 2;
     if (nx0 < 0) nx0 = 0;
     canvas->setCursor(nx0, 11);
-    canvas->print(FNFO_BLE_NAME);
-    drawIdleBody(millis(), "等待NAS数据");
+    canvas->print(fnfoBleName);
+    drawIdleBody(millis(), bleConnected ? "蓝牙已连接" : "等待NAS数据");
     return;
   }
   drawIdle(millis(), "等待NAS数据");

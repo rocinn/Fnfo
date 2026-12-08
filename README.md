@@ -55,7 +55,7 @@
 ```
 
 - 显示 IP / CPU / 内存 / 运行时间；IP 大字置于顶部蓝条
-- 无数据时播放像素机器人等待动画（天线红灯闪 + 眨眼，顶栏显示蓝牙广播名 FNFO_BLE）
+- 无数据时播放像素机器人等待动画（天线红灯闪 + 眨眼，顶栏显示唯一广播名 FNFO_+MAC 末 4 位；蓝牙连上后提示“蓝牙已连接”）
 - 超过 3 秒无数据切回机器人动画并提示"NAS离线，重连中"
 - 温度/网速/时间戳字段协议仍保留，但屏幕不显示
 
@@ -154,7 +154,7 @@ appcenter-cli install-fpk fnfo-v<版本号>.fpk   # 命令行直装（推荐，�
 
 - **设备设置**卡片：串口设备下拉（带刷新）、数据界面、主题外观
 - **推送通道**卡片：「USB 串口」「蓝牙 BLE」两个独立开关（可同时开启，立即生效并保存）
-- **蓝牙连接**卡片：连接状态、设备地址（自动发现 FNFO_BLE）、蓝牙环境检测
+- **蓝牙连接**卡片：连接状态、设备地址、「蓝牙设备」下拉（扫描周边 Fnfo 屏并选定指定设备，名字与屏幕顶栏一致；不选定则自动发现 FNFO_ 前缀）、蓝牙环境检测
 - 顶部数据卡：串口打开状态、推送统计、进程运行时间；运行日志在卡片下方，2 秒自动刷新
 
 运行日志文件在应用 `var/bridge.log`。与 systemd 方式**二选一**（串口互斥，同时跑会互相干扰）。
@@ -170,13 +170,13 @@ appcenter-cli install-fpk fnfo-v<版本号>.fpk   # 命令行直装（推荐，�
 5. 上传完成后，把 ESP32 从电脑拔下，插到 NAS 的 USB 口。
 6. 首次点亮如画面偏移/颠倒/红蓝对调，按 sketch 文件头注释里的宏微调（`TFT_COL_OFFSET` / `TFT_ROW_OFFSET` / 旋转参数 / `TFT_BGR`）。
 
-### 6.1 Fnfo 2.1 固件 `ESP32_display_fnfo20`（串口 + 蓝牙双通道）
+### 6.1 Fnfo 2.2 固件 `ESP32_display_fnfo20`（串口 + 蓝牙双通道）
 
 在 1.x `ESP32_display_robot_card` 显示逻辑完全不变的前提下：
 
 - **USB 串口**（第 1 通道）：每秒一行 JSON，明文，插上即用（与 1.x 协议一致）
 - **蓝牙 BLE**（第 2 通道）：raw protocomm GATT 服务（乐鑫 Security 1：X25519 + PoP + AES-CTR），
-  广播名 `FNFO_BLE`，PoP 固定 `fnfo2026`（`FNFO_POP` 宏，可自行修改后重烧并同步改主机端）
+  广播名唯一（`FNFO_` + 蓝牙 MAC 末 4 位 hex，如 `FNFO_3A7F`，屏幕顶栏显示同名），PoP 固定 `fnfo2026`（`FNFO_POP` 宏，可自行修改后重烧并同步改主机端）
   - GATT 端点：`prov-session`=FF51（会话握手）、`proto-ver`=FF53（协议版本）、
     `fnfo-push`=FF54（加密 JSON 推送）；服务 UUID 为自定义 128-bit（`FNFO_SERVICE_UUID_TEXT`），
     主机端按 `FNFO_` 前缀广播名或该 UUID 自动发现设备
@@ -214,13 +214,15 @@ appcenter-cli install-fpk fnfo-v<版本号>.fpk   # 命令行直装（推荐，�
 
 ```powershell
 python -m pip install -r tools/pc/requirements.lock
-python tools/pc/build.py --version 2.1.0
+python tools/pc/build.py --version 2.2.0
 ```
 
-新构建输出到 `dist/exe-v2.1.0/fnfo-pc-v2.1.0.exe`（`--version exe-v2.1.0` 也可，
+新构建输出到 `dist/exe-v2.2.0/fnfo-pc-v2.2.0.exe`（`--version exe-v2.2.0` 也可，
 版本同时写入程序内部）。构建产物统一放在 `dist/`，`tools/pc/` 只保留构建脚本与图标。
 双击 EXE 自动弹出原生窗口，日志写到 EXE 同目录的 `fnfo-pc.log`；
 串口自动绑定第一个 COM 口（设备后插也能自动识别），任务栏/窗口带 Fnfo 图标。
+**状态页所有设置（含蓝牙设备选定、串口、界面、主题、通道开关）持久化到 EXE 同目录的
+`fnfo-pc.conf`**（KEY=VALUE，与 NAS 端 bridge.conf 同格式；显式环境变量优先于该文件）。
 关闭窗口即退出。Windows 采集用 ctypes（GetSystemTimes/GlobalMemoryStatusEx），
 无需 /proc；BLE 使用打包的 Windows 原生 WinRT/cryptography，不加载 FPK 的 Linux vendor 扩展。
 
@@ -242,7 +244,7 @@ python tools/pc/build.py --version 2.1.0
 | `exe-v<版本>` | `fnfo-pc-v<版本>.exe` + SHA256 | Artifacts、Packages、Release |
 | `bin-v<版本>` | 应用 BIN、merged BIN + SHA256 | Artifacts、Packages、Release |
 
-示例：`git tag exe-v2.1.0 && git push origin exe-v2.1.0`，固件将前缀换成
+示例：`git tag exe-v2.2.0 && git push origin exe-v2.2.0`，固件将前缀换成
 `bin-v` 即可。EXE/BIN 版本直接由标签注入程序，不要求先修改源码；手动触发时输入
 `x.y.z`。**FPK 版本取自 manifest，且 build.sh 门禁校验 manifest 与固件
 `FNFO_FW_VERSION` 必须一致**——升版本只改 `fpk/esp32-oled-bridge/manifest` 与
@@ -255,8 +257,8 @@ Windows act_runner**；Linux/Docker runner 不能交叉构建原生 Windows EXE�
 验证一致的兼容补丁，再编译固件；esp32 核心与库经 Actions 缓存（升核心/库版本时
 改 workflow 里的 cache key 重建），重复构建可省去 ~1.4GB 的每次下载。三个工作流
 均开启并发取消（同标签重跑自动终止上一次未完成构建）。也可在本机已配好 Arduino
-环境后运行：`PYTHON=python3 bash tools/firmware/build.sh bin-v2.1.0`，
-输出到 `dist/bin-v2.1.0/`。
+环境后运行：`PYTHON=python3 bash tools/firmware/build.sh bin-v2.2.0`，
+输出到 `dist/bin-v2.2.0/`。
 
 ## 7. 3D 打印外壳（case/）
 
@@ -295,7 +297,7 @@ Windows act_runner**；Linux/Docker runner 不能交叉构建原生 Windows EXE�
 | CPU 一直 0 | 首帧为 0 属正常；持续为 0 检查服务日志是否有报错 |
 | 重启 NAS 后不显示 | 确认 systemd 服务 enable 了；脚本会等 ESP32 上电自动续上 |
 | 串口名漂移（ttyACM0→1） | NAS 插了多个 USB 串口设备，服务里改用 `/dev/serial/by-id/xxx`（`ls /dev/serial/by-id/` 查看） |
-| 蓝牙通道连不上 | 状态页「蓝牙连接」卡片点「检测蓝牙环境」（fnOS 需 BlueZ 服务 + hci0 已开启且未被 rfkill 阻止）；设备需上电且在范围内，广播名 FNFO_BLE |
+| 蓝牙通道连不上 | 状态页「蓝牙连接」卡片点「检测蓝牙环境」（fnOS 需 BlueZ 服务 + hci0 已开启且未被 rfkill 阻止）；设备需上电且在范围内，广播名 FNFO_+MAC 末 4 位；多台设备可在状态页扫描下拉按名/MAC 选定 |
 | 从 2.0 升级后 Wi-Fi 通道没了 | 2.1 已移除全部 Wi-Fi 逻辑（含设备端配网/HTTP API），如需无线通道请使用蓝牙 BLE；旧 bridge.conf 中的 `WIFI_*` 键会在升级时自动清理 |
 
 ## 9. 文件清单
@@ -314,7 +316,7 @@ Windows act_runner**；Linux/Docker runner 不能交叉构建原生 Windows EXE�
 | `case/` | 3D 打印外壳三件套：OpenSCAD 源码 + STL + 预览图 + 配色预览页（见第 7 节） |
 | `ESP32_display.ino` | ESP32 草图（U8g2 中文显示 + 超时离线提示，OLED 旧版） |
 | `ESP32_display_robot_card/` | 本分支草图：机器人等待动画 + 数据页（0.96 寸彩屏 160×80）。uiType=card 分区卡片页 / uiType=default 经典三段式（缺省卡片），字段缺失或非法值按卡片处理。**1.x 纯串口固件，继续维护保证串口兼容** |
-| `ESP32_display_fnfo20/` | **Fnfo 2.1 固件**：robot_card 显示逻辑 + 串口/蓝牙双通道优先级（串口>蓝牙，3 秒接管）+ raw protocomm Security 1 BLE 推送（fnfo-push 端点，广播名 FNFO_BLE）+ 串口 status 诊断命令（见 6.1） |
+| `ESP32_display_fnfo20/` | **Fnfo 2.2 固件**：robot_card 显示逻辑 + 串口/蓝牙双通道优先级（串口>蓝牙，3 秒接管）+ raw protocomm Security 1 BLE 推送（fnfo-push 端点，唯一广播名 FNFO_+MAC 末 4 位）+ 蓝牙连接/断开事件指示 + 串口 status 诊断命令（见 6.1） |
 | `方案说明.md` | 本文档 |
 
 ## 10. 后续可扩展方向
