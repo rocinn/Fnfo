@@ -175,7 +175,8 @@ STATE = {
 LOG_RING = deque(maxlen=2048)
 LOG_LOCK = threading.Lock()
 
-# 状态页请求的待执行变更：HTTP 线程只写 pending，主循环在安全点消费
+# 状态页请求的待执行变更：HTTP 线程写 pending 并立即置位开关状态，
+# sender 创建/关闭等收尾由主循环在安全点消费
 PENDING = {"serial": None, "ble": None}   # None=无变更
 SERIAL_SENDER = None              # 常驻串口连接（主循环创建，独立于推送开关）
 BLE_SENDER = None                 # BLE 推送通道 sender（启用时存在）
@@ -889,13 +890,25 @@ document.getElementById("ble_check").onclick = async function () {
   btn.disabled = false;
 };
 async function setChannel(channel, on) {
+  const id = channel === "serial" ? "toggle_serial" : "toggle_ble";
+  const toggle = document.getElementById(id);
+  const stateEl = document.getElementById(id + "_state");
+  const prev = toggle.getAttribute("aria-checked") === "true";
+  // 乐观更新：点击立即翻转开关（后端 /api/transport 也已改为立即置位，
+  // 轮询回显与前端一致，不会再画回旧状态）；仅请求失败时回弹
+  toggle.setAttribute("aria-checked", String(on));
+  stateEl.textContent = on ? "推送已开启" : "推送已关闭";
   const body = {};
   body[channel] = on;
   try {
     await apiPost("/api/transport", body);
-    toast("通道开关已下发，即将生效");
+    toast("通道开关已生效");
     refresh();
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    toggle.setAttribute("aria-checked", String(prev));
+    stateEl.textContent = prev ? "推送已开启" : "推送已关闭";
+    toast(e.message, true);
+  }
 }
 document.getElementById("toggle_serial").onclick = function () {
   setChannel("serial", document.getElementById("toggle_serial").getAttribute("aria-checked") !== "true");
@@ -1102,9 +1115,14 @@ class StatusHandler(BaseHTTPRequestHandler):
             self.send_json(400, {"ok": False, "error": "参数必须为 serial/ble 布尔"})
             return
         for ch, on in targets.items():
-            set_channel(ch, on)
+            if not set_channel(ch, on):
+                error = f"{ch} 通道开关失败"
+                if ch == "ble" and on and ble_worker is None:
+                    error += f"（蓝牙模块不可用：{BLE_IMPORT_ERROR}）"
+                self.send_json(400, {"ok": False, "error": error})
+                return
         self.send_json(200, {"ok": True, "serial": bool(STATE["serial_push"]),
-                             "ble": bool(STATE["ble_push"]), "pending": True})
+                             "ble": bool(STATE["ble_push"])})
 
     def handle_ble_scan(self):
         """扫描周边 Fnfo 蓝牙设备（约 8 秒）：ThreadingHTTPServer 请求线程内执行，
@@ -1223,14 +1241,18 @@ def set_serial_dev(dev):
 
 
 def set_channel(channel, on):
-    """状态页请求开关某个推送通道（两路可同时开启）：只校验并写 pending，
-    由主循环在安全点执行。"""
+    """状态页请求开关某个推送通道（两路可同时开启）：校验后立即置位开关状态。
+    状态页轮询回显的就是这个字段，立即置位使点击无需等主循环 tick 才翻转；
+    sender 创建/关闭与配置回写等重活仍由主循环在安全点消费 PENDING 完成。"""
     if channel not in ("serial", "ble") or not isinstance(on, bool):
         return False
+    if on and channel == "ble" and ble_worker is None:
+        return False          # 蓝牙模块不可用：直接拒绝，避免前端乐观翻转后再回弹
     # BLE 推送无需预置设备地址：为空时 BlePushSender 自动按服务名/UUID 发现设备
     if bool(STATE[f"{channel}_push"]) == on:
         return True                                   # 状态未变，直接受理
     PENDING[channel] = on
+    STATE[f"{channel}_push"] = bool(on)               # 立即生效：下一轮推送即按新状态执行
     return True
 
 
@@ -1391,13 +1413,14 @@ class SerialSender:
 
 
 def apply_channel(channel, on):
-    """主循环安全点执行通道开关。串口开关只控制数据推送，不关闭串口连接。"""
+    """主循环安全点执行通道开关的收尾工作：sender 创建/关闭与配置回写。
+    开关状态已由 set_channel() 在请求时立即置位，这里失败时回滚该状态，
+    保证状态页回显与实际一致。串口开关只控制数据推送，不关闭串口连接。"""
     global SERIAL_SENDER, BLE_SENDER
     try:
         if channel == "serial":
             if SERIAL_SENDER is None:
                 SERIAL_SENDER = SerialSender(SERIAL)
-            STATE["serial_push"] = bool(on)
             _rewrite_conf("SERIAL_PUSH", "1" if on else "0")
         elif channel == "ble":
             if on and BLE_SENDER is None:
@@ -1408,7 +1431,6 @@ def apply_channel(channel, on):
                 BLE_SENDER.close()
                 BLE_SENDER = None
                 STATE["ble_address"] = ""       # 通道停用后清掉最近连接地址，避免状态页残留
-            STATE["ble_push"] = bool(on)
             _rewrite_conf("BLE_PUSH", "1" if on else "0")
         STATE["transport"] = _transport_summary(bool(STATE["serial_push"]),
                                                 bool(STATE["ble_push"]))
@@ -1417,6 +1439,7 @@ def apply_channel(channel, on):
         log(f"推送通道 {'启用' if on else '停用'}: {channel}")
         return True
     except Exception as exc:
+        STATE[f"{channel}_push"] = not bool(on)   # 回滚请求时立即置位的开关状态
         STATE["transport_error"] = f"{channel}: {exc}"
         log(f"{channel} 通道切换失败（{exc}）")
         return False

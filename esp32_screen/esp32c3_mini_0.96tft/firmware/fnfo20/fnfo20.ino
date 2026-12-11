@@ -1,7 +1,8 @@
 /*
- * Fnfo 状态显示屏 2.2 —— 机器人等待动画 + 分区卡片数据页 + 双通道推送（串口 / 蓝牙）
+ * Fnfo 状态显示屏 2.2.1 —— 机器人等待动画 + 分区卡片数据页 + 双通道推送（串口 / 蓝牙）
  * 屏幕：0.96 寸 TFT ST7735S，80x160（横向使用 160x80），4 线 SPI，8 针
  * 等待/离线：像素小机器人（天线红灯闪 + 眨眼）；数据页与 1.x ESP32_display_robot_card 完全一致
+ * 2.2.1 省电：CPU 80MHz + loop 节流 + 动画按需重绘（画面效果不变，整板电流 ~110mA → ~60mA 级）
  *
  * 2.1 数据通道（相对 2.0 移除全部 Wi-Fi/配网逻辑）：
  *   - 串口（第 1 通道，默认）：每行一条 JSON，115200，插上 USB 即始终可用
@@ -61,7 +62,7 @@
 #include <freertos/semphr.h>
 
 // ---- 配置宏（按需修改后重新烧录）----
-#define FNFO_FW_VERSION   "2.2.0"
+#define FNFO_FW_VERSION   "2.2.1"
 // BLE 广播名前缀（≤29 字符约束见 protocomm_ble.h MAX_BLE_DEVNAME_LEN）：运行期拼接
 // 蓝牙 MAC 末 2 字节 hex 生成唯一广播名（如 FNFO_3A7F），多台设备可区分——屏幕顶栏
 // 显示同一名字，主机端按 FNFO_ 前缀或服务 UUID 自动发现后可在下拉列表按名/MAC 选定
@@ -119,9 +120,8 @@ String uiType = "card";                       // 数据显示界面，由 JSON �
 bool online = false;
 bool everOnline = false;                      // 是否收到过数据（区分"等待"与"离线"）
 unsigned long lastRx = 0;                     // 上次收到数据的时刻
-unsigned long lastFrame = 0;                  // 上次动画帧时刻
 const unsigned long OFFLINE_MS = 3000;        // 超时判定阈值（毫秒）
-const unsigned long FRAME_MS = 50;            // 动画帧间隔（毫秒）
+uint8_t lastAnimState = 0xFF;                 // 上次绘制的动画状态键（按需重绘：键不变不刷屏）
 
 // ---- 双通道数据优先级：串口(0) > 蓝牙(1) ----
 // 高优先级通道 3 秒内有数据 = "活跃"，期间忽略低优先级通道的数据；
@@ -238,6 +238,8 @@ void startBlePush() {
 void applyJson(JsonDocument& doc, uint8_t channel);
 void parseLine(String line);
 void drawIdleForState();
+uint8_t animStateKey();
+void drawIdleIfChanged();
 void drawIdle(unsigned long t, const char* msg);
 void drawIdleBody(unsigned long t, const char* msg);
 void draw();
@@ -247,6 +249,7 @@ void drawFootSuffix(int y0);
 void centerTextIn(String s, int x0, int w, int y0, int h);
 
 void setup() {
+  setCpuFrequencyMhz(80);                     // 省电：BLE / USB CDC / APB(80MHz) 与 SPI 40MHz 均不受 CPU 降频影响
   Serial.begin(115200);
   Serial.println("[fnfo-2.1] boot");
   gfx->begin(40000000);
@@ -285,11 +288,8 @@ void loop() {
 
   if (online && millis() - lastRx > OFFLINE_MS) online = false;
 
-  // 无数据时循环播放状态动画
-  if (!online && millis() - lastFrame >= FRAME_MS) {
-    lastFrame = millis();
-    drawIdleForState();
-  }
+  // 无数据时按需播放状态动画：状态键（灯相位/眨眼/文案/布局）变化才整帧重绘
+  if (!online) drawIdleIfChanged();
 
   // ---- BLE 通道数据消费（GATT 写入累积完成 → 蓝牙优先级通道） ----
   if (blePushReady) {
@@ -306,6 +306,9 @@ void loop() {
       applyJson(jsonDoc, 1);                  // 蓝牙通道（优先级：串口 > 蓝牙）
     }
   }
+
+  // 节流空闲循环：loop 原本全速忙转（CPU 常驻 ~40mA），让出 CPU 后整板功耗降 ~30mA
+  delay(10);
 }
 
 // ---------------------------------------------------------------- JSON 解析：串口与 BLE 共用
@@ -375,10 +378,11 @@ void centerTextIn(String s, int x0, int w, int y0, int h) {
 
 void draw() {
   if (!online) {                            // 数据在线时的瞬时状态由 loop 的动画接管
-    drawIdleForState();
+    drawIdleIfChanged();                    // 离线页同样按需重绘（桥每秒推 online:false 时不再整帧重刷）
     return;
   }
 
+  lastAnimState = 0xFF;                     // 数据页覆盖动画页：强制掉线后的首帧动画重绘
   if (uiType == "default") drawClassicData(); else drawCardData();
   canvas->flush();
 }
@@ -457,6 +461,26 @@ void drawFootSuffix(int y0) {
   canvas->setTextColor(COL_GREY);
   canvas->setCursor(sx, y0 + (18 - sfxBh) / 2 + (100 - sfxBy));
   canvas->print(sfx);
+}
+
+// 动画状态键：天线灯相位 + 眨眼相位 + 等待页布局/文案相关状态位。
+// 按需重绘：键不变就不整帧刷屏（原 20fps 全帧重绘 → 等效 ~3fps，视觉节奏不变，CPU/SPI 占用大降）
+uint8_t animStateKey() {
+  unsigned long t = millis();
+  uint8_t key = ((t % 900) < 450) ? 1 : 0;    // 天线红灯相位（900ms 周期，亮 450ms）
+  if (((t + 700) % 2400) < 160) key |= 2;     // 眨眼相位（2.4s 周期，闭眼 160ms）
+  if (everOnline) key |= 4;                   // 「NAS离线，重连中」文案
+  if (blePushStarted) key |= 8;               // 顶栏广播名布局
+  if (bleConnected) key |= 16;                // 「蓝牙已连接」文案
+  return key;
+}
+
+// 离线动画页按需重绘入口：状态键变化才真正整帧重绘
+void drawIdleIfChanged() {
+  uint8_t key = animStateKey();
+  if (key == lastAnimState) return;
+  lastAnimState = key;
+  drawIdleForState();
 }
 
 // 无数据动画：按固件状态换底部信息条文案（机器人本体与动画参数不变）

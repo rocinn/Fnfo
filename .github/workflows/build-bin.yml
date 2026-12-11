@@ -9,7 +9,7 @@ name: build-firmware-bin
       version:
         description: "固件版本（x.y.z，例如 1.0.0）"
         required: true
-        default: "2.2.0"
+        default: "2.2.1"
 
 permissions:
   contents: write
