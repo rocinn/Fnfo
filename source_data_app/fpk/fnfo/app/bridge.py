@@ -987,19 +987,42 @@ def _strip_secrets(obj):
 
 
 def same_origin(handler):
-    """写状态接口的同源校验：Sec-Fetch-Site 明确跨站一律拒绝；Origin 与 Host 不一致拒绝。
-    UI 确认对话框只是体验层，不能替代服务端校验（规格 6.1）。"""
-    fetch_site = handler.headers.get("Sec-Fetch-Site", "")
-    if fetch_site and fetch_site not in ("same-origin", "none"):
-        return False
+    """写状态接口的同源校验：第三方站点发起的跨站请求一律拒绝。
+    UI 确认对话框只是体验层，不能替代服务端校验（规格 6.1）。
+
+    Sec-Fetch-Site 是浏览器强制附加的 forbidden header，页面 JS 无法伪造，可信：
+    - cross-site（另一站点页面发起的 CSRF）→ 拒绝；
+    - same-origin / same-site / none → 放行。same-site 覆盖 fnOS 主站（如 :5666）
+      以新标签/链接打开本应用（:8964，同站不同端口）的访问形态，不是跨站攻击；
+    - 经网关反代 / HTTPS 中继打开时浏览器视角仍是 same-origin，同样放行。
+    旧客户端（老 WebView 等）不带 Sec-Fetch-Site，退回 Origin 对比：
+    与 X-Forwarded-Host（反代场景）或 Host 比较 hostname，忽略 scheme 与端口。"""
+    fetch_site = handler.headers.get("Sec-Fetch-Site", "").strip().lower()
+    if fetch_site:
+        return fetch_site != "cross-site"
     origin = handler.headers.get("Origin", "")
     if not origin:
         return True
     try:
         parsed = urllib.parse.urlsplit(origin)
-        return parsed.scheme == "http" and parsed.netloc == handler.headers.get("Host", "")
     except ValueError:
         return False
+    origin_host = (parsed.hostname or "").lower()
+    if not origin_host:
+        return False
+    for header in ("X-Forwarded-Host", "Host"):
+        # X-Forwarded-Host 允许逗号分隔的代理链，取每一项比对
+        for host in handler.headers.get(header, "").split(","):
+            host = host.strip()
+            if not host:
+                continue
+            try:
+                host_name = urllib.parse.urlsplit("//" + host).hostname
+            except ValueError:
+                continue
+            if host_name and host_name.lower() == origin_host:
+                return True
+    return False
 
 
 _BT_CACHE = {"t": 0.0, "info": None}

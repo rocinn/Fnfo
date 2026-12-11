@@ -219,7 +219,8 @@ python tools/pc/build.py --version 2.2.0
 ```
 
 新构建输出到 `dist/exe-v2.2.0/fnfo-pc-v2.2.0.exe`（`--version exe-v2.2.0` 也可，
-版本同时写入程序内部）。构建产物统一放在 `dist/`，`tools/pc/` 只保留构建脚本与图标。
+版本同时写入程序内部；**版本号须与当前 fpk 版本一致**，见 6.3 版本策略）。
+构建产物统一放在 `dist/`，`tools/pc/` 只保留构建脚本与图标。
 双击 EXE 自动弹出原生窗口，日志写到 EXE 同目录的 `fnfo-pc.log`；
 串口自动绑定第一个 COM 口（设备后插也能自动识别），任务栏/窗口带 Fnfo 图标。
 **状态页所有设置（含蓝牙设备选定、串口、界面、主题、通道开关）持久化到 EXE 同目录的
@@ -245,12 +246,18 @@ python tools/pc/build.py --version 2.2.0
 | `exe-v<版本>` | `fnfo-pc-v<版本>.exe` + SHA256 | Artifacts、Packages、Release |
 | `bin-v<版本>` | 应用 BIN、merged BIN + SHA256 | Artifacts、Packages、Release |
 
-示例：`git tag exe-v2.2.0 && git push origin exe-v2.2.0`，固件将前缀换成
-`bin-v` 即可。EXE/BIN 版本直接由标签注入程序，不要求先修改源码；手动触发时输入
-`x.y.z`。**FPK 版本取自 manifest，且 build.sh 门禁校验 manifest 与固件
-`FNFO_FW_VERSION` 必须一致**——升版本只改 `fpk/esp32-oled-bridge/manifest` 与
-固件 `FNFO_FW_VERSION` 两处（数值相同），再打 `fpk-v<版本>` 标签；标签与版本不符时
-CI 直接失败。Packages 地址统一为 `generic/fnfo/<版本>/`，密钥复用 `PACKAGES_TOKEN`。
+示例：`git tag exe-v2.2.0 && git push origin exe-v2.2.0`，手动触发时输入
+`x.y.z`。EXE/BIN 版本直接由标签注入程序，不要求先修改源码。
+
+**版本策略**：
+- **fpk 与 exe 统一版本**：每次功能发布用同一个版本号，改 `fpk/esp32-oled-bridge/manifest`
+  后打 `fpk-v<版本>` 与 `exe-v<版本>` 标签各构建一次；FPK 版本取自 manifest，
+  标签与 manifest 不符时 CI 直接失败。
+- **固件独立版本**：固件版本即 ino 中的 `FNFO_FW_VERSION`（bin 产物沿用），只在
+  固件代码变化时升级自己的版本号并打 `bin-v<固件版本>` 标签，与 fpk/exe 版本无关；
+  build.sh 不校验固件版本与 manifest 的一致性。
+
+Packages 地址统一为 `generic/fnfo/<版本>/`，密钥复用 `PACKAGES_TOKEN`。
 
 FPK/BIN 使用 `ubuntu-latest`。**EXE 工作流使用 `windows-latest`，必须额外注册
 Windows act_runner**；Linux/Docker runner 不能交叉构建原生 Windows EXE。

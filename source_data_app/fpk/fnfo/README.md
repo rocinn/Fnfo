@@ -14,7 +14,7 @@
   USB 串口开关只决定是否发送数据，不关闭串口
 - 状态页包含「设备设置 / 推送通道 / 蓝牙连接」模块；蓝牙连接卡片可扫描周边 Fnfo 屏并
   选定目标设备（空值恢复自动发现）；推送统计并入顶部数据卡，通道错误并入推送通道卡；
-  所有写接口校验 Origin/Sec-Fetch-Site
+  所有写接口拒绝第三方站点发起的跨站请求（Sec-Fetch-Site，旧客户端回退 Origin/X-Forwarded-Host 比对）
 - BLE 依赖（bleak/dbus-fast/protobuf/cryptography 及闭包）**离线打包**在 `app/vendor/`
   （解包 wheel + `requirements.lock`，见 `app/esp_prov/README.md` 与 vendor 内 dist-info 许可证）
 
@@ -143,7 +143,7 @@ BLE_ADAPTER=hci0               BLE_DEVICE_ADDR=      # 状态页选定的蓝牙�
 bridge 在 8964 端口提供状态页（`/` 页面 + `/api/status` JSON）与通道 API：
 `/api/bluetooth`（BlueZ 预检）、`/api/transport`（`{"serial":bool,"ble":bool}`）、
 `/api/ble_scan`（扫描周边 Fnfo 设备，约 8 秒）、`/api/ble_device`（选定/恢复自动发现）。
-所有写接口校验 Origin/Sec-Fetch-Site；公开响应递归剔除 password/pop/token 键；
+所有写接口拒绝第三方站点发起的跨站请求（Sec-Fetch-Site，旧客户端回退 Origin/X-Forwarded-Host 比对）；公开响应递归剔除 password/pop/token 键；
 日志限频且不含请求头。
 桌面图标即指向状态页；端口被占用时仅记日志，不影响推送。
 
