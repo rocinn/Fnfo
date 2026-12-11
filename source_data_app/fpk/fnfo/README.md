@@ -6,14 +6,14 @@
 - `serial`（第 1 通道，默认，1.x 兼容）：每秒一行 JSON 写 USB 串口，纯标准库 termios，无需 pyserial
 - `ble`（第 2 通道，`app/ble_worker.py`）：raw protocomm Security 1 会话建立后向 `fnfo-push`
   自定义端点（GATT FF54）每秒写加密 JSON；2.2 固件广播名唯一（`FNFO_` + 蓝牙 MAC 末 4 位，
-  如 `FNFO_3A7F`），主机端按广播名前缀或 Service UUID 自动发现，也可在状态页扫描后
-  **选定指定设备**（多台屏幕在场时按名/MAC 对照选定，选定值持久化）；断线每 2 秒重连、
+  如 `FNFO_3A7F`），主机端在状态页扫描后**手动选定指定设备**才连接（2.2.5 起不再自动发现，
+  多台屏幕在场时按名/MAC 对照选定，选定值持久化）；断线每 2 秒重连、
   队列丢最旧保最新；BLE 只用于数据传输，不承担配网
 - 两通道独立推送：串口与 BLE 可同时开启、互不阻塞，不通的通道自动跳过并记录自己的错误；状态页开关切换
 - **串口连接与推送解耦**：设备设置中的串口配置始终尝试连接（失败每 2 秒重试），
   USB 串口开关只决定是否发送数据，不关闭串口
 - 状态页包含「设备设置 / 推送通道 / 蓝牙连接」模块；蓝牙连接卡片可扫描周边 Fnfo 屏并
-  选定目标设备（空值恢复自动发现）；推送统计并入顶部数据卡，通道错误并入推送通道卡；
+  手动选定目标设备（未选定不连接）；推送统计并入顶部数据卡，通道错误并入推送通道卡；
   所有写接口拒绝第三方站点发起的跨站请求（Sec-Fetch-Site，旧客户端回退 Origin/X-Forwarded-Host 比对）
 - BLE 依赖（bleak/dbus-fast/protobuf/cryptography 及闭包）**离线打包**在 `app/vendor/`
   （解包 wheel + `requirements.lock`，见 `app/esp_prov/README.md` 与 vendor 内 dist-info 许可证）
@@ -99,7 +99,8 @@ app/ble_worker.py        BLE 推送 worker：蓝牙分层预检 preflight()（�
                          Windows 走 WinRT 无线电枚举；可修复状态附带 fix 动作计划，
                          run_fix() 执行白名单命令：apt 装 bluez / systemctl / rfkill /
                          modprobe / D-Bus 适配器上电）
-                         + 自动发现/重连的 fnfo-push Security 1 加密推送 sender（BlePushSender）
+                         + 断线重连的 fnfo-push Security 1 加密推送 sender（BlePushSender，
+                         2.2.5 起未选定地址时待机，不自动发现）
                          + scan_devices()：状态页下拉的周边 Fnfo 设备扫描（FNFO_ 前缀或服务
                          UUID，按 RSSI 降序）
 app/esp_prov/            乐鑫 ESP-IDF protocomm 客户端精简版（固定提交，Apache-2.0，窄补丁，
@@ -132,13 +133,13 @@ app/ui/images            桌面图标（由 ../tools/make_icons.py 一并生成�
 SERIAL_DEV=/dev/ttyACM0        UI_TYPE=default       THEME=auto
 SERIAL_PUSH=1                  # 仅控制串口数据推送（1/0），串口连接始终按 SERIAL_DEV 尝试
 BLE_PUSH=0                     # BLE 通道开关（1/0），默认关；两路可同时为 1
-BLE_ADAPTER=hci0               BLE_DEVICE_ADDR=      # 状态页选定的蓝牙设备 MAC，空 = 自动发现
+BLE_ADAPTER=hci0               BLE_DEVICE_ADDR=      # 状态页选定的蓝牙设备 MAC，空 = 未选定（不连接）
 ```
 
 状态页「设备设置」（或安装默认/已有配置）→ `bridge.conf` → `cmd/main start` 以 root
 拉起 `app/bridge.py`（stderr/stdout 重定向到 `var/bridge.log`）→ 主循环每秒构造 JSON，
 经各启用 sender 独立推送：`serial` 写串口（拔掉自动重试）/ `ble` 经 Security 1 写
-`fnfo-push`（自动发现与重连）。通道切换由状态页发起，主循环安全点执行，各路错误互不清除；
+`fnfo-push`（选定设备，断线重连）。通道切换由状态页发起，主循环安全点执行，各路错误互不清除；
 开关状态回写 bridge.conf，重启保留。
 串口设备与数据界面（uiType）在状态页「设备设置」卡片直接修改，蓝牙目标设备在
 「蓝牙连接」卡片扫描选定（POST /api/serial_dev、/api/ui_type、/api/ble_device，
@@ -146,7 +147,7 @@ BLE_ADAPTER=hci0               BLE_DEVICE_ADDR=      # 状态页选定的蓝牙�
 
 bridge 在 8964 端口提供状态页（`/` 页面 + `/api/status` JSON）与通道 API：
 `/api/bluetooth`（蓝牙分层预检：硬件/驱动/服务/适配器/电源，附 `hardware` 判定字段）、`/api/transport`（`{"serial":bool,"ble":bool}`）、
-`/api/ble_scan`（扫描周边 Fnfo 设备，约 8 秒）、`/api/ble_device`（选定/恢复自动发现）、
+`/api/ble_scan`（扫描周边 Fnfo 设备，约 8 秒）、`/api/ble_device`（选定目标设备 MAC，不自动发现）、
 `/api/ble_fix`（执行蓝牙一键修复：白名单命令 + D-Bus 上电，同源校验，过程写入日志）。
 所有写接口拒绝第三方站点发起的跨站请求（Sec-Fetch-Site，旧客户端回退 Origin/X-Forwarded-Host 比对）；公开响应递归剔除 password/pop/token 键；
 日志限频且不含请求头。

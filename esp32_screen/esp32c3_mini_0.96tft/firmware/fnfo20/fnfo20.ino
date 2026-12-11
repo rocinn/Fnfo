@@ -1,8 +1,12 @@
 /*
- * Fnfo 状态显示屏 2.2.1 —— 机器人等待动画 + 分区卡片数据页 + 双通道推送（串口 / 蓝牙）
+ * Fnfo 状态显示屏 2.2.3 —— 机器人等待动画 + 分区卡片数据页 + 双通道推送（串口 / 蓝牙）
  * 屏幕：0.96 寸 TFT ST7735S，80x160（横向使用 160x80），4 线 SPI，8 针
- * 等待/离线：像素小机器人（天线红灯闪 + 眨眼）；数据页与 1.x ESP32_display_robot_card 完全一致
+ * 等待/离线：像素小机器人（天线红灯闪 + 眨眼）；数据页布局沿用 1.x ESP32_display_robot_card
  * 2.2.1 省电：CPU 80MHz + loop 节流 + 动画按需重绘（画面效果不变，整板电流 ~110mA → ~60mA 级）
+ * 2.2.2 界面：移除「NAS离线，重连中」页（不直观），无数据时统一显示顶栏广播名界面
+ *   （FNFO_ + 蓝牙地址后缀，方便与主机端扫描列表对照选定）
+ * 2.2.3 界面：页脚改左右两半——左侧显示 NAS 推送的设备名称（name 字段，主机名），
+ *   右侧运行时间（去掉「已运行」前缀）；页脚蓝牙地址后缀移除，等待页顶栏仍显示广播名
  *
  * 2.1 数据通道（相对 2.0 移除全部 Wi-Fi/配网逻辑）：
  *   - 串口（第 1 通道，默认）：每行一条 JSON，115200，插上 USB 即始终可用
@@ -62,10 +66,10 @@
 #include <freertos/semphr.h>
 
 // ---- 配置宏（按需修改后重新烧录）----
-#define FNFO_FW_VERSION   "2.2.1"
+#define FNFO_FW_VERSION   "2.2.3"
 // BLE 广播名前缀（≤29 字符约束见 protocomm_ble.h MAX_BLE_DEVNAME_LEN）：运行期拼接
 // 蓝牙 MAC 末 2 字节 hex 生成唯一广播名（如 FNFO_3A7F），多台设备可区分——屏幕顶栏
-// 显示同一名字，主机端按 FNFO_ 前缀或服务 UUID 自动发现后可在下拉列表按名/MAC 选定
+// 显示同一名字，主机端扫描后按名/MAC 在下拉列表选定（2.2.5 起主机端不自动发现）
 #define FNFO_BLE_PREFIX   "FNFO_"
 // protocomm Security 1 PoP：编译期固定，与 NAS 端 ble_worker.py 的 FNFO_POP 一致；
 // 仅用于确认「连接者能物理看到设备」，不是秘密（乐鑫 Security 1 限制：≤64 字符可见 ASCII）
@@ -117,8 +121,8 @@ Arduino_Canvas *canvas = new Arduino_Canvas(160, 80, gfx);   // 整帧缓冲，�
 // ---- 显示状态（沿用 1.x 语义）----
 String ip = "--", upStr = "--", cpuS = "--", memS = "--";
 String uiType = "card";                       // 数据显示界面，由 JSON 的 uiType 字段控制（彩屏默认卡片布局）
+String devName = "--";                        // 设备名称：NAS 推送的 name 字段（主机名），页脚左侧显示
 bool online = false;
-bool everOnline = false;                      // 是否收到过数据（区分"等待"与"离线"）
 unsigned long lastRx = 0;                     // 上次收到数据的时刻
 const unsigned long OFFLINE_MS = 3000;        // 超时判定阈值（毫秒）
 uint8_t lastAnimState = 0xFF;                 // 上次绘制的动画状态键（按需重绘：键不变不刷屏）
@@ -245,7 +249,9 @@ void drawIdleBody(unsigned long t, const char* msg);
 void draw();
 void drawCardData();
 void drawClassicData();
-void drawFootSuffix(int y0);
+int textWidthOf(const String& s);
+String fitTextW(const String& s, int maxW);
+void drawFooterSplit(const String& name, const String& up, int y0);
 void centerTextIn(String s, int x0, int w, int y0, int h);
 
 void setup() {
@@ -322,10 +328,10 @@ void applyJson(JsonDocument& doc, uint8_t channel) {
   lastRx = millis();                          // 解析成功即视为心跳
   online = doc["online"] | false;
   if (!online) { draw(); return; }
-  everOnline = true;
 
   uiType = doc["uiType"] | "card";            // 数据界面样式；缺失/非法值回退卡片布局
   if (uiType != "default") uiType = "card";
+  devName = doc["name"] | "--";               // 设备名称（NAS 主机名）；旧版桥无此字段时保持 --
 
   ip   = doc["ip"].as<String>();
   cpuS = String(doc["cpu"].as<float>(), 0) + "%";
@@ -424,11 +430,10 @@ void drawCardData() {
   canvas->fillRect(0, 59, 160, 21, COL_FOOTBG);
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
   canvas->setTextColor(COL_WHITE);
-  centerTextIn("已运行 " + upStr, 0, 160, 57, 18);
-  drawFootSuffix(57);
+  drawFooterSplit(devName, upStr, 57);        // 左设备名称 / 右运行时间（2.2.3）
 }
 
-// uiType=default：经典三段式（OLED 版同款布局移植到 160x80——CPU/内存 → 大号居中 IP → 已运行）
+// uiType=default：经典三段式（OLED 版同款布局移植到 160x80——CPU/内存 → 大号居中 IP → 页脚左名称右时间）
 void drawClassicData() {
   canvas->fillScreen(COL_BG);
 
@@ -442,25 +447,53 @@ void drawClassicData() {
   canvas->drawFastHLine(6, 55, 148, COL_GREY);
 
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
-  centerTextIn("已运行 " + upStr, 0, 160, 58, 18);
-  drawFootSuffix(58);
+  drawFooterSplit(devName, upStr, 58);        // 左设备名称 / 右运行时间（2.2.3）
 }
 
-// 页脚右侧追加蓝牙唯一标识后缀（fnfoBleName 的 4 位 hex，如 "3A7F"）：
-// 先量后缀与"已运行"主文案宽度，右侧放得下（间距 ≥6px）才画，避免与居中文本重叠。
-// 需在页脚文字字体（wqy14）已设置、主文案已画完之后调用；y0 与对应 centerTextIn 一致。
-void drawFootSuffix(int y0) {
-  const char *sfx = fnfoBleName + strlen(FNFO_BLE_PREFIX);
+// 文本宽度探针（当前字体；y=100 探针法与 centerTextIn 一致）
+int textWidthOf(const String& s) {
   int16_t bx, by;
   uint16_t bw, bh;
-  canvas->getTextBounds(sfx, 0, 100, &bx, &by, &bw, &bh);
-  int sfxW = bw, sfxBy = by, sfxBh = bh;
-  canvas->getTextBounds(("已运行 " + upStr).c_str(), 0, 100, &bx, &by, &bw, &bh);
-  int sx = 154 - sfxW;                        // 右对齐留 6px 边距（154 = 160 - 6）
-  if ((160 - (int)bw) / 2 + (int)bw + 6 > sx) return;
-  canvas->setTextColor(COL_GREY);
-  canvas->setCursor(sx, y0 + (18 - sfxBh) / 2 + (100 - sfxBy));
-  canvas->print(sfx);
+  canvas->getTextBounds(s.c_str(), 0, 100, &bx, &by, &bw, &bh);
+  return bw;
+}
+
+// UTF-8 按完整字符截断到 maxW 宽度内（逐字符回退再量宽，不切断多字节中文避免乱码）
+String fitTextW(const String& s, int maxW) {
+  if (textWidthOf(s) <= maxW) return s;
+  String out = s;
+  while (out.length() > 1) {
+    int cut = (int)out.length() - 1;
+    while (cut > 0 && (out[cut] & 0xC0) == 0x80) cut--;   // 回退到 UTF-8 首字节
+    out.remove(cut);
+    if (textWidthOf(out) <= maxW) break;
+  }
+  return out;
+}
+
+// 页脚左右两半（2.2.3）：左侧设备名称（NAS 推送 name 字段，过宽按整字截断），
+// 右侧运行时间（去掉「已运行」前缀）；时间异常过宽时压缩名称，保证两段不重叠。
+// 两段共用一条基线：纯 ASCII 与中英混合的墨迹框高度不同，若各自按自身墨迹居中
+// 会上下错位；此处取两段墨迹框的并集在 18px 带内整体居中，再反推共同基线。
+// 需在页脚字体（wqy14）与文字色已设置后调用；y0 与原 centerTextIn 页脚一致。
+void drawFooterSplit(const String& name, const String& up, int y0) {
+  int leftMax = 154 - 6 - textWidthOf(up) - 8; // 名称可用宽 = 总宽 - 右时间 - 两端边距 - 中缝间隙
+  if (leftMax > 68) leftMax = 68;              // 左右各占一半：0..74 / 86..154
+  if (leftMax < 12) leftMax = 12;
+  String n = fitTextW(name, leftMax);
+  int16_t bx, by;
+  uint16_t bw, bh;
+  canvas->getTextBounds(n.c_str(), 0, 100, &bx, &by, &bw, &bh);
+  int nTop = 100 - by, nBot = by + (int)bh - 100;      // 名称墨迹在基线上/下方的距离
+  canvas->getTextBounds(up.c_str(), 0, 100, &bx, &by, &bw, &bh);
+  int uTop = 100 - by, uBot = by + (int)bh - 100;      // 时间墨迹在基线上/下方的距离
+  int dTop = max(nTop, uTop), dBot = max(nBot, uBot);  // 并集墨迹框
+  int base = y0 + (18 - (dTop + dBot)) / 2 + dTop;     // 整体居中后的共同基线
+  int upW = bw;
+  canvas->setCursor(6, base);
+  canvas->print(n);
+  canvas->setCursor(154 - upW, base);
+  canvas->print(up);
 }
 
 // 动画状态键：天线灯相位 + 眨眼相位 + 等待页布局/文案相关状态位。
@@ -469,7 +502,6 @@ uint8_t animStateKey() {
   unsigned long t = millis();
   uint8_t key = ((t % 900) < 450) ? 1 : 0;    // 天线红灯相位（900ms 周期，亮 450ms）
   if (((t + 700) % 2400) < 160) key |= 2;     // 眨眼相位（2.4s 周期，闭眼 160ms）
-  if (everOnline) key |= 4;                   // 「NAS离线，重连中」文案
   if (blePushStarted) key |= 8;               // 顶栏广播名布局
   if (bleConnected) key |= 16;                // 「蓝牙已连接」文案
   return key;
@@ -483,10 +515,10 @@ void drawIdleIfChanged() {
   drawIdleForState();
 }
 
-// 无数据动画：按固件状态换底部信息条文案（机器人本体与动画参数不变）
-// 文案优先级固定：everOnline（掉线）一律显示「NAS离线，重连中」覆盖等待文案
+// 无数据动画：蓝牙服务就绪即显示顶栏唯一广播名界面（含蓝牙地址后缀，掉线/等待共用——
+// 2.2.2 移除「NAS离线，重连中」页：不直观，且与主机端扫描选定设备无关）；底部信息条
+// 按 GATT 连接状态换文案。蓝牙栈异常未就绪时退回纯等待页（机器人本体与动画参数不变）
 void drawIdleForState() {
-  if (everOnline) { drawIdle(millis(), "NAS离线，重连中"); return; }
   if (blePushStarted) {
     // 蓝牙服务就绪：顶栏显示唯一广播名（FNFO_+MAC 末 4 位），方便对照主机扫描到的设备；
     // 底部信息条按连接状态换文案——主机 GATT 连上即提示已连接

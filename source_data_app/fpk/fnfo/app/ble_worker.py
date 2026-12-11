@@ -104,13 +104,12 @@ def scan_devices(adapter="", timeout=8):
 class BlePushSender:
     """protocomm Security 1 推送：专用线程、独立事件循环、断线自动重连。
     send() 非阻塞，队列满时丢最旧保最新；连接与发送失败仅反映到链路状态，
-    不阻塞串口 sender，也不在日志中输出负载或 PoP。"""
+    不阻塞串口 sender，也不在日志中输出负载或 PoP。
+    2.2.5 起不再自动发现：address 为空时保持待机（不扫描不连接），
+    待状态页扫描选定设备后由 bridge 重建线程。"""
 
     def __init__(self, address, adapter=""):
         self.address = address
-        # 配置的固定地址不自动改写；自动发现的地址连接失败时清除并重新扫描
-        # （设备重启后广播地址可能变化）
-        self._static_addr = bool(address)
         self.adapter = adapter or ("winrt" if os.name == "nt" else "hci0")
         self._q = queue.Queue(maxsize=4)
         self._stop = threading.Event()
@@ -133,24 +132,14 @@ class BlePushSender:
         self._stop.set()
         self._thread.join(timeout=5)
 
-    async def _discover_address(self):
-        """未保存设备地址时自动发现（复用 _scan_devices_async 的扫描结果）：
-        优先 2.1 固件唯一广播名（FNFO_ 前缀，最可靠），匹配不到再取服务 UUID
-        兜底设备（兼容仍运行 2.0 固件的设备）；同优先级取 RSSI 最强者。"""
-        devices = await _scan_devices_async(self.adapter)
-        for d in devices:
-            if d["name"].upper().startswith("FNFO_"):
-                return d["address"]
-        return devices[0]["address"] if devices else ""
-
     def _run(self):
         async def _main():
             while not self._stop.is_set():
                 tp = None
                 try:
                     if not self.address:
-                        self.address = await self._discover_address()
-                    if not self.address:
+                        # 2.2.5 起不自动发现：未选定设备时保持待机，
+                        # 状态页扫描选定后由 bridge 重建线程并传入地址
                         await asyncio.sleep(3)
                         continue
                     tp = transport.Transport_BLE(
@@ -179,8 +168,6 @@ class BlePushSender:
                 except Exception as exc:
                     # 失败原因打印到 bridge.log / fnfo-pc.log（不含负载与 PoP），便于排障
                     print(f"[ble-push] cycle failed: {type(exc).__name__}: {exc}", flush=True)
-                    if not self._static_addr and self.address:
-                        self.address = ""      # 自动发现的地址连不上：下轮重新扫描
                 finally:
                     self._link.clear()
                     if tp is not None:

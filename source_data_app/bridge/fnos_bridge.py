@@ -33,6 +33,7 @@ LOG_FILE  = os.environ.get("LOG_FILE",
 HOST_PROC = "/proc"
 HOST_SYS  = "/sys"
 PUSH_INTERVAL = 1.0          # 推送周期（秒）
+DEVICE_NAME = (socket.gethostname() or "NAS").strip()[:20] or "NAS"   # 屏幕页脚左侧显示
 
 # ---------------------------------------------------------------- 日志
 def log(m):
@@ -149,6 +150,7 @@ def main():
                 cputemp=cpu_temp(), uptime=uptime_s(),
                 rx=rx, tx=tx, ts=int(time.time()), online=True,
                 uiType=UI_TYPE,
+                name=DEVICE_NAME,
             )
             line = json.dumps(d, separators=(",", ":"))
             ser.write((line + "\n").encode())

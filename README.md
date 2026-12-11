@@ -51,12 +51,11 @@
 ```text
  ▓▓▓▓▓▓ 192.168.5.135 ▓▓▓▓▓▓   ← 蓝底白字横条，视觉主体（NAS 的 IP）
 ░ CPU     5% ░│░ 内存     16% ░ ← 白底卡片区：标签灰字 + 彩色数值，同行、条内居中
- ▓▓▓▓▓ 已运行 9天14时 ▓▓▓▓▓   ← 深灰页脚条
+ ▓▓▓▓▓ fnos        9天14时 ▓▓▓   ← 深灰页脚条：左设备名称 / 右运行时间（2.2.3 起）
 ```
 
 - 显示 IP / CPU / 内存 / 运行时间；IP 大字置于顶部蓝条
-- 无数据时播放像素机器人等待动画（天线红灯闪 + 眨眼，顶栏显示唯一广播名 FNFO_+MAC 末 4 位；蓝牙连上后提示“蓝牙已连接”）
-- 超过 3 秒无数据切回机器人动画并提示"NAS离线，重连中"
+- 无数据时播放像素机器人等待动画（天线红灯闪 + 眨眼，顶栏显示唯一广播名 FNFO_+MAC 末 4 位；蓝牙连上后提示“蓝牙已连接”）；超过 3 秒无数据切回该动画页（2.2.2 起不再单独显示“NAS离线，重连中”页）
 - 温度/网速/时间戳字段协议仍保留，但屏幕不显示
 
 ## 4. 数据协议
@@ -65,7 +64,7 @@
 
 ```json
 {"ip":"192.168.5.135","port":5666,"cpu":4.3,"mem":16.0,"cputemp":43,
- "uptime":830379,"rx":7852,"tx":42560,"ts":1789830666,"online":true,"uiType":"card"}
+ "uptime":830379,"rx":7852,"tx":42560,"ts":1789830666,"online":true,"uiType":"card","name":"fnos"}
 ```
 
 | 字段 | 含义 | 来源 |
@@ -79,6 +78,7 @@
 | ts | 发送时刻 Unix 时间戳 | time.time() |
 | online | 桥存活标志 | 固定 true；异常时发 false |
 | uiType | 数据显示界面样式 | default（经典三段式，IP 大字居中）/ card（分区卡片式，默认）；缺失或非法值按 default 处理 |
+| name | 设备名称（主机名，截断 20 字符） | socket.gethostname()；屏幕页脚左侧显示（2.2.3 固件起），旧固件忽略该字段不受影响 |
 
 固件多通道优先级：**串口(0) > 蓝牙(1)**。高优先级通道 3 秒内有数据 = 活跃，期间忽略低优先级数据；高优先级通道停止推送 3 秒后（拔线/断连/关开关），低优先级通道自动接管（故障自动转移）。
 
@@ -133,7 +133,7 @@ journalctl -u fnos-bridge -f        # 看日志
 
 ### 5.4 应用中心 fpk 安装（替代 systemd，推荐）
 
-不想 SSH 配 systemd 的话，可以把桥接做成 fnOS 应用中心的 app（`fpk/esp32-oled-bridge/`），装完后图形化改串口、点启动即可常驻，功能与 `fnos_bridge.py` 完全一致（数据协议不变，ESP32 固件无需改动），且**无需 pip 装 pyserial**（串口用 Python 标准库 termios 直写）。
+不想 SSH 配 systemd 的话，可以把桥接做成 fnOS 应用中心的 app（`fpk/esp32-oled-bridge/`），装完后图形化改串口、点启动即可常驻，功能与 `fnos_bridge.py` 完全一致（数据协议向后兼容：新增的 name 字段旧固件直接忽略，ESP32 固件不升级也能用），且**无需 pip 装 pyserial**（串口用 Python 标准库 termios 直写）。
 
 打包（Windows / fnOS / macOS 均可；fnOS 自带 fnpack，Windows 从 [fnpack 文档](https://developer.fnnas.com/docs/cli/fnpack/) 下载二进制放到 `PATH` 或仓库 `.tools/` 目录）：
 
@@ -154,7 +154,7 @@ appcenter-cli install-fpk fnfo-v<版本号>.fpk   # 命令行直装（推荐，�
 
 - **设备设置**卡片：串口设备下拉（带刷新）、数据界面、主题外观
 - **推送通道**卡片：「USB 串口」「蓝牙 BLE」两个独立开关（可同时开启，立即生效并保存）
-- **蓝牙连接**卡片：连接状态、设备地址、「蓝牙设备」下拉（扫描周边 Fnfo 屏并选定指定设备，名字与屏幕顶栏一致；不选定则自动发现 FNFO_ 前缀）、蓝牙环境检测（分层结论：无硬件 / 有硬件缺驱动 / 硬件正常但服务未运行 / rfkill 等）、一键修复（检测到可自动处理的状态时出现：apt 安装并启动 bluez / systemctl 启动服务 / rfkill 解锁 / modprobe btusb / 适配器 D-Bus 上电；应用以 root 运行，动作白名单不经 shell，过程写入 bridge.log）
+- **蓝牙连接**卡片：连接状态、设备地址、「蓝牙设备」下拉（扫描周边 Fnfo 屏并手动选定指定设备，名字与屏幕顶栏一致；不选定不连接）、蓝牙环境检测（分层结论：无硬件 / 有硬件缺驱动 / 硬件正常但服务未运行 / rfkill 等）、一键修复（检测到可自动处理的状态时出现：apt 安装并启动 bluez / systemctl 启动服务 / rfkill 解锁 / modprobe btusb / 适配器 D-Bus 上电；应用以 root 运行，动作白名单不经 shell，过程写入 bridge.log）
 - 顶部数据卡：串口打开状态、推送统计、进程运行时间；运行日志在卡片下方，2 秒自动刷新
 
 运行日志文件在应用 `var/bridge.log`。与 systemd 方式**二选一**（串口互斥，同时跑会互相干扰）。
@@ -179,7 +179,7 @@ appcenter-cli install-fpk fnfo-v<版本号>.fpk   # 命令行直装（推荐，�
   广播名唯一（`FNFO_` + 蓝牙 MAC 末 4 位 hex，如 `FNFO_3A7F`，屏幕顶栏显示同名），PoP 固定 `fnfo2026`（`FNFO_POP` 宏，可自行修改后重烧并同步改主机端）
   - GATT 端点：`prov-session`=FF51（会话握手）、`proto-ver`=FF53（协议版本）、
     `fnfo-push`=FF54（加密 JSON 推送）；服务 UUID 为自定义 128-bit（`FNFO_SERVICE_UUID_TEXT`），
-    主机端按 `FNFO_` 前缀广播名或该 UUID 自动发现设备
+    主机端状态页扫描时按 `FNFO_` 前缀广播名或该 UUID 识别设备，由用户手动选定连接
   - 2.0 起的 Wi-Fi 配网/重配网/HTTP API/mDNS 已移除；BLE 只用于数据传输，
     protocomm 走 raw API（不加载配网管理器，完全不触碰 Wi-Fi）
 - **多通道数据接收 + 优先级**：串口(0) > 蓝牙(1)，3 秒接管（见第 4 节）
