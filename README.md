@@ -154,7 +154,7 @@ appcenter-cli install-fpk fnfo-v<版本号>.fpk   # 命令行直装（推荐，�
 
 - **设备设置**卡片：串口设备下拉（带刷新）、数据界面、主题外观
 - **推送通道**卡片：「USB 串口」「蓝牙 BLE」两个独立开关（可同时开启，立即生效并保存）
-- **蓝牙连接**卡片：连接状态、设备地址、「蓝牙设备」下拉（扫描周边 Fnfo 屏并选定指定设备，名字与屏幕顶栏一致；不选定则自动发现 FNFO_ 前缀）、蓝牙环境检测
+- **蓝牙连接**卡片：连接状态、设备地址、「蓝牙设备」下拉（扫描周边 Fnfo 屏并选定指定设备，名字与屏幕顶栏一致；不选定则自动发现 FNFO_ 前缀）、蓝牙环境检测（分层结论：无硬件 / 有硬件缺驱动 / 硬件正常但服务未运行 / rfkill 等）、一键修复（检测到可自动处理的状态时出现：apt 安装并启动 bluez / systemctl 启动服务 / rfkill 解锁 / modprobe btusb / 适配器 D-Bus 上电；应用以 root 运行，动作白名单不经 shell，过程写入 bridge.log）
 - 顶部数据卡：串口打开状态、推送统计、进程运行时间；运行日志在卡片下方，2 秒自动刷新
 
 运行日志文件在应用 `var/bridge.log`。与 systemd 方式**二选一**（串口互斥，同时跑会互相干扰）。
@@ -305,7 +305,7 @@ Windows act_runner**；Linux/Docker runner 不能交叉构建原生 Windows EXE�
 | CPU 一直 0 | 首帧为 0 属正常；持续为 0 检查服务日志是否有报错 |
 | 重启 NAS 后不显示 | 确认 systemd 服务 enable 了；脚本会等 ESP32 上电自动续上 |
 | 串口名漂移（ttyACM0→1） | NAS 插了多个 USB 串口设备，服务里改用 `/dev/serial/by-id/xxx`（`ls /dev/serial/by-id/` 查看） |
-| 蓝牙通道连不上 | 状态页「蓝牙连接」卡片点「检测蓝牙环境」（fnOS 需 BlueZ 服务 + hci0 已开启且未被 rfkill 阻止）；设备需上电且在范围内，广播名 FNFO_+MAC 末 4 位；多台设备可在状态页扫描下拉按名/MAC 选定 |
+| 蓝牙通道连不上 | 状态页「蓝牙连接」卡片点「检测蓝牙环境」，出现「一键修复」可直接执行（fnOS 应用为 root：未装 bluez 自动 apt 安装并 `systemctl enable --now`，rfkill 自动解锁，适配器未上电自动 D-Bus 上电，缺驱动尝试 modprobe btusb）；无法自动修复的按结论处理：无硬件（无 hci 且 USB/PCI 无蓝牙设备）→ 换 USB 适配器或核对 BIOS；有硬件缺驱动（有 USB/PCI 蓝牙设备但无 hci）→ 查 `dmesg` 蓝牙日志；设备需上电且在范围内，广播名 FNFO_+MAC 末 4 位，多台设备可在状态页扫描下拉按名/MAC 选定 |
 | 从 2.0 升级后 Wi-Fi 通道没了 | 2.1 已移除全部 Wi-Fi 逻辑（含设备端配网/HTTP API），如需无线通道请使用蓝牙 BLE；旧 bridge.conf 中的 `WIFI_*` 键会在升级时自动清理 |
 
 ## 9. 文件清单

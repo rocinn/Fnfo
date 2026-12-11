@@ -9,7 +9,7 @@ BlueZ/WinRT + Bleak + 乐鑫 protocomm（esp_prov Security 1）实现 ESP32-C3
 
   - BlePushSender()     常驻推送线程：断线自动重连、队列丢旧保新、非阻塞 send()
   - scan_devices()      同步扫描周边 Fnfo 设备（状态页「蓝牙设备」下拉列表用）
-  - preflight()         BlueZ 环境 / 适配器 / 电源 / 权限预检（状态页展示）
+  - preflight()         蓝牙硬件/服务/适配器/电源/权限分层预检（状态页展示）
 
 BLE 传输、Security 1 加密与 protobuf 编解码全部复用 app/esp_prov/ 中的
 乐鑫官方客户端代码（来源与裁剪说明见 app/esp_prov/README.md）。
@@ -20,6 +20,8 @@ import glob
 import json
 import os
 import queue
+import shutil
+import subprocess
 import sys
 import threading
 
@@ -231,19 +233,160 @@ async def _list_adapters():
     return sorted(adapters, key=lambda a: a["name"])
 
 
+def _sysfs_hcis():
+    """内核已识别的蓝牙适配器（/sys/class/bluetooth/hci*）：驱动已绑定且硬件在位才有节点。"""
+    try:
+        return sorted(p for p in os.listdir("/sys/class/bluetooth") if p.startswith("hci"))
+    except OSError:
+        return []
+
+
+def _usb_bt_devices():
+    """USB 总线上的蓝牙接口（bInterfaceClass=e0 + SubClass=01 + Protocol=01，蓝牙标准
+    USB 接口类，不按 VID/PID 白名单，sysfs 值为无 0x 前缀的小写 hex）。
+    返回去重后的 ["VID:PID", ...]。"""
+    found = set()
+    base = "/sys/bus/usb/devices"
+    try:
+        entries = os.listdir(base)
+    except OSError:
+        return []
+    for name in entries:
+        if ":" not in name:            # 只看接口节点（形如 3-5:1.0）
+            continue
+        iface = os.path.join(base, name)
+
+        def _read(field, _iface=iface):
+            try:
+                with open(os.path.join(_iface, field)) as f:
+                    return f.read().strip().lower()
+            except OSError:
+                return ""
+
+        if (_read("bInterfaceClass"), _read("bInterfaceSubClass"),
+                _read("bInterfaceProtocol")) != ("e0", "01", "01"):
+            continue
+        dev = os.path.join(base, name.split(":", 1)[0])
+        try:
+            with open(os.path.join(dev, "idVendor")) as f:
+                vid = f.read().strip()
+            with open(os.path.join(dev, "idProduct")) as f:
+                pid = f.read().strip()
+        except OSError:
+            continue
+        found.add(f"{vid}:{pid}")
+    return sorted(found)
+
+
+def _pci_bt_devices():
+    """PCI 总线上的蓝牙控制器（PCI class 0x0d1110）。返回 PCI 地址列表。"""
+    found = []
+    base = "/sys/bus/pci/devices"
+    try:
+        entries = os.listdir(base)
+    except OSError:
+        return found
+    for name in entries:
+        try:
+            with open(os.path.join(base, name, "class")) as f:
+                cls = f.read().strip().lower()
+        except OSError:
+            continue
+        if cls == "0x0d1110":
+            found.append(name)
+    return found
+
+
+def _linux_hardware():
+    """sysfs 层蓝牙硬件判定（不依赖服务与 CLI）：
+    - 内核有 hci 节点 = 硬件与驱动就绪（present）
+    - USB/PCI 见蓝牙设备但无 hci = 有硬件、驱动未加载或固件加载失败（driver_missing）
+    - 都没有 = 无硬件或在 BIOS 关闭（none）"""
+    hcis = _sysfs_hcis()
+    usb = _usb_bt_devices()
+    pci = _pci_bt_devices()
+    verdict = "present" if hcis else ("driver_missing" if (usb or pci) else "none")
+    return {"verdict": verdict, "hci": hcis, "usb": usb, "pci": pci}
+
+
+async def _winrt_radios_async():
+    """WinRT 枚举本机蓝牙无线电（Windows.Devices.Radios）。kind/state 用原始枚举值比较
+    （Bluetooth=3；Unknown=0 / Uninitialized=1 / On=2 / Off=3 / Disabled=4），
+    不依赖各 pywinrt 版本的枚举类导出；实测部分机器常驻 Uninitialized（蓝牙实际可用），
+    该状态不能当「已关闭」处理，由 state 字段原样带出。"""
+    from winrt.windows.devices.radios import Radio
+    radios = []
+    for r in await Radio.get_radios_async():
+        if int(r.kind) != 3:            # 只取蓝牙（WiFi=1 / MobileBroadband=2）
+            continue
+        state = int(r.state)
+        radios.append({
+            "name": r.name or "蓝牙无线电",
+            "address": "本机",
+            "powered": state == 2,      # On
+            "note": {2: "已开启", 3: "已关闭", 4: "已禁用"}.get(state, "状态未知"),
+            "state": state,
+        })
+    return radios
+
+
+def _winrt_radios():
+    """_winrt_radios_async 同步封装；winrt-Windows.Devices.Radios 缺失（旧打包）或
+    API 异常时返回 None，调用方降级为仅依赖检查。"""
+    try:
+        return asyncio.run(_winrt_radios_async())
+    except Exception:
+        return None
+
+
 def preflight():
-    """BlueZ 环境预检（按固定顺序映射首个错误；失败只影响 BLE，不抛异常）。
-    全程走 D-Bus（dbus-fast），不依赖 busctl/bluetoothctl CLI——部分系统
-    （如 fnOS）内置 BlueZ 守护进程但不提供命令行工具，按工具存在与否判断会误杀。"""
-    info = {"available": False, "adapters": [], "error": ""}
+    """蓝牙环境预检（失败只影响 BLE，不抛异常），分层给出可操作结论：
+    内核硬件 → BlueZ 服务 → 适配器注册 → 电源/rfkill，错误文案直接说明
+    「无硬件 / 有硬件缺驱动 / 硬件正常但服务未运行」，用户无需 SSH 即可定性。
+    可自动修复的状态附带 fix 动作计划（白名单命令，见 _plan_fix）。
+    全程走 D-Bus（dbus-fast）与 sysfs，不依赖 bluetoothctl/busctl CLI——部分系统
+    （如 fnOS）不提供命令行工具，按工具存在与否判断会误杀。"""
+    info = _preflight_impl()
+    fix = _plan_fix(info)
+    if fix:
+        info["fix"] = fix
+    return info
+
+
+def _preflight_impl():
+    info = {"available": False, "adapters": [], "error": "", "hardware": "unknown"}
     if not BLE_DEPS_OK:
         info["error"] = ERROR_TEXT["dependency"] + (f"（{BLE_DEPS_ERROR}）" if BLE_DEPS_ERROR else "")
         return info
     if os.name == "nt":
-        # Windows（PC 版）：BLE 走 WinRT/bleak，没有 BlueZ/D-Bus 概念——依赖可用即可
+        # Windows（PC 版）：BLE 走 WinRT/bleak。有 winrt-Windows.Devices.Radios 时枚举真实
+        # 无线电给出硬件判定；缺失（旧打包）降级为仅依赖检查，如实标注「硬件未验证」
+        radios = _winrt_radios()
+        if radios is None:
+            info["available"] = True
+            info["adapters"] = [{"name": "winrt", "address": "本机", "powered": True,
+                                 "note": "硬件未验证（打包缺少 winrt-Windows.Devices.Radios）"}]
+            return info
+        if not radios:
+            info["hardware"] = "none"
+            info["error"] = "未检测到蓝牙硬件：本机无蓝牙无线电（或已在 BIOS / 设备管理器中禁用）"
+            return info
+        info["hardware"] = "present"
+        info["adapters"] = radios
+        if all(r["state"] in (3, 4) for r in radios):
+            # Off / Disabled 才算确认被关；Unknown/Uninitialized 状态未知，交给扫描阶段实测
+            info["error"] = "蓝牙硬件存在但已关闭/被禁用：请在 Windows 设置中打开蓝牙（或在设备管理器中启用）"
+            return info
         info["available"] = True
-        info["adapters"] = [{"name": "winrt", "address": "local", "powered": True}]
         return info
+    hw = _linux_hardware()
+    info["hardware"] = hw["verdict"]
+    hw_bus = "、".join(hw["usb"] + hw["pci"])
+    hw_hints = {
+        "present": f"内核已识别蓝牙适配器（{'、'.join(hw['hci'])}），硬件与驱动正常",
+        "driver_missing": f"检测到蓝牙硬件（{hw_bus}）但内核驱动未加载或固件加载失败（无 hci 适配器），可查 dmesg 蓝牙日志",
+        "none": "未检测到蓝牙硬件（无内置蓝牙模块或 USB 适配器，或已在 BIOS 关闭）",
+    }[hw["verdict"]]
     try:
         # 服务在位、适配器枚举、电源状态一次 D-Bus 调用全部拿到
         info["adapters"] = asyncio.run(_list_adapters())
@@ -254,16 +397,127 @@ def preflight():
         dbus_name = getattr(exc, "name", "") or ""
         if "AccessDenied" in dbus_name:
             info["error"] = ERROR_TEXT["permission"]
+            return info
+        # ServiceUnknown / 连不上 system bus 等：BlueZ 未在运行——附硬件判定给下一步指引
+        if hw["verdict"] == "present":
+            info["error"] = f"{ERROR_TEXT['service']}：{hw_hints}——启动 BlueZ 服务即可（未安装时先 apt install bluez）"
         else:
-            # ServiceUnknown / 连不上 system bus 等：BlueZ 未在运行
-            info["error"] = ERROR_TEXT["service"]
+            info["error"] = f"{ERROR_TEXT['service']}：{hw_hints}"
         return info
     if not info["adapters"]:
-        info["error"] = ERROR_TEXT["adapter"]
+        if hw["verdict"] == "present":
+            # BlueZ 在跑、内核也有 hci 却未注册：少见（适配器后插入/固件崩溃等）
+            info["error"] = f"{ERROR_TEXT['adapter']}：{hw_hints}，但 BlueZ 未注册——尝试重启蓝牙服务"
+        else:
+            info["error"] = f"{ERROR_TEXT['adapter']}：{hw_hints}"
         return info
     if not any(a.get("powered") for a in info["adapters"]):
-        # Powered=False 时用 sysfs rfkill state 区分「已关闭」与「被 rfkill 阻止」
+        # Powered=False 时用 sysfs rfkill state 区分「已关闭」与「被 rfkill 阻止」（硬件在位已明确）
         info["error"] = ERROR_TEXT["rfkill"] if _rfkill_blocked() else ERROR_TEXT["power"]
         return info
     info["available"] = True
     return info
+
+
+_BLUETOOTHD_PATHS = ("/usr/libexec/bluetooth/bluetoothd",   # 新 Debian / 上游 make install
+                     "/usr/sbin/bluetoothd",                # 旧 Debian / 其他发行版
+                     "/usr/lib/bluetooth/bluetoothd")
+
+
+def _bluetoothd_exists():
+    """bluetoothd（bluez 包）是否已安装：fnOS 无 CLI，按二进制路径判断。"""
+    if any(os.path.isfile(p) for p in _BLUETOOTHD_PATHS):
+        return True
+    return shutil.which("bluetoothd") is not None
+
+
+_FIX_CMD_TIMEOUT = {"apt-get": 240, "systemctl": 30, "rfkill": 15, "modprobe": 15}
+
+
+def _plan_fix(info):
+    """按预检结果给出可自动执行的修复计划（应用以 root 运行；命令白名单 argv，不经 shell）：
+    - 硬件正常但 BlueZ 未运行：未安装先 apt-get 装 bluez，再 systemctl enable --now（一键安装或启动）
+    - rfkill 阻止：rfkill unblock bluetooth
+    - 适配器已关闭（BlueZ 在跑）：D-Bus 置 Powered=true
+    - 有硬件缺驱动：modprobe btusb（无效时按预检提示查 dmesg）
+    无硬件 / 依赖缺失 / Windows（GUI 内操作）没有自动修复，返回 None。"""
+    if os.name == "nt" or not BLE_DEPS_OK or info.get("available"):
+        return None
+    err = info.get("error", "")
+    hw = info.get("hardware")
+    if "BlueZ 服务未运行" in err:
+        if hw != "present":
+            return None                     # 无硬件/缺驱动时装服务无意义
+        actions = []
+        if not _bluetoothd_exists():
+            actions.append(["apt-get", "install", "-y", "--no-install-recommends", "bluez"])
+        actions.append(["systemctl", "enable", "--now", "bluetooth"])
+        return {"label": "安装/启动蓝牙服务（bluez）", "actions": actions, "power_on": False}
+    if "被 rfkill 阻止" in err:
+        return {"label": "解除 rfkill 阻断",
+                "actions": [["rfkill", "unblock", "bluetooth"]], "power_on": False}
+    if err == ERROR_TEXT["power"]:
+        return {"label": "打开蓝牙适配器电源", "actions": [], "power_on": True}
+    if hw == "driver_missing":
+        return {"label": "加载蓝牙驱动模块（btusb）",
+                "actions": [["modprobe", "btusb"]], "power_on": False}
+    return None
+
+
+def run_fix(plan):
+    """执行 _plan_fix 生成的修复计划，返回 (是否全部成功, 日志文本)。
+    动作与输出由调用方（bridge）写入 bridge.log；命令为白名单 argv，不含用户输入。"""
+    out = []
+    ok = True
+    env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
+    for cmd in plan.get("actions", []):
+        timeout = _FIX_CMD_TIMEOUT.get(cmd[0], 30)
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
+            out.append(f"$ {' '.join(cmd)} → 退出码 {r.returncode}")
+            tail = (r.stderr or r.stdout or "").strip()
+            if r.returncode != 0:
+                ok = False
+                if tail:
+                    out.append("  " + tail[-400:].replace("\n", "\n  "))
+        except Exception as exc:            # FileNotFoundError / TimeoutExpired 等
+            ok = False
+            out.append(f"$ {' '.join(cmd)} → 失败：{type(exc).__name__}: {exc}")
+    if plan.get("power_on"):
+        try:
+            n = _power_on_adapters()
+            out.append(f"D-Bus 适配器上电：已置 Powered=true {n} 个")
+        except Exception as exc:
+            ok = False
+            out.append(f"D-Bus 适配器上电失败：{type(exc).__name__}: {exc}")
+    return ok, ("\n".join(out) or "无动作")
+
+
+async def _power_on_adapters_async():
+    """D-Bus 把 Powered=false 的蓝牙适配器上电（BlueZ 在跑时；无需 bluetoothctl CLI）。"""
+    from dbus_fast import BusType, Variant
+    from dbus_fast.aio import MessageBus
+    bus = await MessageBus(bus_type=BusType.SYSTEM).connect()
+    switched = 0
+    try:
+        root_intro = await bus.introspect("org.bluez", "/")
+        obj = bus.get_proxy_object("org.bluez", "/", root_intro)
+        om = obj.get_interface("org.freedesktop.DBus.ObjectManager")
+        objects = await om.call_get_managed_objects()
+        for path, ifaces in objects.items():
+            if "org.bluez.Adapter1" not in ifaces:
+                continue
+            powered = ifaces["org.bluez.Adapter1"].get("Powered")
+            if isinstance(powered, Variant) and not powered.value:
+                intro = await bus.introspect("org.bluez", path)
+                aobj = bus.get_proxy_object("org.bluez", path, intro)
+                props = aobj.get_interface("org.freedesktop.DBus.Properties")
+                await props.call_set("org.bluez.Adapter1", "Powered", Variant("b", True))
+                switched += 1
+    finally:
+        bus.disconnect()
+    return switched
+
+
+def _power_on_adapters():
+    return asyncio.run(_power_on_adapters_async())

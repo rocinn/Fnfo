@@ -413,6 +413,7 @@ STATUS_PAGE = """<!doctype html>
   .setrow { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 12px; }
   .setitem { flex: 1 1 260px; min-width: 0; }
   .setitem-narrow { flex: 0 1 auto; }
+  .setitem-full { flex: 1 1 100%; }                                 /* 独占整行（蓝牙环境检测） */
   h2 { font-size: 13px; font-weight: 600; color: var(--text-3); margin: 20px 0 10px;
        letter-spacing: .5px; }
   h2::before { content: ""; display: inline-block; width: 3px; height: 12px; border-radius: 2px;
@@ -563,8 +564,11 @@ STATUS_PAGE = """<!doctype html>
           </div>
           <button id="ble_refresh" class="btn" type="button" title="扫描周边 Fnfo 蓝牙设备（约 8 秒）">扫描设备</button>
         </div></div>
-      <div class="setitem setitem-narrow"><div class="k">蓝牙环境</div>
-        <button id="ble_check" class="btn" type="button">检测蓝牙环境</button>
+      <div class="setitem setitem-full"><div class="k">蓝牙环境<span class="k-hint">分层结论：硬件 / 驱动 / 服务 / rfkill；可自动处理时出现一键修复</span></div>
+        <div style="display:flex;gap:8px">
+          <button id="ble_check" class="btn" type="button">检测蓝牙环境</button>
+          <button id="ble_fix" class="btn" type="button" style="display:none" aria-label="一键修复蓝牙环境">一键修复</button>
+        </div>
         <div class="sub" id="ble_env" style="margin-top:8px">尚未检测</div></div>
     </div>
   </div>
@@ -792,6 +796,7 @@ function refresh(force) {
           s.ble_connected ? (s.ble_address || "已连接")
           : (s.ble_selected || "自动发现（FNFO_ 前缀）");
     }
+    if (s.bluetooth) syncFixButton(s.bluetooth);   // 可修复状态在轮询中也保持按钮可见
   }).catch(() => {
     const badge = document.getElementById("badge");
     document.getElementById("badge_text").textContent = "无法获取状态";
@@ -875,18 +880,52 @@ async function apiPost(path, body) {
   if (!r.ok || !data.ok) throw new Error(data.error || "请求失败");
   return data;
 }
+function renderBtEnv(r) {
+  const env = document.getElementById("ble_env");
+  if (r.available && (r.adapters || []).length) {
+    env.textContent = "蓝牙可用：" + r.adapters.map(a =>
+        a.name + "（" + a.address + "，" + (a.note || (a.powered ? "已开启" : "已关闭")) + "）").join("、");
+  } else {
+    env.textContent = "蓝牙不可用：" + (r.error || "未知原因") + "（USB 串口通道不受影响）";
+  }
+  syncFixButton(r);
+}
+function syncFixButton(bt) {
+  const fixBtn = document.getElementById("ble_fix");
+  if (!fixBtn || fixBtn.disabled) return;
+  const fx = bt && bt.fix;
+  fixBtn.style.display = fx ? "" : "none";
+  if (fx) fixBtn.textContent = "一键修复：" + fx.label;
+}
 document.getElementById("ble_check").onclick = async function () {
   const btn = this; btn.disabled = true;
-  const env = document.getElementById("ble_env");
   try {
     const r = await fetch("/api/bluetooth").then(r => r.json());
-    if (r.available && (r.adapters || []).length) {
-      env.textContent = "蓝牙可用：" + r.adapters.map(a =>
-          a.name + "（" + a.address + (a.powered ? "，已开启）" : "，已关闭）")).join("、");
+    renderBtEnv(r);
+  } catch (e) { document.getElementById("ble_env").textContent = "无法获取蓝牙环境：" + e.message; }
+  btn.disabled = false;
+};
+document.getElementById("ble_fix").onclick = async function () {
+  const btn = this; const env = document.getElementById("ble_env");
+  if (!confirm("将对系统执行蓝牙修复动作（安装/启动 bluez 服务、加载驱动模块、解除 rfkill 阻断或适配器上电），继续？")) return;
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = "修复中…（需安装 bluez 时可能要几分钟）";
+  try {
+    const r = await fetch("/api/ble_fix", { method: "POST" }).then(r => r.json());
+    if (r && r.error && !r.snapshot) {
+      env.textContent = "修复未执行：" + r.error;
+    } else if (r && r.snapshot) {
+      renderBtEnv(r.snapshot);
+      env.textContent = "修复后重检 → " + env.textContent;
+      if (r.snapshot.available) toast("修复成功，蓝牙已可用");
+      else toast(r.ok ? "修复动作已执行，蓝牙仍不可用" : "修复存在失败项，详情见 bridge.log", true);
     } else {
-      env.textContent = "蓝牙不可用：" + (r.error || "未知原因") + "（USB 串口通道不受影响）";
+      toast("修复动作已执行");
     }
-  } catch (e) { env.textContent = "无法获取蓝牙环境：" + e.message; }
+    refresh();
+  } catch (e) { env.textContent = "修复请求失败：" + e.message; }
+  btn.textContent = old;
   btn.disabled = false;
 };
 async function setChannel(channel, on) {
@@ -1026,6 +1065,7 @@ def same_origin(handler):
 
 
 _BT_CACHE = {"t": 0.0, "info": None}
+_BLE_FIX_LOCK = threading.Lock()          # 一键修复同时只允许一个任务
 
 
 def bluetooth_snapshot():
@@ -1112,6 +1152,8 @@ class StatusHandler(BaseHTTPRequestHandler):
                 self.send_json(200 if ok else 400, {"ok": ok, "ble_device": body.get("ble_device", "")})
             elif path == "/api/ble_scan":
                 self.handle_ble_scan()
+            elif path == "/api/ble_fix":
+                self.handle_ble_fix()
             elif path == "/api/theme":
                 body = self.read_json()
                 ok = set_theme(body.get("theme", ""))
@@ -1163,6 +1205,30 @@ class StatusHandler(BaseHTTPRequestHandler):
             return
         _BLE_SCAN_CACHE.update(ts=now, devices=devices)
         self.send_json(200, {"ok": True, "devices": devices})
+
+    def handle_ble_fix(self):
+        """一键修复蓝牙环境（应用以 root 运行）：执行 preflight 附带的白名单修复计划
+        （apt 装 bluez / systemctl 启动 / rfkill 解锁 / modprobe btusb / D-Bus 适配器上电），
+        完成后重检并回传新状态。同一时刻仅允许一个任务；动作与输出进 bridge.log。"""
+        if not _BLE_FIX_LOCK.acquire(blocking=False):
+            self.send_json(409, {"ok": False, "error": "修复任务进行中，请稍候"})
+            return
+        try:
+            plan = ble_worker.preflight().get("fix") if ble_worker else None
+            if not plan:
+                self.send_json(200, {"ok": False, "error": "当前状态没有可自动执行的修复动作"})
+                return
+            cmds = " && ".join(" ".join(a) for a in plan.get("actions", [])) or "（无 shell 命令）"
+            print(f"[ble-fix] 开始：{plan['label']} | {cmds}"
+                  + (" + D-Bus 适配器上电" if plan.get("power_on") else ""), flush=True)
+            ok, log = ble_worker.run_fix(plan)
+            print(f"[ble-fix] {'完成' if ok else '存在失败项'}\n[ble-fix] {log}", flush=True)
+            _BT_CACHE["t"] = 0.0              # 快照缓存失效，轮询立即拿到修复后状态
+            snap = bluetooth_snapshot()
+            snap.pop("fix", None)
+            self.send_json(200, {"ok": ok, "label": plan["label"], "log": log, "snapshot": snap})
+        finally:
+            _BLE_FIX_LOCK.release()
 
     def log_message(self, fmt, *args):
         pass               # 访问日志不进 bridge.log

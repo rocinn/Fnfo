@@ -5,3 +5,5 @@ bleak==3.1.0
 cryptography==45.0.7
 protobuf==7.36.2
 dbus-fast==5.2.0
+# 蓝牙环境预检枚举本机无线电用（bleak 不自带；与 bleak 3.1.0 拉入的 winrt-runtime 4.2.x 同批版本）
+winrt-Windows.Devices.Radios==4!10.0.28000.2957

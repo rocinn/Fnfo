@@ -94,7 +94,11 @@ app/bridge.py            桥接守护进程：/proc、/sys 采集 + 双通道推
                          （SerialSender 非阻塞串口 / BlePushSender 加密 BLE，独立推送）+
                          内嵌状态页 HTTP 服务（8964，标准库 http.server）；
                          UI_TYPE 决定推送 JSON 里 uiType 字段，状态页页脚显示当前值
-app/ble_worker.py        BLE 推送 worker：BlueZ 预检（服务/适配器/电源/rfkill/权限 → 中文错误）
+app/ble_worker.py        BLE 推送 worker：蓝牙分层预检 preflight()（内核硬件 sysfs 探测
+                         / 驱动 / BlueZ 服务 / 适配器注册 / 电源 / rfkill / 权限 → 中文结论，
+                         Windows 走 WinRT 无线电枚举；可修复状态附带 fix 动作计划，
+                         run_fix() 执行白名单命令：apt 装 bluez / systemctl / rfkill /
+                         modprobe / D-Bus 适配器上电）
                          + 自动发现/重连的 fnfo-push Security 1 加密推送 sender（BlePushSender）
                          + scan_devices()：状态页下拉的周边 Fnfo 设备扫描（FNFO_ 前缀或服务
                          UUID，按 RSSI 降序）
@@ -141,8 +145,9 @@ BLE_ADAPTER=hci0               BLE_DEVICE_ADDR=      # 状态页选定的蓝牙�
 均回写 bridge.conf 并即时生效，重启后保留；BLE 设备切换由主循环安全点重建推送线程）。
 
 bridge 在 8964 端口提供状态页（`/` 页面 + `/api/status` JSON）与通道 API：
-`/api/bluetooth`（BlueZ 预检）、`/api/transport`（`{"serial":bool,"ble":bool}`）、
-`/api/ble_scan`（扫描周边 Fnfo 设备，约 8 秒）、`/api/ble_device`（选定/恢复自动发现）。
+`/api/bluetooth`（蓝牙分层预检：硬件/驱动/服务/适配器/电源，附 `hardware` 判定字段）、`/api/transport`（`{"serial":bool,"ble":bool}`）、
+`/api/ble_scan`（扫描周边 Fnfo 设备，约 8 秒）、`/api/ble_device`（选定/恢复自动发现）、
+`/api/ble_fix`（执行蓝牙一键修复：白名单命令 + D-Bus 上电，同源校验，过程写入日志）。
 所有写接口拒绝第三方站点发起的跨站请求（Sec-Fetch-Site，旧客户端回退 Origin/X-Forwarded-Host 比对）；公开响应递归剔除 password/pop/token 键；
 日志限频且不含请求头。
 桌面图标即指向状态页；端口被占用时仅记日志，不影响推送。
