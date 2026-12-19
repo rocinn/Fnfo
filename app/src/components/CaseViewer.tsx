@@ -92,7 +92,7 @@ type ThreeBundle = {
  * 轻量 3D 外壳查看器（交互照搬 case/color-preview 的 OrbitControls 手感）：
  * - 进入视口附近才动态加载 three（独立分包）
  * - 无阴影 / 无后处理 / Lambert 材质，DPR 上限 1.5
- * - 渲染循环只在 自动旋转 / 分解动画 / 阻尼未停 时运行，离屏或切页即停
+ * - 渲染循环只在 拖拽交互 / 自动旋转 / 分解动画 / 阻尼未停 时运行，离屏或切页即停
  */
 export default function CaseViewer() {
   const hostRef = useRef<HTMLDivElement | null>(null)
@@ -112,6 +112,7 @@ export default function CaseViewer() {
   const customDirtyRef = useRef(false)
   const explodeRef = useRef(false)
   const autoRotateRef = useRef(autoRotate)
+  const interactingRef = useRef(false)
   const inViewRef = useRef(false)
   const rafRef = useRef(0)
   const idleUntilRef = useRef(0)
@@ -129,6 +130,7 @@ export default function CaseViewer() {
     let ro: ResizeObserver | null = null
     let removeStart: (() => void) | null = null
     let removeEnd: (() => void) | null = null
+    let removeChange: (() => void) | null = null
     const RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     function ensureLoop() {
@@ -144,10 +146,17 @@ export default function CaseViewer() {
     apiRef.current = { wake }
 
     function frame() {
-      rafRef.current = 0
-      if (!inViewRef.current || document.hidden) return
+      // 执行期间保持 rafRef 非零：controls.update() 会同步派发 change，防止重复排入多条 RAF 链
+      rafRef.current = -1
+      if (!inViewRef.current || document.hidden) {
+        rafRef.current = 0
+        return
+      }
       const t = threeRef.current
-      if (!t) return
+      if (!t) {
+        rafRef.current = 0
+        return
+      }
 
       let active = false
       for (const k of PART_KEYS) {
@@ -157,11 +166,19 @@ export default function CaseViewer() {
         if (g.position.distanceToSquared(tgt) > 0.02) active = true
       }
 
-      t.controls.update()
+      const controlsMoving = t.controls.update()
       t.renderer.render(t.scene, t.camera)
 
-      if (autoRotateRef.current || active || performance.now() < idleUntilRef.current) {
+      if (
+        interactingRef.current ||
+        autoRotateRef.current ||
+        controlsMoving ||
+        active ||
+        performance.now() < idleUntilRef.current
+      ) {
         rafRef.current = requestAnimationFrame(frame)
+      } else {
+        rafRef.current = 0
       }
     }
 
@@ -275,16 +292,23 @@ export default function CaseViewer() {
           disposables,
         }
 
-        // 拖拽开始即暂停自动旋转（照搬原页行为）；松手后让阻尼跑完
+        // 拖拽期间由 interactingRef 保持循环，change 兜底唤醒；松手后靠 controls.update() 跑完阻尼
         const onStart = () => {
+          interactingRef.current = true
           if (autoRotateRef.current) setAutoRotate(false)
           wake(1600)
         }
-        const onEnd = () => wake(1600)
+        const onEnd = () => {
+          interactingRef.current = false
+          wake(1600)
+        }
+        const onChange = () => ensureLoop()
         controls.addEventListener('start', onStart)
         controls.addEventListener('end', onEnd)
+        controls.addEventListener('change', onChange)
         removeStart = () => controls.removeEventListener('start', onStart)
         removeEnd = () => controls.removeEventListener('end', onEnd)
+        removeChange = () => controls.removeEventListener('change', onChange)
 
         const resize = () => {
           const el = hostRef.current
@@ -352,6 +376,7 @@ export default function CaseViewer() {
       ro?.disconnect()
       removeStart?.()
       removeEnd?.()
+      removeChange?.()
       document.removeEventListener('visibilitychange', onVis)
       if (rafRef.current) {
         cancelAnimationFrame(rafRef.current)
@@ -363,7 +388,6 @@ export default function CaseViewer() {
         threeRef.current = null
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // 自动旋转开关 → 同步到 OrbitControls 并唤醒渲染循环
@@ -435,14 +459,7 @@ export default function CaseViewer() {
     if (!t) return
     const off = t.camera.position.clone().sub(t.controls.target).applyAxisAngle(t.zAxis, angle)
     t.camera.position.copy(t.controls.target).add(off)
-    idleUntilRef.current = Math.max(idleUntilRef.current, performance.now() + 900)
-    if (!rafRef.current && inViewRef.current && !document.hidden) {
-      rafRef.current = requestAnimationFrame(() => {
-        rafRef.current = 0
-        t.controls.update()
-        t.renderer.render(t.scene, t.camera)
-      })
-    }
+    apiRef.current?.wake(900)
   }
 
   const activeScheme = scheme === CUSTOM_INDEX ? null : SCHEMES[scheme]
