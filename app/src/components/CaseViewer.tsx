@@ -36,66 +36,40 @@ function decodeGeom(b64: string): Float32Array {
   return out
 }
 
-/** 模拟屏幕画面：复刻 case/color-preview 的 TFT 仪表盘（480×256 canvas 贴图） */
+type TftSimModule = typeof import('@/lib/tftSim')
+let tftSimMod: TftSimModule | null = null
+
+async function loadTftSim(): Promise<TftSimModule> {
+  if (!tftSimMod) {
+    const m = await import('@/lib/tftSim')
+    m.preloadTftFonts()
+    tftSimMod = m
+  }
+  return tftSimMod
+}
+
+/** 3D 屏幕贴图：与真机 dash 布局同一份像素渲染（160×80 像素缓冲最近邻放大，accent 联动外壳点缀色） */
+const CASE_DEMO_SCREEN = {
+  ip: '192.168.1.6',
+  name: 'fnos',
+  uiType: 'dash',
+  cpu: 23,
+  mem: 41,
+  cputemp: 45,
+  uptime: 830379,
+  rx: Math.round(3.2 * 1024 * 1024),
+  tx: 480 * 1024,
+  ts: 52560, // (ts + 8h) % 24h = 22:36
+  online: true,
+}
+
 function drawScreen(c: CanvasRenderingContext2D, accent: string) {
-  const rr = (x: number, y: number, w: number, h: number, r: number) => {
-    c.beginPath()
-    c.moveTo(x + r, y)
-    c.arcTo(x + w, y, x + w, y + h, r)
-    c.arcTo(x + w, y + h, x, y + h, r)
-    c.arcTo(x, y + h, x, y, r)
-    c.arcTo(x, y, x + w, y, r)
-    c.closePath()
+  if (!tftSimMod) {
+    c.fillStyle = '#070C18'
+    c.fillRect(0, 0, c.canvas.width, c.canvas.height)
+    return
   }
-  c.fillStyle = '#070C18'
-  c.fillRect(0, 0, 480, 256)
-  c.fillStyle = accent
-  c.beginPath()
-  c.arc(40, 44, 9, 0, Math.PI * 2)
-  c.fill()
-  c.fillStyle = '#F2F5FB'
-  c.font = '600 40px system-ui, sans-serif'
-  c.textBaseline = 'middle'
-  c.fillText('fnOS', 62, 46)
-  c.font = '500 26px system-ui, sans-serif'
-  c.fillStyle = '#7E90B5'
-  c.textAlign = 'right'
-  c.fillText('22:36', 448, 46)
-  c.textAlign = 'left'
-  c.strokeStyle = '#1B2740'
-  c.lineWidth = 2
-  c.beginPath()
-  c.moveTo(28, 84)
-  c.lineTo(452, 84)
-  c.stroke()
-  const bar = (label: string, val: string, y: number) => {
-    c.fillStyle = '#8FA3C8'
-    c.font = '500 24px system-ui, sans-serif'
-    c.fillText(label, 28, y + 14)
-    c.textAlign = 'right'
-    c.fillStyle = accent
-    c.font = '600 28px system-ui, sans-serif'
-    c.fillText(val, 452, y + 15)
-    c.textAlign = 'left'
-    rr(28, y + 34, 424, 12, 6)
-    c.fillStyle = '#1B2740'
-    c.fill()
-    const w = 424 * (parseInt(val) / 100)
-    if (w > 12) {
-      rr(28, y + 34, w, 12, 6)
-      c.fillStyle = accent
-      c.fill()
-    }
-  }
-  bar('CPU', '23%', 100)
-  bar('内存', '41%', 168)
-  c.fillStyle = '#8FA3C8'
-  c.font = '500 22px system-ui, sans-serif'
-  c.fillText('↓ 3.2 MB/s   ↑ 480 KB/s', 28, 238)
-  c.textAlign = 'right'
-  c.fillStyle = accent
-  c.fillText('在线 · 192.168.1.6', 452, 238)
-  c.textAlign = 'left'
+  tftSimMod.drawTftFrameToCanvas(c.canvas as HTMLCanvasElement, CASE_DEMO_SCREEN, accent)
 }
 
 type Status = 'idle' | 'loading' | 'ready' | 'fallback'
@@ -250,6 +224,8 @@ export default function CaseViewer() {
 
         // 模拟屏幕：垫板窗口后的 TFT 画面贴图 + 深色背板 + 屏幕辉光
         // （位置与尺寸复刻 case/color-preview：设备系窗口 X 8.2..31.8, Z 15.7..28.3, Y≈45.3）
+        await loadTftSim()
+        if (cancelled) return
         const scrCanvas = document.createElement('canvas')
         scrCanvas.width = 480
         scrCanvas.height = 256

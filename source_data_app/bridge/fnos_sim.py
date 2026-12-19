@@ -11,7 +11,7 @@ fnOS 模拟器 —— 在电脑上模拟 NAS 串口推送，测试 ESP32 OLED �
 其中 ts 用本机当前时间，cpu/mem/cputemp/rx/tx/uptime 做随机演化，
 方便逐行核对屏幕上 5 行内容的刷新。
 
-第二个参数可指定 uiType（default / card），或填 cycle 每 8 秒轮播，
+第二个参数可指定 uiType（default / card / bars / dash），或填 cycle 每 8 秒轮播，
 验证 ESP32 动态切换数据显示界面：
   python fnos_sim.py COM5 cycle
 Ctrl+C 停止后，屏幕应在 3 秒内显示"NAS离线，重连中..."（超时逻辑验证）。
@@ -24,7 +24,7 @@ from serial.tools import list_ports
 
 BAUD = 115200
 INTERVAL = 1.0
-UI_TYPES = ["default", "card"]
+UI_TYPES = ["default", "card", "bars", "dash"]
 
 
 def clamp(v, lo, hi):
@@ -38,7 +38,7 @@ def walk(v, lo, hi, step):
 def main():
     if len(sys.argv) < 2:
         print("用法: python fnos_sim.py <串口> [uiType]    例如 COM5 或 /dev/ttyACM0")
-        print("uiType: default / card，或 cycle 每 8 秒轮播两种界面")
+        print("uiType: default / card / bars / dash，或 cycle 每 8 秒轮播四种界面")
         ports = list(list_ports.comports())
         print("当前可用串口:")
         for p in ports:
@@ -79,6 +79,7 @@ def main():
                 cpu=st["cpu"], mem=st["mem"], cputemp=st["temp"],
                 uptime=st["up"], rx=int(st["rx"]), tx=int(st["tx"]),
                 ts=int(time.time()), online=True, uiType=ui_type,
+                name="fnos",
             ), separators=(",", ":"))
             try:
                 ser.write((line + "\n").encode())

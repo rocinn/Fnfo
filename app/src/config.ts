@@ -6,6 +6,6 @@ export const MAIN_DOC_URL =
   'https://github.com/rocinn/Fnfo/blob/main/esp32_screen/esp32c3_mini_0.96tft/README.md'
 
 /** fpk 与 exe 统一版本 */
-export const APP_VERSION = '2.2.6'
+export const APP_VERSION = '2.3.0'
 /** 固件独立版本 */
-export const FW_VERSION = '2.2.3'
+export const FW_VERSION = '2.3.1'

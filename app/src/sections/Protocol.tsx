@@ -29,7 +29,7 @@ const FIELDS: { name: string; desc: string; src: string }[] = [
   { name: 'rx / tx', desc: '全网卡上下行速率 B/s', src: '/proc/net/dev 差值' },
   { name: 'ts', desc: '发送时刻 Unix 时间戳', src: 'time.time()' },
   { name: 'online', desc: '桥存活标志（异常时 false）', src: '固定 true' },
-  { name: 'uiType', desc: '显示样式：default / card', src: '推送到固件' },
+  { name: 'uiType', desc: '显示样式：default / card / bars / dash', src: '推送到固件' },
   { name: 'name', desc: '设备名称（截断 20 字符）', src: 'socket.gethostname()' },
 ]
 
@@ -66,7 +66,8 @@ export default function Protocol() {
                 串口诊断命令（每行一条 JSON，115200）
               </p>
               <pre className="mt-2 overflow-x-auto font-mono-num text-xs leading-relaxed text-[#7ee787]">
-{`{"cmd":"status"} → 固件版本 / 通道状态 / heap`}
+{`{"cmd":"status"} → 固件版本 / 通道状态 / heap
+{"cmd":"screenshot"} → 回传真机 160×80 屏幕像素`}
               </pre>
             </div>
           </div>

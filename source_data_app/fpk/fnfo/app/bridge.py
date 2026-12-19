@@ -22,20 +22,24 @@ ESP32 OLED 状态屏桥接（fnOS fpk 应用版，Fnfo 2.1）
     推送状态、串口/蓝牙通道卡片和日志尾部
 
 推送 JSON 中的 uiType 字段决定 ESP32 的数据显示界面：
-default 经典三段式（缺省）/ card 分区卡片式；
-字段缺失或非法时 ESP32 按 default 处理，旧固件直接忽略该字段。
+default 经典三段式 / card 分区卡片式（本应用默认）/ bars 进度条卡片（温度 + 网速）/
+dash 深色仪表盘（设备名 + 时钟 + 双进度条 + 网速/IP，无「在线」字样）；
+固件收到缺失或非法值时回退为 card，更旧固件直接忽略该字段。
 """
 
+import base64
 import glob
 import json
 import os
 import re
 import shlex
 import socket
+import struct
 import sys
 import threading
 import time
 import urllib.parse
+import zlib
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -61,7 +65,7 @@ if os.name != "nt" and os.path.isdir(VENDOR_DIR) and VENDOR_DIR not in sys.path:
 if APP_DIR not in sys.path:
     sys.path.insert(0, APP_DIR)
 
-UI_TYPES = ("default", "card")
+UI_TYPES = ("default", "card", "bars", "dash")
 
 # Windows（PC 版）没有 cmd/main 注入配置：exe 启动时读取同目录 fnfo-pc.conf（KEY=VALUE
 # 格式与 NAS 端 bridge.conf 相同，_rewrite_conf 可直接回写），把白名单键注入环境——
@@ -181,6 +185,8 @@ LOG_LOCK = threading.Lock()
 # 状态页请求的待执行变更：HTTP 线程写 pending 并立即置位开关状态，
 # sender 创建/关闭等收尾由主循环在安全点消费
 PENDING = {"serial": None, "ble": None}   # None=无变更
+# 真机屏幕像素回读请求：HTTP 线程投递并等待 event；push_loop 安全点独占串口执行收发，避免并发冲突
+SCREENSHOT_REQ = {"requested": False, "event": threading.Event(), "result": None, "error": ""}
 SERIAL_SENDER = None              # 常驻串口连接（主循环创建，独立于推送开关）
 BLE_SENDER = None                 # BLE 推送通道 sender（启用时存在）
 FAIL_LOG = {"n": 0}               # 整轮全失败计数（限频日志用）
@@ -191,6 +197,24 @@ def log(m):
     print(line, flush=True)
     with LOG_LOCK:
         LOG_RING.append(line)
+
+def rgb565_to_png(raw, w=160, h=80):
+    """把 160×80 小端 RGB565 原始像素编码为标准 PNG（纯标准库，EXE 无需额外图像依赖）。"""
+    def _chunk(tag, data):
+        return (struct.pack(">I", len(data)) + tag + data
+                + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF))
+    rows = bytearray()
+    for y in range(h):
+        rows.append(0)                       # PNG filter type 0
+        base = y * w * 2
+        for x in range(w):
+            i = base + x * 2
+            c = raw[i] | (raw[i + 1] << 8)
+            r5, g6, b5 = (c >> 11) & 0x1F, (c >> 5) & 0x3F, c & 0x1F
+            rows += bytes(((r5 << 3) | (r5 >> 2), (g6 << 2) | (g6 >> 4), (b5 << 3) | (b5 >> 2)))
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr)
+            + _chunk(b"IDAT", zlib.compress(bytes(rows), 6)) + _chunk(b"IEND", b""))
 
 # ---------------------------------------------------------------- 状态页
 STATUS_PAGE = """<!doctype html>
@@ -525,6 +549,12 @@ STATUS_PAGE = """<!doctype html>
             <div class="combo-item" role="option" data-value="card" aria-selected="false">
               <svg class="check" viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg>
               <span>分区卡片布局</span></div>
+            <div class="combo-item" role="option" data-value="bars" aria-selected="false">
+              <svg class="check" viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg>
+              <span>进度条卡片（温度 + 网速）</span></div>
+            <div class="combo-item" role="option" data-value="dash" aria-selected="false">
+              <svg class="check" viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg>
+              <span>深色仪表盘（时钟 + 进度条）</span></div>
           </div>
         </div></div>
       <div class="setitem setitem-narrow"><div class="k">主题外观</div>
@@ -532,6 +562,16 @@ STATUS_PAGE = """<!doctype html>
           <button type="button" data-theme-set="dark" aria-pressed="true">深色</button>
           <button type="button" data-theme-set="light" aria-pressed="false">浅色</button>
         </div></div>
+    </div>
+  </div>
+  <div class="card setcard" style="margin-bottom:18px">
+    <div class="k">真机屏幕画面<span class="k-hint">直接从屏幕回读 160×80 像素（非网页模拟图）· 需 2.3.1+ 固件，经 USB 串口回读，不影响推送</span></div>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px">
+      <button id="btn_scr" class="btn" type="button">抓取当前屏幕</button>
+      <span class="sub" id="scr_state">切换数据界面后点「抓取当前屏幕」，可核对真机实际显示像素</span>
+    </div>
+    <div style="margin-top:12px">
+      <img id="scr_img" alt="真机屏幕像素回读画面" style="display:none;width:min(100%, 480px);aspect-ratio:2/1;height:auto;background:#000;border-radius:6px;border:1px solid var(--track);image-rendering:pixelated;image-rendering:crisp-edges" />
     </div>
   </div>
   <div class="card setcard" id="channel_card" style="margin-bottom:18px">
@@ -962,6 +1002,23 @@ document.getElementById("toggle_serial").onclick = function () {
 document.getElementById("toggle_ble").onclick = function () {
   setChannel("ble", document.getElementById("toggle_ble").getAttribute("aria-checked") !== "true");
 };
+document.getElementById("btn_scr").addEventListener("click", async function () {
+  var btn = this, stEl = document.getElementById("scr_state");
+  btn.disabled = true;
+  stEl.textContent = "正在回读小屏像素…";
+  try {
+    var r = await apiPost("/api/screenshot", {});
+    var img = document.getElementById("scr_img");
+    img.src = r.png;
+    img.style.display = "block";
+    stEl.textContent = "已回读 " + r.w + "×" + r.h + " 像素 · " + new Date().toLocaleTimeString() + " · 界面 " + r.ui_type;
+  } catch (e) {
+    stEl.textContent = "回读失败：" + (e && e.message ? e.message : e);
+    toast(e.message || "屏幕回读失败", true);
+  } finally {
+    btn.disabled = false;
+  }
+});
 </script>
 </body>
 </html>
@@ -1167,6 +1224,8 @@ class StatusHandler(BaseHTTPRequestHandler):
                 self.send_json(200 if ok else 400, {"ok": ok, "theme": body.get("theme", "")})
             elif path == "/api/transport":
                 self.handle_transport()
+            elif path == "/api/screenshot":
+                self.handle_screenshot()
             else:
                 self.send_json(404, {"ok": False, "error": "not_found"})
         except _PayloadTooLarge:
@@ -1195,6 +1254,31 @@ class StatusHandler(BaseHTTPRequestHandler):
                 return
         self.send_json(200, {"ok": True, "serial": bool(STATE["serial_push"]),
                              "ble": bool(STATE["ble_push"])})
+
+    def handle_screenshot(self):
+        """回读小屏当前画布 160×80 像素：请求由 push_loop 安全点执行，HTTP 线程等待结果后转 PNG 返回。"""
+        try:
+            if SCREENSHOT_REQ["requested"]:
+                self.send_json(409, {"ok": False, "error": "上一张截图正在回读中，请稍候再试"})
+                return
+            SCREENSHOT_REQ["result"] = None
+            SCREENSHOT_REQ["error"] = ""
+            SCREENSHOT_REQ["event"].clear()
+            SCREENSHOT_REQ["requested"] = True
+            if not SCREENSHOT_REQ["event"].wait(timeout=7.0):
+                self.send_json(504, {"ok": False, "error": "屏幕回读超时（请确认小屏在线且 USB 串口已连接）"})
+                return
+            if SCREENSHOT_REQ["result"] is None:
+                self.send_json(502, {"ok": False, "error": SCREENSHOT_REQ["error"] or "屏幕回读失败"})
+                return
+            png = rgb565_to_png(SCREENSHOT_REQ["result"], 160, 80)
+            self.send_json(200, {
+                "ok": True, "w": 160, "h": 80,
+                "png": "data:image/png;base64," + base64.b64encode(png).decode("ascii"),
+                "ui_type": UI_TYPE, "ts": time.time(),
+            })
+        except Exception as exc:
+            self.send_json(500, {"ok": False, "error": str(exc)})
 
     def handle_ble_scan(self):
         """扫描周边 Fnfo 蓝牙设备（约 8 秒）：ThreadingHTTPServer 请求线程内执行，
@@ -1508,6 +1592,64 @@ class SerialSender:
             time.sleep(0.05)
         return b""
 
+    def capture_screenshot(self, timeout=5.0):
+        """仅在 push_loop 线程调用：发送 {"cmd":"screenshot"} 并读取 SCREENSHOT:<n>\n + n 字节 RGB565 帧。
+        与 send() 串行执行（同一线程），不与其他串口写并发。返回 (raw_bytes, error_str)。"""
+        if not self.connect() or self.fd is None:
+            return None, (STATE["serial_error"] or "串口未连接")
+        try:
+            if os.name == "nt" and _PYSERIAL:
+                self.fd.reset_input_buffer()
+                self.fd.write(b'{"cmd":"screenshot"}\n')
+            else:
+                if termios is not None:
+                    try: termios.tcflush(self.fd, termios.TCIFLUSH)
+                    except Exception: pass
+                os.write(self.fd, b'{"cmd":"screenshot"}\n')
+        except Exception as e:
+            self.close()
+            return None, f"发送截图命令失败: {e}"
+
+        deadline = time.monotonic() + timeout
+        buf = bytearray()
+        magic = b"SCREENSHOT:"
+        while time.monotonic() < deadline:
+            try:
+                chunk = b""
+                if os.name == "nt" and _PYSERIAL:
+                    waiting = self.fd.in_waiting
+                    if waiting:
+                        chunk = self.fd.read(min(waiting, 8192))
+                else:
+                    try:
+                        chunk = os.read(self.fd, 8192)
+                    except BlockingIOError:
+                        chunk = b""
+                if chunk:
+                    buf.extend(chunk)
+            except OSError as e:
+                self.close()
+                return None, f"读取屏幕像素失败: {e}"
+
+            pos = buf.find(magic)
+            if pos >= 0:
+                nl = buf.find(b"\n", pos)
+                if nl >= 0:
+                    try:
+                        n = int(bytes(buf[pos + len(magic):nl]).decode("ascii").strip())
+                    except ValueError:
+                        n = 0
+                    if n == 160 * 80 * 2:
+                        start = nl + 1
+                        if len(buf) - start >= n:
+                            return bytes(buf[start:start + n]), ""
+                    else:
+                        # 非法长度：跳出等待避免死等（可能固件不支持或串流干扰）
+                        return None, f"屏幕回传长度异常: {n}"
+            if not chunk:
+                time.sleep(0.05)
+        return None, "设备未回传屏幕像素（需 2.3.1+ 固件支持 screenshot 命令）"
+
 
 def apply_channel(channel, on):
     """主循环安全点执行通道开关的收尾工作：sender 创建/关闭与配置回写。
@@ -1652,8 +1794,74 @@ if os.name == "nt":
     def cpu_temp():
         return None                        # Windows 无 /sys/class/thermal
 
+    _PDH_FMT_DOUBLE = 0x00000200
+    _PDH_MORE_DATA = 0x800007D2
+
+    class _PDH_FMT_COUNTERVALUE(ctypes.Structure):
+        _fields_ = [("CStatus", ctypes.c_ulong), ("doubleValue", ctypes.c_double)]
+
+    class _PDH_FMT_ITEM_W(ctypes.Structure):
+        _fields_ = [("szName", ctypes.c_wchar_p), ("value", _PDH_FMT_COUNTERVALUE)]
+
+    _pdh_net = {"ready": False, "query": None, "rx": None, "tx": None}
+
+    def _pdh_net_init():
+        from ctypes import windll, byref, POINTER, c_void_p
+        pdh = windll.pdh
+        pdh.PdhOpenQueryW.argtypes = [ctypes.c_wchar_p, c_void_p, POINTER(c_void_p)]
+        pdh.PdhOpenQueryW.restype = ctypes.c_ulong
+        pdh.PdhAddEnglishCounterW.argtypes = [c_void_p, ctypes.c_wchar_p, c_void_p, POINTER(c_void_p)]
+        pdh.PdhAddEnglishCounterW.restype = ctypes.c_ulong
+        pdh.PdhCollectQueryData.argtypes = [c_void_p]
+        pdh.PdhCollectQueryData.restype = ctypes.c_ulong
+        pdh.PdhGetFormattedCounterArrayW.argtypes = [
+            c_void_p, ctypes.c_ulong, POINTER(ctypes.c_ulong), POINTER(ctypes.c_ulong), c_void_p]
+        pdh.PdhGetFormattedCounterArrayW.restype = ctypes.c_ulong
+        pdh.PdhCloseQuery.argtypes = [c_void_p]
+        pdh.PdhCloseQuery.restype = ctypes.c_ulong
+        q = c_void_p()
+        if pdh.PdhOpenQueryW(None, None, byref(q)) != 0:
+            return False
+        crx, ctx = c_void_p(), c_void_p()
+        if (pdh.PdhAddEnglishCounterW(q, r"\Network Interface(*)\Bytes Received/sec", None, byref(crx)) != 0
+                or pdh.PdhAddEnglishCounterW(q, r"\Network Interface(*)\Bytes Sent/sec", None, byref(ctx)) != 0):
+            pdh.PdhCloseQuery(q)
+            return False
+        pdh.PdhCollectQueryData(q)            # 建立基线，下一次采集起得到有效差分速率
+        _pdh_net.update({"ready": True, "query": q, "rx": crx, "tx": ctx, "pdh": pdh})
+        return True
+
+    def _pdh_read_sum(counter):
+        from ctypes import byref, cast, c_byte, POINTER
+        pdh = _pdh_net["pdh"]
+        buf_size, cnt = ctypes.c_ulong(0), ctypes.c_ulong(0)
+        rc = pdh.PdhGetFormattedCounterArrayW(counter, _PDH_FMT_DOUBLE, byref(buf_size), byref(cnt), None)
+        if rc != _PDH_MORE_DATA or buf_size.value == 0:
+            return 0
+        buf = (c_byte * buf_size.value)()
+        rc = pdh.PdhGetFormattedCounterArrayW(counter, _PDH_FMT_DOUBLE, byref(buf_size), byref(cnt), buf)
+        if rc != 0:
+            return 0
+        items = cast(buf, POINTER(_PDH_FMT_ITEM_W))
+        total = 0.0
+        for i in range(cnt.value):
+            name = items[i].szName or ""
+            low = name.lower()
+            if items[i].value.CStatus == 0 and not any(k in low for k in ("loopback", "isatap", "teredo")):
+                total += max(0.0, items[i].value.doubleValue)
+        return int(round(total))
+
     def net_speeds():
-        return 0, 0                        # 设备屏不显示网速，PC 版简化为 0
+        """Windows PDH 读取全网卡上下行速率 B/s（排除 loopback/isatap/teredo 虚拟隧道），供 bars/dash 显示。"""
+        try:
+            if not _pdh_net["ready"] and not _pdh_net_init():
+                return 0, 0
+            pdh = _pdh_net["pdh"]
+            if pdh.PdhCollectQueryData(_pdh_net["query"]) != 0:
+                return 0, 0
+            return _pdh_read_sum(_pdh_net["rx"]), _pdh_read_sum(_pdh_net["tx"])
+        except Exception:
+            return 0, 0
 
 # ---------------------------------------------------------------- 主循环
 def push_loop():
@@ -1700,6 +1908,22 @@ def push_loop():
                 except Exception as exc:
                     log(f"蓝牙推送线程重建失败（{exc}）")
                     BLE_SENDER = None
+
+        if SCREENSHOT_REQ["requested"]:
+            SCREENSHOT_REQ["requested"] = False
+            try:
+                if SERIAL_SENDER is None:
+                    SERIAL_SENDER = SerialSender(SERIAL)
+                raw_fb, err = SERIAL_SENDER.capture_screenshot(timeout=5.0)
+                if raw_fb is not None:
+                    SCREENSHOT_REQ["result"] = raw_fb
+                    log(f"已回读真机屏幕像素（{len(raw_fb)} 字节 RGB565）")
+                else:
+                    SCREENSHOT_REQ["error"] = err or "屏幕回读失败"
+                    log(f"屏幕回读失败: {SCREENSHOT_REQ['error']}")
+            except Exception as exc:
+                SCREENSHOT_REQ["error"] = str(exc)
+            SCREENSHOT_REQ["event"].set()
 
         # 串口按设备配置持续尝试连接；关闭推送只会跳过下方 send()。
         if SERIAL_SENDER is None:

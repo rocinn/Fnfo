@@ -86,7 +86,7 @@ export default function Hero() {
         <div ref={rightRef} className="reveal min-w-0 lg:justify-self-end">
           <MiniScreen />
           <p className="mt-3 text-center text-xs text-muted-foreground">
-            上方为网页仿真演示：真实小屏按同样布局显示 IP、CPU、内存与运行时间
+            像素级仿真：按真机 160×80 像素与同款 U8g2 字库点阵渲染，与实机逐像素一致，可切换 4 款布局
           </p>
         </div>
       </div>

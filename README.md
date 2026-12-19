@@ -22,13 +22,14 @@ NAS / PC 状态小屏整体方案：把 fnOS NAS 或 Windows PC 的实时状态�
 
 ```text
 Fnfo/
-├── app/                             # 官网源码（Kimi 托管，Fluent 2 风格）
+├── app/                             # 官网源码（Kimi 托管，Fluent 2 风格，含 160×80 像素级屏幕仿真）
 ├── esp32_screen/                    # ESP32 屏幕固件（按 开发板_屏幕型号 分目录）
 │   ├── esp32c3_mini_0.96tft/        # 主力方案：ESP32-C3 Super Mini + 0.96寸 ST7735S 彩屏
 │   │   ├── firmware/fnfo20/         #   主固件：串口 + 蓝牙双通道（Arduino sketch）
 │   │   ├── firmware/robot_card/     #   1.x 兼容固件：纯串口
 │   │   ├── case/                    #   3D 打印外壳（OpenSCAD + STL + 配色预览）
 │   │   ├── tools/firmware/          #   固件构建脚本 + Arduino 兼容补丁
+│   │   ├── tools/screen_capture.py  #   串口回读真机屏幕像素保存 PNG（2.3.1+ 固件）
 │   │   ├── docs/                    #   设计文档存档
 │   │   └── README.md                #   接线 / 烧录 / 部署 / CI / FAQ 完整方案说明
 │   ├── esp32c3_mini_0.96oled/       # OLED 时代 sketch 存档（不再演进）
@@ -49,7 +50,9 @@ Fnfo/
 | 打包 fnOS 应用（fpk） | `cd source_data_app/fpk/fnfo && ./build.sh`，详见其目录 [README](source_data_app/fpk/fnfo/README.md) |
 | 构建 Windows 客户端（exe） | `python source_data_app/exe/build.py --version x.y.z` |
 | 免应用中心的独立部署（systemd） | `source_data_app/bridge/fnos_bridge.py` |
-| 调试屏幕（无 NAS 模拟数据源） | `source_data_app/bridge/fnos_sim.py` |
+| 调试屏幕（无 NAS 模拟数据源） | `source_data_app/bridge/fnos_sim.py`（支持 `uiType` 参数或 `cycle` 轮播 4 款布局） |
+| 本机预览像素级屏幕仿真 | `cd app && npm install && npm run dev`（或 `npm run build && npm run preview`），4 款布局可切换 |
+| 查看真机屏幕实际像素 | 状态页「真机屏幕画面」点「抓取当前屏幕」，或 `python esp32_screen/esp32c3_mini_0.96tft/tools/screen_capture.py COM4 out.png`（未开推送占用串口时） |
 | 打印外壳 | `esp32_screen/esp32c3_mini_0.96tft/case/stl/` |
 
 ## 发布与构建（GitHub Actions）
@@ -74,7 +77,22 @@ Fnfo/
 桥接端每秒推送一行 JSON（字段 `ip / cpu / mem / cputemp / uptime / rx / tx / ts /
 online / uiType / name`）：串口明文，蓝牙经乐鑫 protocomm Security 1（X25519 + PoP +
 AES-CTR）加密。固件多通道优先级串口 > 蓝牙，3 秒无高优先级数据自动接管。
-字段定义见 [esp32c3_mini_0.96tft/README.md](esp32_screen/esp32c3_mini_0.96tft/README.md) 第 4 节。
+`uiType` 可选 `default`（经典三段式）/ `card`（分区卡片，固件缺省）/ `bars`（进度条卡片：
+CPU/内存进度条 + 温度/网速 + 设备名页脚）/ `dash`（深色仪表盘：设备名 + 时钟 + 双进度条 +
+底部大号网速与 IP，无「在线」字样），其中 `bars`/`dash` 自固件 2.3.0 起、2.3.1 校准排版并支持
+`{"cmd":"screenshot"}` 画布像素回读。字段与命令定义见
+[esp32c3_mini_0.96tft/README.md](esp32_screen/esp32c3_mini_0.96tft/README.md) 第 3、4 节。
+
+## 官网与屏幕仿真说明
+
+- **像素级仿真**：官网首屏仿真组件（`app/src/components/MiniScreen.tsx`）与 3D 外壳屏幕贴图
+  （`CaseViewer.tsx`）共用 `app/src/lib/tftSim.ts` + `u8g2Fonts.ts`（U8g2 原始字库点阵 + 160×80
+  RGB565 像素缓冲 + 与 `fnfo20` 一致的绘制逻辑），渲染结果与实机画面逐像素一致，不是 HTML 示意图。
+- **构建官网产物**：`cd app && npm install && npm run build`，静态产物输出到 `app/dist/`（入口 `index.html`）。
+  官网 `https://fnfo.ok.kimi.link` 托管于 Kimi 平台，发布更新使用最新构建的静态产物。
+- **真机像素回读（2.3.1+ 固件）**：固件支持串口命令 `{"cmd":"screenshot"}` 回读当前画布 160×80 RGB565 像素。
+  开着推送程序（fpk / Windows exe）时直接点状态页「抓取当前屏幕」（走推送主循环安全点收发，不影响推送）；
+  未开推送时可用 `tools/screen_capture.py` 直接抓图。
 
 ## 开源组件
 

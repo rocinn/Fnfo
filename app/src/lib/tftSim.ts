@@ -1,0 +1,707 @@
+import { U8G2_FONT_B64 } from './u8g2Fonts'
+
+/** 160×80 TFT 像素级仿真：使用与真机固件完全相同的 U8g2 原始字库点阵、
+ * Arduino_GFX 文本度量规则（含 getTextBounds 初值行为）与 fnfo20 校准版绘制坐标。 */
+
+export interface TftInput {
+  ip: string
+  name?: string
+  uiType: string
+  cpu: number
+  mem: number
+  cputemp: number | null
+  uptime: number
+  rx: number
+  tx: number
+  ts: number
+  online?: boolean
+}
+
+const W = 160
+const H = 80
+
+export const col565 = (r: number, g: number, b: number) =>
+  ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
+
+const COL_BG = col565(10, 12, 20)
+const COL_HEADBG = col565(28, 84, 187)
+const COL_FOOTBG = col565(42, 48, 60)
+const COL_WHITE = col565(238, 242, 248)
+const COL_GREY = col565(140, 148, 160)
+const COL_CPU = col565(28, 152, 84)
+const COL_MEM = col565(230, 120, 30)
+const COL_LABEL = col565(98, 106, 118)
+const COL_DIV = col565(212, 216, 222)
+const COL_TRACK = col565(216, 220, 226)
+const COL_MEM_BAR = col565(15, 108, 189)
+const COL_DARKTXT = col565(45, 50, 58)
+const COL_DASH_BG = col565(7, 12, 24)
+const COL_DASH_ACC = col565(79, 140, 255)
+const COL_DASH_SUB = col565(143, 163, 200)
+const COL_DASH_TIM = col565(126, 144, 181)
+const COL_DASH_WHT = col565(242, 245, 251)
+const COL_DASH_BARBG = col565(35, 51, 82)
+
+function hexTo565(hex: string): number {
+  const v = parseInt(hex.replace('#', ''), 16)
+  if (Number.isNaN(v)) return COL_DASH_ACC
+  return col565((v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff)
+}
+
+function b64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64)
+  const out = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+  return out
+}
+
+interface GlyphHeader {
+  gw: number
+  gh: number
+  ox: number
+  oy: number
+  dx: number
+  bitPos: number
+}
+
+class U8g2Font {
+  readonly data: Uint8Array
+  readonly b0: number
+  readonly b1: number
+  readonly bw: number
+  readonly bh: number
+  readonly bx: number
+  readonly by: number
+  readonly bd: number
+  readonly maxCharHeight: number
+  readonly offsets = new Map<number, number>()
+
+  constructor(b64: string) {
+    const d = b64ToBytes(b64)
+    this.data = d
+    this.b0 = d[2]
+    this.b1 = d[3]
+    this.bw = d[4]
+    this.bh = d[5]
+    this.bx = d[6]
+    this.by = d[7]
+    this.bd = d[8]
+    this.maxCharHeight = d[10]
+
+    let p = 23
+    while (p + 2 <= d.length && d[p + 1] !== 0) {
+      this.offsets.set(d[p], p + 2)
+      p += d[p + 1]
+    }
+    const startUnicode = (d[21] << 8) | d[22]
+    p = 23 + startUnicode
+    const lookupLen = (d[p] << 8) | d[p + 1]
+    p += lookupLen
+    while (p + 3 <= d.length) {
+      const e = (d[p] << 8) | d[p + 1]
+      if (e === 0) break
+      this.offsets.set(e, p + 3)
+      p += d[p + 2]
+    }
+  }
+
+  private readBits(absByte: number, st: number[], cnt: number): number {
+    const pos = st[0]
+    let val = 0
+    for (let i = 0; i < cnt; i++) {
+      val |= ((this.data[absByte + ((pos + i) >> 3)] >> ((pos + i) & 7)) & 1) << i
+    }
+    st[0] = pos + cnt
+    return val
+  }
+
+  private readSigned(absByte: number, st: number[], cnt: number): number {
+    return this.readBits(absByte, st, cnt) - (1 << (cnt - 1))
+  }
+
+  header(e: number): { absByte: number; h: GlyphHeader } | null {
+    const absByte = this.offsets.get(e)
+    if (absByte === undefined) return null
+    const st = [0]
+    const gw = this.readBits(absByte, st, this.bw)
+    const gh = this.readBits(absByte, st, this.bh)
+    const ox = this.readSigned(absByte, st, this.bx)
+    const oy = this.readSigned(absByte, st, this.by)
+    const dx = this.readSigned(absByte, st, this.bd)
+    return { absByte, h: { gw, gh, ox, oy, dx, bitPos: st[0] } }
+  }
+
+  drawGlyph(c: TftCanvas, e: number, cx: number, cy: number, color: number): number {
+    const hd = this.header(e)
+    if (!hd) return 0
+    const { absByte, h } = hd
+    const { gw, gh, ox, oy, dx } = h
+    if (gw > 0) {
+      const tx = cx + ox
+      const ty = cy - (gh + oy)
+      const st = [h.bitPos]
+      let lx = 0
+      let ly = 0
+      const run = (cnt0: number, fg: boolean) => {
+        let cnt = cnt0
+        for (;;) {
+          const rem = gw - lx
+          const cur = cnt < rem ? cnt : rem
+          if (fg) {
+            for (let i = 0; i < cur; i++) c.put(tx + lx + i, ty + ly, color)
+          }
+          cnt -= cur
+          lx += cur
+          if (lx >= gw) {
+            lx = 0
+            ly++
+          }
+          if (cnt === 0) break
+        }
+      }
+      while (ly < gh) {
+        const a = this.readBits(absByte, st, this.b0)
+        const b = this.readBits(absByte, st, this.b1)
+        for (;;) {
+          run(a, false)
+          run(b, true)
+          if (this.readBits(absByte, st, 1) === 0) break
+        }
+        if (ly >= gh) break
+      }
+    }
+    return dx
+  }
+}
+
+const fontCache = new Map<string, U8g2Font>()
+function getFont(name: string): U8g2Font {
+  let f = fontCache.get(name)
+  if (!f) {
+    const b64 = U8G2_FONT_B64[name]
+    if (!b64) throw new Error('font not embedded: ' + name)
+    f = new U8g2Font(b64)
+    fontCache.set(name, f)
+  }
+  return f
+}
+
+/** 预加载仿真所需字库（同步就绪后 renderTftFrame 可反复同步调用） */
+export function preloadTftFonts(): void {
+  for (const k of Object.keys(U8G2_FONT_B64)) getFont(k)
+}
+
+class TftCanvas {
+  buf = new Uint16Array(W * H)
+  font: U8g2Font | null = null
+  color = 0xffff
+  cx = 0
+  cy = 0
+  wrap = true
+
+  put(x: number, y: number, c: number): void {
+    if (x >= 0 && x < W && y >= 0 && y < H) this.buf[y * W + x] = c
+  }
+
+  fillScreen(c: number): void {
+    this.buf.fill(c)
+  }
+
+  fillRect(x: number, y: number, w: number, h: number, c: number): void {
+    const x0 = Math.max(0, x)
+    const y0 = Math.max(0, y)
+    const x1 = Math.min(W, x + w)
+    const y1 = Math.min(H, y + h)
+    for (let yy = y0; yy < y1; yy++) {
+      const base = yy * W
+      for (let xx = x0; xx < x1; xx++) this.buf[base + xx] = c
+    }
+  }
+
+  writeFillRect(x: number, y: number, w: number, h: number, c: number): void {
+    this.fillRect(x, y, w, h, c)
+  }
+
+  drawFastHLine(x: number, y: number, w: number, c: number): void {
+    this.fillRect(x, y, w, 1, c)
+  }
+
+  drawFastVLine(x: number, y: number, h: number, c: number): void {
+    this.fillRect(x, y, 1, h, c)
+  }
+
+  fillCircle(x: number, y: number, r: number, color: number): void {
+    this.fillEllipseHelper(x, y, r, r, 3, 0, color)
+  }
+
+  /** Exact port of Arduino_GFX::writeFillEllipseHelper */
+  private fillEllipseHelper(x: number, y: number, rx: number, ry: number, corners: number, delta: number, color: number): void {
+    if (rx < 0 || ry < 0 || (rx === 0 && ry === 0)) return
+    if (ry === 0) {
+      this.drawFastHLine(x - rx, y, (ry << 2) + 1, color)
+      return
+    }
+    if (rx === 0) {
+      this.drawFastVLine(x, y - ry, (rx << 2) + 1, color)
+      return
+    }
+    const rx2 = rx * rx
+    const ry2 = ry * ry
+    let xt: number
+    let yt: number
+    let s: number
+    this.drawFastHLine(x - rx, y, (rx << 1) + 1, color)
+    let i = 0
+    yt = 0
+    xt = rx
+    s = (rx2 << 1) + ry2 * (1 - (rx << 1))
+    for (;;) {
+      while (s < 0) {
+        yt++
+        s += rx2 * ((yt << 2) + 2)
+      }
+      if (corners & 1) this.writeFillRect(x - xt, y - yt, (xt << 1) + 1 + delta, yt - i, color)
+      if (corners & 2) this.writeFillRect(x - xt, y + i + 1, (xt << 1) + 1 + delta, yt - i, color)
+      i = yt
+      xt--
+      s -= (xt * ry2) << 2
+      if (!(rx2 * yt <= ry2 * xt)) break
+    }
+
+    xt = 0
+    yt = ry
+    s = (ry2 << 1) + rx2 * (1 - (ry << 1))
+    for (;;) {
+      while (s < 0) {
+        xt++
+        s += ry2 * ((xt << 2) + 2)
+      }
+      if (corners & 1) this.drawFastHLine(x - xt, y - yt, (xt << 1) + 1 + delta, color)
+      if (corners & 2) this.drawFastHLine(x - xt, y + yt, (xt << 1) + 1 + delta, color)
+      yt--
+      s -= (yt * rx2) << 2
+      if (!(ry2 * xt <= rx2 * yt)) break
+    }
+  }
+
+  setFont(name: string): void {
+    this.font = getFont(name)
+  }
+
+  setTextColor(c: number): void {
+    this.color = c
+  }
+
+  setCursor(x: number, y: number): void {
+    this.cx = x
+    this.cy = y
+  }
+
+  print(s: string): void {
+    if (!this.font) return
+    for (const ch of s) {
+      const e = ch.codePointAt(0) as number
+      if (e === 10) {
+        this.cx = 0
+        this.cy += this.font.maxCharHeight
+        continue
+      }
+      if (e === 13) continue
+      const hd = this.font.header(e)
+      if (!hd) continue
+      const { gw, dx } = hd.h
+      if (gw > 0 && this.wrap && this.cx + gw - 1 > W - 1) {
+        this.cx = 0
+        this.cy += this.font.maxCharHeight
+      }
+      this.font.drawGlyph(this, e, this.cx, this.cy, this.color)
+      this.cx += dx
+    }
+  }
+
+  /** Exact port of Arduino_GFX::getTextBounds + charBounds for U8g2 (textsize=1). */
+  getTextBounds(s: string, x: number, y: number): [number, number, number, number] {
+    if (!this.font) return [x, y, 0, 0]
+    let x1Ret = x
+    let y1Ret = y
+    let wRet = 0
+    let hRet = 0
+    let minx = W - 1
+    let miny = H - 1
+    let maxx = 0
+    let maxy = 0
+    let cx = x
+    const cy = y
+    for (const ch of s) {
+      const hd = this.font.header(ch.codePointAt(0) as number)
+      if (!hd) continue
+      const { gw, gh, ox, oy, dx } = hd.h
+      if (gw > 0) {
+        if (this.wrap && cx + gw - 1 > W - 1) {
+          cx = 0
+        }
+        const bx1 = cx + ox
+        const by1 = cy - (gh + oy)
+        const bx2 = bx1 + gw - 1
+        const by2 = by1 + gh - 1
+        if (bx1 < minx) minx = bx1
+        if (by1 < miny) miny = by1
+        if (bx2 > maxx) maxx = bx2
+        if (by2 > maxy) maxy = by2
+      }
+      cx += dx
+    }
+    if (maxx >= minx) {
+      x1Ret = minx
+      wRet = maxx - minx + 1
+    }
+    if (maxy >= miny) {
+      y1Ret = miny
+      hRet = maxy - miny + 1
+    }
+    return [x1Ret, y1Ret, wRet, hRet]
+  }
+}
+
+interface InkBox {
+  left: number
+  top: number
+  w: number
+  h: number
+  right: number
+}
+
+function measureInk(c: TftCanvas, s: string): InkBox {
+  if (!s) return { left: 0, top: 0, w: 0, h: 0, right: -1 }
+  const [bx, by, bw, bh] = c.getTextBounds(s, 0, 35)
+  if (bw === 0 || bh === 0) return { left: 0, top: 0, w: 0, h: 0, right: -1 }
+  return { left: bx, top: by - 35, w: bw, h: bh, right: bx + bw - 1 }
+}
+
+function fitInkW(c: TftCanvas, s: string, maxW: number): string {
+  if (maxW <= 0) return ''
+  if (measureInk(c, s).w <= maxW) return s
+  let chars = Array.from(s)
+  while (chars.length > 1) {
+    chars = chars.slice(0, -1)
+    if (measureInk(c, chars.join('')).w <= maxW) break
+  }
+  return chars.join('')
+}
+
+function printInkLeft(c: TftCanvas, s: string, leftX: number, bandY: number, bandH: number, color: number): InkBox {
+  const b = measureInk(c, s)
+  if (b.w <= 0) return b
+  c.setTextColor(color)
+  c.setCursor(leftX - b.left, bandY + Math.trunc((bandH - b.h) / 2) - b.top)
+  c.print(s)
+  return b
+}
+
+function printInkRight(c: TftCanvas, s: string, rightX: number, bandY: number, bandH: number, color: number): InkBox {
+  const b = measureInk(c, s)
+  if (b.w <= 0) return b
+  c.setTextColor(color)
+  c.setCursor(rightX - b.right, bandY + Math.trunc((bandH - b.h) / 2) - b.top)
+  c.print(s)
+  return b
+}
+
+function printInkCenter(c: TftCanvas, s: string, x0: number, w: number, y0: number, h: number, color: number): InkBox {
+  const b = measureInk(c, s)
+  if (b.w <= 0) return b
+  c.setTextColor(color)
+  let x = x0 + Math.trunc((w - b.w) / 2) - b.left
+  if (x < x0) x = x0
+  c.setCursor(x, y0 + Math.trunc((h - b.h) / 2) - b.top)
+  c.print(s)
+  return b
+}
+
+function drawFooterSplit(c: TftCanvas, name: string, up: string, y0: number, h: number, leftX: number, rightX: number, color: number): void {
+  const ub = measureInk(c, up)
+  const upLeftInk = ub.w > 0 ? rightX - ub.w + 1 : rightX
+  let maxNameW = upLeftInk - 8 - leftX
+  if (maxNameW > 72) maxNameW = 72
+  const n = fitInkW(c, name, maxNameW)
+  printInkLeft(c, n, leftX, y0, h, color)
+  printInkRight(c, up, rightX, y0, h, color)
+}
+
+function drawArrow(c: TftCanvas, x: number, yTop: number, down: boolean, color: number): void {
+  if (down) {
+    c.fillRect(x + 2, yTop, 1, 6, color)
+    c.drawFastHLine(x, yTop + 5, 5, color)
+    c.drawFastHLine(x + 1, yTop + 6, 3, color)
+    c.drawFastHLine(x + 2, yTop + 7, 1, color)
+  } else {
+    c.fillRect(x + 2, yTop + 2, 1, 6, color)
+    c.drawFastHLine(x, yTop + 2, 5, color)
+    c.drawFastHLine(x + 1, yTop + 1, 3, color)
+    c.drawFastHLine(x + 2, yTop, 1, color)
+  }
+}
+
+function fmtRate1(v: number, unit: string): string {
+  const scaled = Math.trunc(v * 10 + 0.5) / 10
+  return scaled.toFixed(1) + unit
+}
+
+export function fmtRate(bps: number): string {
+  if (bps < 0) bps = 0
+  if (bps < 1024) return Math.trunc(bps) + 'B'
+  const kb = bps / 1024
+  if (kb < 10) return fmtRate1(kb, 'K')
+  if (kb < 1024) {
+    const v = Math.trunc(kb + 0.5)
+    if (v < 1024) return v + 'K'
+  }
+  const mb = kb / 1024
+  if (mb < 10) return fmtRate1(mb, 'M')
+  return Math.trunc(mb + 0.5) + 'M'
+}
+
+interface SimState {
+  ip: string
+  upStr: string
+  cpuS: string
+  memS: string
+  devName: string
+  cpuVal: number
+  memVal: number
+  cpuTemp: number
+  hasTemp: boolean
+  rxBps: number
+  txBps: number
+  tsSec: number
+}
+
+function buildState(input: TftInput): SimState {
+  const cpu = Number(input.cpu) || 0
+  const mem = Number(input.mem) || 0
+  const cpuVal = cpu
+  const memVal = mem
+  const hasTemp = input.cputemp !== null && input.cputemp !== undefined
+  const cpuTemp = hasTemp ? Number(input.cputemp) : 0
+  const up = Math.trunc(Number(input.uptime) || 0)
+  const d = Math.trunc(up / 86400)
+  const h = Math.trunc((up % 86400) / 3600)
+  const m = Math.trunc((up % 3600) / 60)
+  return {
+    ip: input.ip ?? '--',
+    upStr: d > 0 ? `${d}天${h}时` : `${h}时${m}分`,
+    cpuS: `${Math.trunc(cpu + 0.5)}%`,
+    memS: `${Math.trunc(mem + 0.5)}%`,
+    devName: input.name === undefined || input.name === null ? '--' : String(input.name),
+    cpuVal,
+    memVal,
+    cpuTemp,
+    hasTemp,
+    rxBps: Math.trunc(Number(input.rx) || 0),
+    txBps: Math.trunc(Number(input.tx) || 0),
+    tsSec: Math.trunc(Number(input.ts) || 0),
+  }
+}
+
+function drawCardData(c: TftCanvas, st: SimState): void {
+  c.fillScreen(COL_BG)
+  c.fillRect(0, 0, 160, 24, COL_HEADBG)
+  c.setFont('u8g2_font_10x20_tf')
+  printInkCenter(c, st.ip, 0, 160, 0, 24, COL_WHITE)
+
+  c.fillRect(0, 24, 160, 35, COL_WHITE)
+  c.drawFastVLine(80, 29, 25, COL_DIV)
+  c.setFont('u8g2_font_wqy14_t_gb2312a')
+  printInkLeft(c, 'CPU', 8, 24, 35, COL_LABEL)
+  printInkLeft(c, '内存', 88, 24, 35, COL_LABEL)
+  c.setFont('u8g2_font_9x18B_tf')
+  printInkRight(c, st.cpuS, 72, 24, 35, COL_CPU)
+  printInkRight(c, st.memS, 152, 24, 35, COL_MEM)
+
+  c.fillRect(0, 59, 160, 21, COL_FOOTBG)
+  c.setFont('u8g2_font_wqy14_t_gb2312a')
+  drawFooterSplit(c, st.devName, st.upStr, 60, 15, 6, 153, COL_WHITE)
+}
+
+function drawClassicData(c: TftCanvas, st: SimState): void {
+  c.fillScreen(COL_BG)
+  c.setFont('u8g2_font_wqy14_t_gb2312a')
+  printInkCenter(c, 'CPU ' + st.cpuS + '  内存 ' + st.memS, 0, 160, 0, 20, COL_WHITE)
+
+  c.drawFastHLine(6, 21, 148, COL_GREY)
+  c.setFont('u8g2_font_10x20_tf')
+  printInkCenter(c, st.ip, 0, 160, 22, 34, COL_WHITE)
+  c.drawFastHLine(6, 56, 148, COL_GREY)
+
+  c.setFont('u8g2_font_wqy14_t_gb2312a')
+  drawFooterSplit(c, st.devName, st.upStr, 59, 17, 6, 153, COL_WHITE)
+}
+
+function drawBarsData(c: TftCanvas, st: SimState): void {
+  const BAR_X = 30
+  const BAR_W = 92
+  c.fillScreen(COL_BG)
+
+  c.fillRect(0, 0, 160, 16, COL_HEADBG)
+  c.setFont('u8g2_font_9x15B_tf')
+  printInkCenter(c, st.ip, 0, 160, 0, 16, COL_WHITE)
+
+  c.fillRect(0, 16, 160, 49, COL_WHITE)
+
+  c.setFont('u8g2_font_wqy12_t_gb2312a')
+  printInkLeft(c, 'CPU', 4, 16, 16, COL_LABEL)
+  c.fillRect(BAR_X, 20, BAR_W, 7, COL_TRACK)
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+  let w = clamp(Math.trunc((BAR_W * st.cpuVal) / 100 + 0.5), 0, BAR_W)
+  if (w > 0) c.fillRect(BAR_X, 20, w, 7, COL_CPU)
+  c.setFont('u8g2_font_7x13B_tf')
+  printInkRight(c, st.cpuS, 155, 16, 16, COL_CPU)
+
+  c.setFont('u8g2_font_wqy12_t_gb2312a')
+  printInkLeft(c, '内存', 4, 32, 16, COL_LABEL)
+  c.fillRect(BAR_X, 36, BAR_W, 7, COL_TRACK)
+  w = clamp(Math.trunc((BAR_W * st.memVal) / 100 + 0.5), 0, BAR_W)
+  if (w > 0) c.fillRect(BAR_X, 36, w, 7, COL_MEM_BAR)
+  c.setFont('u8g2_font_7x13B_tf')
+  printInkRight(c, st.memS, 155, 32, 16, COL_MEM_BAR)
+
+  c.setFont('u8g2_font_wqy12_t_gb2312a')
+  const lblB = printInkLeft(c, '温度', 4, 48, 17, COL_LABEL)
+  const tempVal = st.hasTemp ? `${Math.trunc(st.cpuTemp + 0.5)}°C` : '--'
+  printInkLeft(c, tempVal, 4 + lblB.right + 5, 48, 17, COL_DARKTXT)
+
+  c.setFont('u8g2_font_6x10_tf')
+  const rxS = fmtRate(st.rxBps)
+  const txS = fmtRate(st.txBps)
+  const rxB = measureInk(c, rxS)
+  const txB = measureInk(c, txS)
+  const gA = 3
+  const gB = 5
+  const gC = 3
+  const totalW = 5 + gA + rxB.w + gB + 5 + gC + txB.w
+  let x = 155 - totalW + 1
+  drawArrow(c, x, 52, true, COL_LABEL)
+  x += 5 + gA
+  printInkLeft(c, rxS, x, 48, 17, COL_LABEL)
+  x += rxB.w + gB
+  drawArrow(c, x, 52, false, COL_LABEL)
+  x += 5 + gC
+  printInkLeft(c, txS, x, 48, 17, COL_LABEL)
+
+  c.fillRect(0, 65, 160, 15, COL_FOOTBG)
+  c.setFont('u8g2_font_wqy12_t_gb2312a')
+  drawFooterSplit(c, st.devName, st.upStr, 65, 13, 6, 153, COL_WHITE)
+}
+
+function drawDashData(c: TftCanvas, st: SimState, accColor: number): void {
+  c.fillScreen(COL_DASH_BG)
+  let timeStr = ''
+  if (st.tsSec > 0) {
+    let t = (st.tsSec + 8 * 3600) % 86400
+    if (t < 0) t += 86400
+    timeStr = `${String(Math.trunc(t / 3600)).padStart(2, '0')}:${String(Math.trunc((t % 3600) / 60)).padStart(2, '0')}`
+  }
+  c.setFont('u8g2_font_6x13_tf')
+  const timeW = timeStr ? measureInk(c, timeStr).w : 0
+  const timeLeftInk = timeStr ? 155 - timeW + 1 : 160
+  let maxNameW = timeLeftInk - 8 - 4
+  if (maxNameW < 24) maxNameW = 24
+  const n = fitInkW(c, st.devName, maxNameW)
+  printInkLeft(c, n, 4, 0, 14, COL_DASH_WHT)
+  if (timeStr) printInkRight(c, timeStr, 155, 0, 14, COL_DASH_TIM)
+
+  c.setFont('u8g2_font_wqy12_t_gb2312a')
+  printInkLeft(c, 'CPU', 4, 17, 14, COL_DASH_SUB)
+  c.setFont('u8g2_font_7x13B_tf')
+  printInkRight(c, st.cpuS, 155, 17, 14, accColor)
+  c.fillRect(4, 32, 152, 6, COL_DASH_BARBG)
+  let w = Math.max(0, Math.min(152, Math.trunc((152 * st.cpuVal) / 100 + 0.5)))
+  if (w > 0) c.fillRect(4, 32, w, 6, accColor)
+
+  c.setFont('u8g2_font_wqy12_t_gb2312a')
+  printInkLeft(c, '内存', 4, 41, 14, COL_DASH_SUB)
+  c.setFont('u8g2_font_7x13B_tf')
+  printInkRight(c, st.memS, 155, 41, 14, accColor)
+  c.fillRect(4, 56, 152, 6, COL_DASH_BARBG)
+  w = Math.max(0, Math.min(152, Math.trunc((152 * st.memVal) / 100 + 0.5)))
+  if (w > 0) c.fillRect(4, 56, w, 6, accColor)
+
+  c.setFont('u8g2_font_6x13B_tf')
+  const rxS = fmtRate(st.rxBps)
+  const txS = fmtRate(st.txBps)
+  const rxB = measureInk(c, rxS)
+  const txB = measureInk(c, txS)
+  const gA = 3
+  const gB = 4
+  const gC = 3
+  const totalW = 5 + gA + rxB.w + gB + 5 + gC + txB.w
+  let ipB = measureInk(c, st.ip)
+  let ipLeftInk = 155 - ipB.w + 1
+  let ipFont = 'u8g2_font_6x13B_tf'
+  if (4 + totalW - 1 > ipLeftInk - 6) {
+    ipFont = 'u8g2_font_5x8_tf'
+    c.setFont(ipFont)
+    ipB = measureInk(c, st.ip)
+    ipLeftInk = 155 - ipB.w + 1
+  }
+  c.setTextColor(COL_DASH_SUB)
+  let x = 4
+  drawArrow(c, x, 66, true, COL_DASH_SUB)
+  x += 5 + gA
+  c.setFont('u8g2_font_6x13B_tf')
+  printInkLeft(c, rxS, x, 64, 12, COL_DASH_SUB)
+  x += rxB.w + gB
+  drawArrow(c, x, 66, false, COL_DASH_SUB)
+  x += 5 + gC
+  printInkLeft(c, txS, x, 64, 12, COL_DASH_SUB)
+  c.setFont(ipFont)
+  printInkRight(c, st.ip, 155, 64, 12, accColor)
+}
+
+/** 计算当前输入在真机上应显示的 160×80 RGB565 像素帧 */
+export function renderTftFrame(input: TftInput, accentOverride?: string): Uint16Array {
+  preloadTftFonts()
+  const st = buildState(input)
+  const c = new TftCanvas()
+  const u = input.uiType
+  const uiType = u === 'default' || u === 'bars' || u === 'dash' ? u : 'card'
+  if (uiType === 'default') drawClassicData(c, st)
+  else if (uiType === 'bars') drawBarsData(c, st)
+  else if (uiType === 'dash') drawDashData(c, st, accentOverride ? hexTo565(accentOverride) : COL_DASH_ACC)
+  else drawCardData(c, st)
+  return c.buf
+}
+
+let offscreenCanvas: HTMLCanvasElement | null = null
+let offscreenCtx: CanvasRenderingContext2D | null = null
+let offscreenImg: ImageData | null = null
+
+/** 将像素帧画到目标 canvas（最近邻无插值放大，浏览器显示的就是这 160×80 像素本身） */
+export function drawTftFrameToCanvas(target: HTMLCanvasElement, input: TftInput, accentOverride?: string): void {
+  if (!offscreenCanvas || !offscreenCtx || !offscreenImg) {
+    offscreenCanvas = document.createElement('canvas')
+    offscreenCanvas.width = W
+    offscreenCanvas.height = H
+    offscreenCtx = offscreenCanvas.getContext('2d')
+    offscreenImg = new ImageData(W, H)
+  }
+  if (!offscreenCtx || !offscreenImg || !offscreenCanvas) return
+  const buf = renderTftFrame(input, accentOverride)
+  const data = offscreenImg.data
+  for (let i = 0; i < buf.length; i++) {
+    const v = buf[i]
+    const r5 = (v >> 11) & 0x1f
+    const g6 = (v >> 5) & 0x3f
+    const b5 = v & 0x1f
+    const o = i * 4
+    data[o] = (r5 << 3) | (r5 >> 2)
+    data[o + 1] = (g6 << 2) | (g6 >> 4)
+    data[o + 2] = (b5 << 3) | (b5 >> 2)
+    data[o + 3] = 255
+  }
+  offscreenCtx.putImageData(offscreenImg, 0, 0)
+  const ctx = target.getContext('2d')
+  if (!ctx) return
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(offscreenCanvas, 0, 0, target.width, target.height)
+}
