@@ -67,8 +67,3 @@ Fnfo/
 online / uiType / name`）：串口明文，蓝牙经乐鑫 protocomm Security 1（X25519 + PoP +
 AES-CTR）加密。固件多通道优先级串口 > 蓝牙，3 秒无高优先级数据自动接管。
 字段定义见 [esp32c3_mini_0.96tft/README.md](esp32_screen/esp32c3_mini_0.96tft/README.md) 第 4 节。
-
-## 历史与致谢
-
-本仓库由早期 `fnos-esp32-screen` 仓库迁移重构而来（`git filter-repo` 保留全部提交的
-作者与时间）；感谢 [@rocinn](https://github.com/rocinn)、7800x3d、n305、yrp 的贡献。
