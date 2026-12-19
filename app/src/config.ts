@@ -8,4 +8,4 @@ export const MAIN_DOC_URL =
 /** fpk 与 exe 统一版本 */
 export const APP_VERSION = '2.3.2'
 /** 固件独立版本 */
-export const FW_VERSION = '2.3.2'
+export const FW_VERSION = '2.3.3'

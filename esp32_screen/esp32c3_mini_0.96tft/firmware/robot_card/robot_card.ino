@@ -447,11 +447,21 @@ void drawDashData() {
   printInkRight(ip, 155, 64, 12, COL_DASH_ACC);
 }
 
+// 数据页用 INVON 极性（与仿真同色）；「等待NAS数据」待机页切回 INVOFF 极性，保持原显示效果
+void setPanelPolarity(bool forIdle) {
+  if (!TFT_IPS) return;
+  static bool curForIdle = false;
+  if (curForIdle == forIdle) return;
+  curForIdle = forIdle;
+  gfx->invertDisplay(forIdle);
+}
+
 void draw() {
   if (!online) {
     drawIdle(millis(), everOnline ? "NAS离线，重连中" : "等待NAS数据");
     return;
   }
+  setPanelPolarity(false);
   if (uiType == "default") drawClassicData();
   else if (uiType == "bars") drawBarsData();
   else if (uiType == "dash") drawDashData();
@@ -483,5 +493,6 @@ void drawIdle(unsigned long t, const char* msg) {
   canvas->fillRect(0, 59, 160, 21, COL_IDLE_FOOT);        // 底部信息条铺满到底边（裁切部分为纯色）
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
   printInkCenter(msg, 0, 160, 59, 18, COL_IDLE_TEXT);     // 文字墨迹在可见带(59..76)精确居中
+  setPanelPolarity(true);
   canvas->flush();
 }

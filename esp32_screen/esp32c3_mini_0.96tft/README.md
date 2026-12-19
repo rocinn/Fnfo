@@ -204,12 +204,12 @@ appcenter-cli install-fpk fnfo-v<版本号>.fpk   # 命令行直装（推荐，�
 5. 上传完成后，把 ESP32 从电脑拔下，插到 NAS 的 USB 口。
 6. 首次点亮如画面偏移/颠倒/偏色，按 sketch 文件头注释里的宏微调（`TFT_COL_OFFSET` / `TFT_ROW_OFFSET` / 旋转参数 / `TFT_IPS` / `TFT_BGR`）。
 
-### 6.1 Fnfo 2.x 固件 `firmware/fnfo20`（串口 + 蓝牙双通道，当前版本 2.3.2）
+### 6.1 Fnfo 2.x 固件 `firmware/fnfo20`（串口 + 蓝牙双通道，当前版本 2.3.3）
 
 在保留 1.x 经典/卡片显示布局的基础上：
 
 - **多布局切换（uiType）**：支持 `card` / `default` / `bars` / `dash` 四款数据页（`bars`、`dash` 自 2.3.0 起，详见第 3 节），状态页切换后下一帧即时生效；缺失或非法值回退 `card`
-- **面板色彩校准（2.3.2）**：新增 `TFT_IPS`（默认 `true`），ST7735S 80×160 开启 `INVON`，修正旧版 `INVOFF` 下颜色发灰/偏紫的问题，真机色彩与网页仿真一致
+- **面板色彩校准（2.3.2 / 2.3.3）**：新增 `TFT_IPS`（默认 `true`），数据页开启 `INVON` 修正旧版 `INVOFF` 下颜色发灰/偏紫的问题，真机色彩与网页仿真一致；2.3.3 起「等待NAS数据」待机页自动切回 `INVOFF` 并保留原 RGB 配色，显示效果与 2.3.1 一致
 
 - **USB 串口**（第 1 通道）：每秒一行 JSON，明文，插上即用（与 1.x 协议一致）
 - **蓝牙 BLE**（第 2 通道）：raw protocomm GATT 服务（乐鑫 Security 1：X25519 + PoP + AES-CTR），

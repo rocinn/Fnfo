@@ -1,5 +1,5 @@
 /*
- * Fnfo 状态显示屏 2.3.2 —— 机器人等待动画 + 多布局数据页 + 双通道推送（串口 / 蓝牙）
+ * Fnfo 状态显示屏 2.3.3 —— 机器人等待动画 + 多布局数据页 + 双通道推送（串口 / 蓝牙）
  * 屏幕：0.96 寸 TFT ST7735S，80x160（横向使用 160x80），4 线 SPI，8 针
  * 等待/离线：像素小机器人（天线红灯闪 + 眨眼）；数据页布局沿用 1.x ESP32_display_robot_card
  * 2.2.1 省电：CPU 80MHz + loop 节流 + 动画按需重绘（画面效果不变，整板电流 ~110mA → ~60mA 级）
@@ -13,8 +13,10 @@
  *   小端 RGB565 原始帧缓冲），供本机按真机实际像素核对布局
  *      排版校准：全部数据页改用 (0,35) 探针的精确墨迹框做左/右/居中对齐，避开库 getTextBounds
  *      初值（miny=79/maxy=0）导致的基线偏移；页脚文字统一收在可见安全区（墨迹底 ≤75），底部不贴边
- * 2.3.2 显示：新增 TFT_IPS（默认 true），ST7735S 80x160 开启 INVON，修正 INVOFF 下颜色发灰/偏紫；
- *   card/bars 中区改纯白、dash 背景改纯黑、数据页中性灰去蓝味，与网页仿真一致；等待页保留原配色
+ * 2.3.2 显示：新增 TFT_IPS（默认 true），数据页开启 INVON 修正 INVOFF 下颜色发灰/偏紫，
+ *   card/bars 中区改纯白、dash 背景改纯黑、数据页中性灰去蓝味，与网页仿真一致
+ * 2.3.3 修复：「等待NAS数据」待机页自动切回 INVOFF 极性并保留原 RGB 配色，
+ *   修复 2.3.2 全局 INVON 导致待机页偏色的问题，待机显示效果与 2.3.1 完全一致
  *
  * 2.1 数据通道（相对 2.0 移除全部 Wi-Fi/配网逻辑）：
  *   - 串口（第 1 通道，默认）：每行一条 JSON，115200，插上 USB 即始终可用
@@ -77,7 +79,7 @@
 #include <freertos/semphr.h>
 
 // ---- 配置宏（按需修改后重新烧录）----
-#define FNFO_FW_VERSION   "2.3.2"
+#define FNFO_FW_VERSION   "2.3.3"
 // dash 布局顶栏时钟时区偏移（秒）：推送 ts 为 UTC Unix 时间戳，默认东八区 UTC+8
 #define FNFO_UTC_OFFSET_SEC (8L * 3600L)
 // BLE 广播名前缀（≤29 字符约束见 protocomm_ble.h MAX_BLE_DEVNAME_LEN）：运行期拼接
@@ -427,12 +429,22 @@ void parseLine(String line) {
 }
 
 // ---------------------------------------------------------------- 显示
+// 数据页用 INVON 极性（与仿真同色）；「等待NAS数据」待机页切回 2.3.1 的 INVOFF 极性，保持原显示效果
+void setPanelPolarity(bool forIdle) {
+  if (!TFT_IPS) return;                     // TFT_IPS=false 时保持全局 INVOFF
+  static bool curForIdle = false;           // gfx->begin() 初始为 INVON
+  if (curForIdle == forIdle) return;
+  curForIdle = forIdle;
+  gfx->invertDisplay(forIdle);              // _ips=true 时：true→INVOFF（原待机效果），false→INVON（数据页）
+}
+
 void draw() {
   if (!online) {                            // 数据在线时的瞬时状态由 loop 的动画接管
     drawIdleIfChanged();                    // 离线页同样按需重绘（桥每秒推 online:false 时不再整帧重刷）
     return;
   }
 
+  setPanelPolarity(false);
   lastAnimState = 0xFF;                     // 数据页覆盖动画页：强制掉线后的首帧动画重绘
   if (uiType == "default") drawClassicData();
   else if (uiType == "bars") drawBarsData();
@@ -765,5 +777,6 @@ void drawIdleBody(unsigned long t, const char* msg) {
   canvas->fillRect(0, 59, 160, 21, COL_IDLE_FOOT);        // 底部信息条铺满到底边（裁切部分为纯色）
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
   printInkCenter(msg, 0, 160, 59, 18, COL_IDLE_TEXT);     // 文字墨迹在可见带(59..76)精确居中
+  setPanelPolarity(true);
   canvas->flush();
 }
