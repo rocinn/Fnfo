@@ -67,3 +67,44 @@ Fnfo/
 online / uiType / name`）：串口明文，蓝牙经乐鑫 protocomm Security 1（X25519 + PoP +
 AES-CTR）加密。固件多通道优先级串口 > 蓝牙，3 秒无高优先级数据自动接管。
 字段定义见 [esp32c3_mini_0.96tft/README.md](esp32_screen/esp32c3_mini_0.96tft/README.md) 第 4 节。
+
+## 开源组件
+
+固件（Arduino 库管理器安装，版本为 CI 锁定值）：
+
+| 组件 | 许可证 | 用途 |
+| --- | --- | --- |
+| GFX Library for Arduino 1.7.0 | MIT | ST7735S 彩屏驱动与绘制 |
+| U8g2 2.36.19 | BSD-3-Clause | 中文字库 |
+| ArduinoJson 7.4.3 | MIT | JSON 解析 |
+| arduino-esp32 核心 3.0.7-cn | LGPL-2.1 | Espressif ESP32 Arduino 核心 |
+
+fnOS 应用（BLE 依赖离线打包于 `source_data_app/fpk/fnfo/app/vendor/`，完整许可证文本随 dist-info 与 `app/esp_prov/LICENSE` 分发）：
+
+| 组件 | 许可证 | 用途 |
+| --- | --- | --- |
+| esp_prov | Apache-2.0 | 乐鑫 ESP-IDF protocomm 客户端精简版（Security 1 会话与端点加解密） |
+| bleak 3.1.0 | MIT | BLE 客户端 |
+| dbus-fast 5.2.0 | MIT | Linux BlueZ D-Bus 绑定 |
+| cryptography 50.0.2 | Apache-2.0 / BSD-3-Clause 双许可 | X25519 密钥协商、AES-CTR 加密 |
+| protobuf 7.36.2 | BSD-3-Clause | protocomm 消息序列化 |
+| cffi 2.1.1 | MIT-0 | cryptography 依赖 |
+| pycparser 3.12 | BSD-3-Clause | cffi 依赖 |
+
+Windows PC 伴侣程序（依赖见 `source_data_app/exe/requirements.lock`）：
+
+| 组件 | 许可证 | 用途 |
+| --- | --- | --- |
+| pywebview 6.2.1 | BSD-3-Clause | 原生窗口内嵌状态页 |
+| pyserial 3.5 | BSD-3-Clause | Windows 串口 |
+| winrt-Windows.Devices.Radios | MIT | 蓝牙无线电枚举（环境预检） |
+| bleak / cryptography / protobuf / dbus-fast | 同上表 | 与 NAS 版一致（版本见锁文件） |
+
+构建与工具链（仅开发/CI 使用，不随产物分发）：
+
+| 组件 | 许可证 | 用途 |
+| --- | --- | --- |
+| Arduino CLI 1.6.0 | Apache-2.0 | 固件编译（CI） |
+| PyInstaller 6.22.3 | GPL-2.0（含 bootloader 分发例外） | EXE 冻结 |
+| OpenSCAD | GPL-2.0+ | 外壳模型 |
+| three.js | MIT | 外壳配色预览页渲染 |
