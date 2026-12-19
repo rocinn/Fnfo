@@ -17,11 +17,11 @@ type UiType = 'bars' | 'dash' | 'card' | 'default'
 
 type TftSimModule = typeof import('@/lib/tftSim')
 
-const LAYOUT_OPTIONS: { id: UiType; label: string }[] = [
-  { id: 'bars', label: '进度条卡片' },
-  { id: 'dash', label: '深色仪表盘' },
-  { id: 'card', label: '分区卡片' },
-  { id: 'default', label: '经典布局' },
+const LAYOUT_OPTIONS: { id: UiType; num: string; label: string }[] = [
+  { id: 'default', num: '1', label: '经典布局' },
+  { id: 'card', num: '2', label: '分区卡片' },
+  { id: 'bars', num: '3', label: '进度条卡片' },
+  { id: 'dash', num: '4', label: '深色仪表盘' },
 ]
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -138,6 +138,8 @@ export default function MiniScreen() {
               key={opt.id}
               type="button"
               aria-pressed={active}
+              aria-label={`布局 ${opt.num}（${opt.label}）`}
+              title={opt.label}
               onClick={() => setUiType(opt.id)}
               className={`h-8 cursor-pointer rounded-md border text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 active
@@ -145,7 +147,7 @@ export default function MiniScreen() {
                   : 'border-border bg-card text-foreground hover:bg-secondary'
               }`}
             >
-              {opt.label}
+              {opt.num}
             </button>
           )
         })}
