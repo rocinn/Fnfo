@@ -5,6 +5,12 @@ NAS / PC 状态小屏整体方案：把 fnOS NAS 或 Windows PC 的实时状态�
 小屏实时显示。数据源侧直读系统接口（Linux `/proc`、`/sys`，Windows ctypes），零依赖、
 零账号，不走 NAS API。
 
+[![官网](https://img.shields.io/badge/官网-在线-0F6CBD)](https://fnfo.ok.kimi.link)
+
+- 官网（小屏实时仿真 + 交互式 3D 外壳预览）：https://fnfo.ok.kimi.link
+- 发行版：https://github.com/rocinn/Fnfo/releases
+- 设计文档存档：[esp32_screen/esp32c3_mini_0.96tft/docs/](esp32_screen/esp32c3_mini_0.96tft/docs/)
+
 ```text
 ┌──────────────┐  ①USB 串口 115200    ┌──────────────┐  SPI  ┌────────────────┐
 │  数据源设备   │  ②蓝牙 BLE 加密      │  ESP32 小屏  │ ────► │ 0.96寸 彩色TFT  │
@@ -16,6 +22,7 @@ NAS / PC 状态小屏整体方案：把 fnOS NAS 或 Windows PC 的实时状态�
 
 ```text
 Fnfo/
+├── app/                             # 官网源码（Kimi 托管，Fluent 2 风格）
 ├── esp32_screen/                    # ESP32 屏幕固件（按 开发板_屏幕型号 分目录）
 │   ├── esp32c3_mini_0.96tft/        # 主力方案：ESP32-C3 Super Mini + 0.96寸 ST7735S 彩屏
 │   │   ├── firmware/fnfo20/         #   主固件：串口 + 蓝牙双通道（Arduino sketch）
@@ -30,16 +37,17 @@ Fnfo/
     ├── bridge/                      # 独立桥接脚本 fnos_bridge.py（systemd 部署）+ PC 模拟器
     ├── fpk/fnfo/                    # fnOS 应用中心 fpk 包（appname=fnfo，内置状态页）
     ├── fpk/tools/                   # fpk 辅助脚本（图标生成、打包权限修正）
-    └── exe/                         # Windows PC 伴侣程序（PyInstaller，复用 fpk 应用源码）
+    └── exe/                         # Windows 客户端（PyInstaller，复用 fpk 应用源码）
 ```
 
 ## 快速开始
 
 | 想做什么 | 去哪里 |
 | --- | --- |
+| 逛逛官网（仿真演示 + 3D 外壳配色预览） | https://fnfo.ok.kimi.link |
 | 硬件清单 / 接线 / 屏幕烧录 / fnOS 部署 / 常见问题 | [esp32_screen/esp32c3_mini_0.96tft/README.md](esp32_screen/esp32c3_mini_0.96tft/README.md) |
 | 打包 fnOS 应用（fpk） | `cd source_data_app/fpk/fnfo && ./build.sh`，详见其目录 [README](source_data_app/fpk/fnfo/README.md) |
-| 构建 Windows 伴侣程序（exe） | `python source_data_app/exe/build.py --version x.y.z` |
+| 构建 Windows 客户端（exe） | `python source_data_app/exe/build.py --version x.y.z` |
 | 免应用中心的独立部署（systemd） | `source_data_app/bridge/fnos_bridge.py` |
 | 调试屏幕（无 NAS 模拟数据源） | `source_data_app/bridge/fnos_sim.py` |
 | 打印外壳 | `esp32_screen/esp32c3_mini_0.96tft/case/stl/` |
@@ -70,41 +78,47 @@ AES-CTR）加密。固件多通道优先级串口 > 蓝牙，3 秒无高优先�
 
 ## 开源组件
 
+感谢以下开源项目及其贡献者：
+
 固件（Arduino 库管理器安装，版本为 CI 锁定值）：
 
-| 组件 | 许可证 | 用途 |
+| 组件 | 用途 | 许可证 |
 | --- | --- | --- |
-| GFX Library for Arduino 1.7.0 | MIT | ST7735S 彩屏驱动与绘制 |
-| U8g2 2.36.19 | BSD-3-Clause | 中文字库 |
-| ArduinoJson 7.4.3 | MIT | JSON 解析 |
-| arduino-esp32 核心 3.0.7-cn | LGPL-2.1 | Espressif ESP32 Arduino 核心 |
+| [GFX Library for Arduino](https://github.com/moononournation/Arduino_GFX) 1.7.0 | ST7735S 彩屏驱动与绘制 | MIT |
+| [U8g2](https://github.com/olikraus/u8g2) 2.36.19 | 中文字库 | BSD-3-Clause |
+| [ArduinoJson](https://github.com/bblanchon/ArduinoJson) 7.4.3 | JSON 解析 | MIT |
+| [arduino-esp32](https://github.com/espressif/arduino-esp32) 核心 3.0.7-cn | Espressif ESP32 Arduino 核心 | LGPL-2.1 |
 
 fnOS 应用（BLE 依赖离线打包于 `source_data_app/fpk/fnfo/app/vendor/`，完整许可证文本随 dist-info 与 `app/esp_prov/LICENSE` 分发）：
 
-| 组件 | 许可证 | 用途 |
+| 组件 | 用途 | 许可证 |
 | --- | --- | --- |
-| esp_prov | Apache-2.0 | 乐鑫 ESP-IDF protocomm 客户端精简版（Security 1 会话与端点加解密） |
-| bleak 3.1.0 | MIT | BLE 客户端 |
-| dbus-fast 5.2.0 | MIT | Linux BlueZ D-Bus 绑定 |
-| cryptography 50.0.2 | Apache-2.0 / BSD-3-Clause 双许可 | X25519 密钥协商、AES-CTR 加密 |
-| protobuf 7.36.2 | BSD-3-Clause | protocomm 消息序列化 |
-| cffi 2.1.1 | MIT-0 | cryptography 依赖 |
-| pycparser 3.12 | BSD-3-Clause | cffi 依赖 |
+| [esp_prov](https://github.com/espressif/esp-idf) | 乐鑫 ESP-IDF protocomm 客户端精简版（Security 1 会话与端点加解密） | Apache-2.0 |
+| [bleak](https://github.com/hbldh/bleak) 3.1.0 | BLE 客户端 | MIT |
+| [dbus-fast](https://github.com/bluetooth-devices/dbus-fast) 5.2.0 | Linux BlueZ D-Bus 绑定 | MIT |
+| [cryptography](https://github.com/pyca/cryptography) 50.0.2 | X25519 密钥协商、AES-CTR 加密 | Apache-2.0 / BSD-3-Clause 双许可 |
+| [protobuf](https://github.com/protocolbuffers/protobuf) 7.36.2 | protocomm 消息序列化 | BSD-3-Clause |
+| [cffi](https://github.com/python-cffi/cffi) 2.1.1 | cryptography 依赖 | MIT-0 |
+| [pycparser](https://github.com/eliben/pycparser) 3.12 | cffi 依赖 | BSD-3-Clause |
 
-Windows PC 伴侣程序（依赖见 `source_data_app/exe/requirements.lock`）：
+Windows 客户端（依赖见 `source_data_app/exe/requirements.lock`）：
 
-| 组件 | 许可证 | 用途 |
+| 组件 | 用途 | 许可证 |
 | --- | --- | --- |
-| pywebview 6.2.1 | BSD-3-Clause | 原生窗口内嵌状态页 |
-| pyserial 3.5 | BSD-3-Clause | Windows 串口 |
-| winrt-Windows.Devices.Radios | MIT | 蓝牙无线电枚举（环境预检） |
-| bleak / cryptography / protobuf / dbus-fast | 同上表 | 与 NAS 版一致（版本见锁文件） |
+| [pywebview](https://github.com/r0x0r/pywebview) 6.2.1 | 原生窗口内嵌状态页 | BSD-3-Clause |
+| [pyserial](https://github.com/pyserial/pyserial) 3.5 | Windows 串口 | BSD-3-Clause |
+| [pywinrt](https://github.com/pywinrt/pywinrt)（winrt-Windows.Devices.Radios） | 蓝牙无线电枚举（环境预检） | MIT |
+| bleak / cryptography / protobuf / dbus-fast | 与 NAS 版一致（版本见锁文件） | 同上表 |
 
-构建与工具链（仅开发/CI 使用，不随产物分发）：
+官网与工具链（仅开发/CI 使用，不随产物分发）：
 
-| 组件 | 许可证 | 用途 |
+| 组件 | 用途 | 许可证 |
 | --- | --- | --- |
-| Arduino CLI 1.6.0 | Apache-2.0 | 固件编译（CI） |
-| PyInstaller 6.22.3 | GPL-2.0（含 bootloader 分发例外） | EXE 冻结 |
-| OpenSCAD | GPL-2.0+ | 外壳模型 |
-| three.js | MIT | 外壳配色预览页渲染 |
+| [three.js](https://github.com/mrdoob/three.js) | 外壳配色预览页与官网 3D 查看器渲染 | MIT |
+| [Arduino CLI](https://github.com/arduino/arduino-cli) 1.6.0 | 固件编译（CI） | Apache-2.0 |
+| [PyInstaller](https://github.com/pyinstaller/pyinstaller) 6.22.3 | EXE 冻结 | GPL-2.0（含 bootloader 分发例外） |
+| [OpenSCAD](https://github.com/openscad/openscad) | 外壳模型 | GPL-2.0+ |
+
+## 许可证
+
+MIT，见 [LICENSE](LICENSE)。

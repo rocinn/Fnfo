@@ -9,3 +9,6 @@ source_data_app/exe/*.log
 
 # ZCode 会话产物（本机计划/缓存，不入库）
 .zcode/
+
+# 官网（app/ 前端工程）
+node_modules/
