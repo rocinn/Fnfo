@@ -100,5 +100,5 @@ jobs:
           FILES="dist/bin-v${VER}/*"
           gh release create "${GITHUB_REF_NAME}" ${FILES} \
             --title "fnfo ${GITHUB_REF_NAME}" \
-            --notes "ESP32-C3 固件 v${VER}（串口 + 蓝牙双通道）。应用 BIN 写到 0x10000；merged 整片镜像写到 0x0（会整片擦除，设备全部状态回到出厂）。" \
+            --notes "ESP32-C3 固件 v${VER}（串口 + 蓝牙双通道）。应用 BIN 写到 0x10000；merged 整片镜像写到 0x0（会整片擦除，设备全部状态回到出厂）。官网（仿真演示 + 3D 外壳预览）：https://fnfo.ok.kimi.link" \
           || gh release upload "${GITHUB_REF_NAME}" ${FILES} --clobber

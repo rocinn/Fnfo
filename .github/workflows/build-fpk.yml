@@ -81,5 +81,5 @@ jobs:
           FPK="source_data_app/fpk/fnfo/fnfo-v${VER}.fpk"
           gh release create "${GITHUB_REF_NAME}" "${FPK}" \
             --title "fnfo ${GITHUB_REF_NAME}" \
-            --notes "fnOS 应用包 v${VER}，应用中心手动安装即可。" \
+            --notes "fnOS 应用包 v${VER}，应用中心手动安装即可。官网（仿真演示 + 3D 外壳预览）：https://fnfo.ok.kimi.link" \
           || gh release upload "${GITHUB_REF_NAME}" "${FPK}" --clobber

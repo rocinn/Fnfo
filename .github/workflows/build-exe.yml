@@ -81,7 +81,7 @@ jobs:
           $files = "dist/exe-v$env:VER/*"
           gh release create $env:GITHUB_REF_NAME $files `
             --title "fnfo $($env:GITHUB_REF_NAME)" `
-            --notes "Windows 原生 Fnfo 程序 v$env:VER；下载 fnfo-pc-v$env:VER.exe 后双击运行。"
+            --notes "Windows 原生 Fnfo 程序 v$env:VER；下载 fnfo-pc-v$env:VER.exe 后双击运行。官网（仿真演示 + 3D 外壳预览）：https://fnfo.ok.kimi.link"
           if ($LASTEXITCODE -ne 0) {
             gh release upload $env:GITHUB_REF_NAME $files --clobber
           }
