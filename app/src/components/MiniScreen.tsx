@@ -153,7 +153,7 @@ export default function MiniScreen() {
 
       {/* 小屏本体：160×80 像素缓冲经最近邻放大显示，与实机逐像素一致 */}
       <div className="rounded-xl bg-[#2b2b2b] p-3 shadow-fluent-window sm:p-4">
-        <div className="overflow-hidden rounded-md border border-black/40 bg-[#070C18]">
+        <div className="overflow-hidden rounded-md border border-black/40 bg-[#000000]">
           <canvas
             ref={screenRef}
             width={640}

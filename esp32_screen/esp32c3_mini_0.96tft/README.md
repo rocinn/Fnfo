@@ -202,13 +202,14 @@ appcenter-cli install-fpk fnfo-v<版本号>.fpk   # 命令行直装（推荐，�
 3. 打开 `firmware/fnfo20/fnfo20.ino` 上传；卡住 Connecting 时按住 BOOT 直到写入开始。
 4. 首次编译慢（中文字体大）属正常；给 Windows Defender 加白名单可明显提速。
 5. 上传完成后，把 ESP32 从电脑拔下，插到 NAS 的 USB 口。
-6. 首次点亮如画面偏移/颠倒/红蓝对调，按 sketch 文件头注释里的宏微调（`TFT_COL_OFFSET` / `TFT_ROW_OFFSET` / 旋转参数 / `TFT_BGR`）。
+6. 首次点亮如画面偏移/颠倒/偏色，按 sketch 文件头注释里的宏微调（`TFT_COL_OFFSET` / `TFT_ROW_OFFSET` / 旋转参数 / `TFT_IPS` / `TFT_BGR`）。
 
-### 6.1 Fnfo 2.x 固件 `firmware/fnfo20`（串口 + 蓝牙双通道，当前版本 2.3.1）
+### 6.1 Fnfo 2.x 固件 `firmware/fnfo20`（串口 + 蓝牙双通道，当前版本 2.3.2）
 
 在保留 1.x 经典/卡片显示布局的基础上：
 
 - **多布局切换（uiType）**：支持 `card` / `default` / `bars` / `dash` 四款数据页（`bars`、`dash` 自 2.3.0 起，详见第 3 节），状态页切换后下一帧即时生效；缺失或非法值回退 `card`
+- **面板色彩校准（2.3.2）**：新增 `TFT_IPS`（默认 `true`），ST7735S 80×160 开启 `INVON`，修正旧版 `INVOFF` 下颜色发灰/偏紫的问题，真机色彩与网页仿真一致
 
 - **USB 串口**（第 1 通道）：每秒一行 JSON，明文，插上即用（与 1.x 协议一致）
 - **蓝牙 BLE**（第 2 通道）：raw protocomm GATT 服务（乐鑫 Security 1：X25519 + PoP + AES-CTR），
@@ -328,6 +329,7 @@ runner 自带，无需自建）。
 | --- | --- |
 | 背光亮但无内容 | 检查 SCL/SDA/RES/DC/CS 五根信号线是否插错位、杜邦线是否接触不良 |
 | 画面整体偏移/卷边 | 调 sketch 顶部 `TFT_COL_OFFSET` / `TFT_ROW_OFFSET`（不同批次常见 0/1/24/26） |
+| 颜色发灰/偏紫/像反相 | sketch 顶部 `TFT_IPS` 保持 `true`（0.96" ST7735S 80×160 需开启 `INVON` 才与仿真同色；个别批次反相时改 `false`） |
 | 红蓝颜色对调 | sketch 顶部 `TFT_BGR` 改 `false` |
 | 画面上下颠倒 | sketch 里旋转参数 `3` 改 `1` |
 | 花屏/雪花点 | sketch 里 SPI 频率 `40000000` 降到 `20000000`；SPI 杜邦线尽量短 |

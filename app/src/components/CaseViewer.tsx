@@ -65,7 +65,7 @@ const CASE_DEMO_SCREEN = {
 
 function drawScreen(c: CanvasRenderingContext2D, accent: string) {
   if (!tftSimMod) {
-    c.fillStyle = '#070C18'
+    c.fillStyle = '#000000'
     c.fillRect(0, 0, c.canvas.width, c.canvas.height)
     return
   }

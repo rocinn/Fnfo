@@ -1,4 +1,4 @@
-# fnfo（fnOS fpk 应用包源码，2.2.0）
+# fnfo（fnOS fpk 应用包源码，2.3.2）
 
 把独立桥接脚本 `source_data_app/bridge/fnos_bridge.py` 的功能包装成 fnOS 应用中心的
 Native 应用，并在 2.1
@@ -11,10 +11,13 @@ Native 应用，并在 2.1
   多台屏幕在场时按名/MAC 对照选定，选定值持久化）；断线每 2 秒重连、
   队列丢最旧保最新；BLE 只用于数据传输，不承担配网
 - 两通道独立推送：串口与 BLE 可同时开启、互不阻塞，不通的通道自动跳过并记录自己的错误；状态页开关切换
-- **串口连接与推送解耦**：设备设置中的串口配置始终尝试连接（失败每 2 秒重试），
+- **串口连接与推送解耦**：「串口设置」中的串口配置始终尝试连接（失败每 2 秒重试），
   USB 串口开关只决定是否发送数据，不关闭串口
-- 状态页包含「设备设置 / 推送通道 / 蓝牙连接」模块；蓝牙连接卡片可扫描周边 Fnfo 屏并
-  手动选定目标设备（未选定不连接）；推送统计并入顶部数据卡，通道错误并入推送通道卡；
+- 状态页顶部仅保留「数据推送 / 进程已运行」卡片，「当前界面主题」切换位于页面右上角；
+  主体包含「串口设置 / 数据界面 / 蓝牙连接」模块：数据界面以像素级仿真缩略图直接点选
+  （下方标注 1/2/3/4，右上角绿勾标记，一行放不下时显示圆形悬浮箭头，支持左右滑动/拖拽）；串口、蓝牙推送开关分别并入「串口设置」
+  与「蓝牙连接」，通道错误各自归入对应卡片；「蓝牙连接」顶部可检测/一键修复蓝牙环境，
+  并可扫描周边 Fnfo 屏手动选定目标设备（未选定不连接）；
   所有写接口拒绝第三方站点发起的跨站请求（Sec-Fetch-Site，旧客户端回退 Origin/X-Forwarded-Host 比对）
 - BLE 依赖（bleak/dbus-fast/protobuf/cryptography 及闭包）**离线打包**在 `app/vendor/`
   （解包 wheel + `requirements.lock`，见 `app/esp_prov/README.md` 与 vendor 内 dist-info 许可证）
@@ -26,9 +29,9 @@ Native 应用，并在 2.1
 > 从 2.0 升级时，旧配置中的 `PUSH_TRANSPORT`/`WIFI_*` 键会在 `update_conf` 重写时自动丢弃。
 
 应用启动后，**fnOS 桌面会出现「Fnfo」图标**，点击在 fnOS 桌面窗口内打开
-bridge 内置的状态页（8964 端口，内容铺满窗口宽度）：设备设置、推送通道与错误、
-蓝牙连接、串口状态、顶部推送统计、运行日志（最新在最上，含周期性 TX 内容），
-页脚显示版本号，2 秒自动刷新。
+bridge 内置的状态页（8964 端口，宽屏下内容固定 760px 居中、刚好单行放下 4 款布局缩略图，窄屏/移动端铺满；EXE 默认窗口宽 780）：串口设置、数据界面仿真图选择、
+蓝牙连接与通道状态、顶部推送统计与运行时长、运行日志（最近 2048 条，逐条记录不抽样，
+最新在最上并显示当前条数），页脚显示版本号，2 秒自动刷新。
 `upgrade_callback` 在升级后强制重启 bridge，避免残留旧版本进程。
 
 ## 打包与安装
@@ -78,7 +81,7 @@ config/privilege         run-as root（访问 /dev/ttyACM* 需要；个人手动
                          上架官方应用中心时受限制）
 config/resource          资源声明（本应用无 docker / 无数据共享，空 JSON）
 wizard/install           安装向导：仅提示、无需填写任何配置（初始值为默认串口
-                         /dev/ttyACM0 + 经典布局；安装后到状态页「设备设置」卡片修改）
+                         /dev/ttyACM0 + 经典布局；安装后到状态页「串口设置 / 数据界面」卡片修改）
 wizard/config            应用设置表单：仅提示设置已迁移到状态页（串口/蓝牙/界面
                          的日常修改在状态页卡片中完成）
 cmd/main                 生命周期管理 start/stop/status（pidfile + pgrep 兜底）
@@ -93,6 +96,9 @@ app/bridge.py            桥接守护进程：/proc、/sys 采集 + 双通道推
                          （SerialSender 非阻塞串口 / BlePushSender 加密 BLE，独立推送）+
                          内嵌状态页 HTTP 服务（8964，标准库 http.server）；
                          UI_TYPE 决定推送 JSON 里 uiType 字段，状态页页脚显示当前值
+app/tft_sim.py           状态页 160×80 像素级仿真资源（U8g2 原始字库 + JS 渲染器，
+                         由 ../tools/sync_tft_sim.js 从官网 tftSim.ts / u8g2Fonts.ts 生成，
+                         经 GET /tft_sim.js 提供给状态页 canvas 绘制布局缩略图）
 app/ble_worker.py        BLE 推送 worker：蓝牙分层预检 preflight()（内核硬件 sysfs 探测
                          / 驱动 / BlueZ 服务 / 适配器注册 / 电源 / rfkill / 权限 → 中文结论，
                          Windows 走 WinRT 无线电枚举；可修复状态附带 fix 动作计划，
@@ -135,24 +141,26 @@ BLE_PUSH=0                     # BLE 通道开关（1/0），默认关；两路�
 BLE_ADAPTER=hci0               BLE_DEVICE_ADDR=      # 状态页选定的蓝牙设备 MAC，空 = 未选定（不连接）
 ```
 
-状态页「设备设置」（或安装默认/已有配置）→ `bridge.conf` → `cmd/main start` 以 root
+状态页「串口设置」（或安装默认/已有配置）→ `bridge.conf` → `cmd/main start` 以 root
 拉起 `app/bridge.py`（stderr/stdout 重定向到 `var/bridge.log`）→ 主循环每秒构造 JSON，
 经各启用 sender 独立推送：`serial` 写串口（拔掉自动重试）/ `ble` 经 Security 1 写
 `fnfo-push`（选定设备，断线重连）。通道切换由状态页发起，主循环安全点执行，各路错误互不清除；
 开关状态回写 bridge.conf，重启保留。
-串口设备与数据界面（uiType：`default` 经典布局 / `card` 分区卡片 / `bars` 进度条卡片（温度+网速）/
-`dash` 深色仪表盘（设备名+时钟+进度条+大号底部网速/IP，无圆点/分割线/「在线」字样）；`bars`/`dash` 需 2.3.0+ 固件，建议 2.3.1+ 获得校准排版
-与真机屏幕回读）在状态页「设备设置」卡片直接修改；下方「真机屏幕画面」卡片可一键回读小屏当前 160×80 像素
-显示（`POST /api/screenshot`，走 USB 串口，与推送在同一主循环安全点串行执行，需 2.3.1+ 固件）。蓝牙目标设备在
-「蓝牙连接」卡片扫描选定（POST /api/serial_dev、/api/ui_type、/api/ble_device，
+串口设备在「串口设置」卡片修改；数据界面（uiType：`default` 经典布局 / `card` 分区卡片 /
+`bars` 进度条卡片（温度+网速）/ `dash` 深色仪表盘（设备名+时钟+进度条+大号底部网速/IP，
+无圆点/分割线/「在线」字样）；`bars`/`dash` 需 2.3.0+ 固件，建议 2.3.1+ 获得校准排版
+与真机屏幕回读）在「数据界面」卡片以实时仿真缩略图点选；真机像素回读可调用
+`POST /api/screenshot`（走 USB 串口，与推送在同一主循环安全点串行执行，需 2.3.1+ 固件）。
+蓝牙环境检测/修复、推送开关与目标设备选定均在「蓝牙连接」卡片
+（POST /api/serial_dev、/api/ui_type、/api/ble_device，
 均回写 bridge.conf 并即时生效，重启后保留；BLE 设备切换由主循环安全点重建推送线程）。
 
-bridge 在 8964 端口提供状态页（`/` 页面 + `/api/status` JSON）与通道 API：
+bridge 在 8964 端口提供状态页（`/` 页面 + `/tft_sim.js` 仿真脚本 + `/api/status` JSON）与通道 API：
 `/api/bluetooth`（蓝牙分层预检：硬件/驱动/服务/适配器/电源，附 `hardware` 判定字段）、`/api/transport`（`{"serial":bool,"ble":bool}`）、
 `/api/ble_scan`（扫描周边 Fnfo 设备，约 8 秒）、`/api/ble_device`（选定目标设备 MAC，不自动发现）、
 `/api/ble_fix`（执行蓝牙一键修复：白名单命令 + D-Bus 上电，同源校验，过程写入日志）。
 所有写接口拒绝第三方站点发起的跨站请求（Sec-Fetch-Site，旧客户端回退 Origin/X-Forwarded-Host 比对）；公开响应递归剔除 password/pop/token 键；
-日志限频且不含请求头。
+日志逐条记录（不抽样）且不含请求头。
 桌面图标即指向状态页；端口被占用时仅记日志，不影响推送。
 
 安全边界：公开 API 与日志不含推送负载、密码、PoP、Token；

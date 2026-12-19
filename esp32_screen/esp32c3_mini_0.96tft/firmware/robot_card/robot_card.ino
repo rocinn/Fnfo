@@ -16,6 +16,7 @@
  *
  * 显示微调（烧录后画面不对再改）:
  *   画面整体偏移/卷边 -> 调 TFT_COL_OFFSET / TFT_ROW_OFFSET（不同批次常见 0/1/24/26）
+ *   颜色发灰/偏紫     -> TFT_IPS 保持 true（0.96" ST7735S 80x160 需开启 INVON 才与仿真同色；个别批次反相时改 false）
  *   红蓝颜色对调     -> TFT_BGR 改 false
  *   画面上下颠倒     -> 旋转参数 3 改 1
  *   花屏/雪花点      -> setup 里 SPI 频率 40000000 降到 20000000
@@ -48,37 +49,44 @@
 // ---- 面板参数 ----
 #define TFT_COL_OFFSET 26               // 绿板 ST7735S 典型值，画面偏移时先调这里
 #define TFT_ROW_OFFSET 1
+#define TFT_IPS        true             // 0.96" ST7735S 80x160 需 true（INVON）才与仿真同色，false(INVOFF) 会发灰/偏紫
 #define TFT_BGR        true             // 红蓝对调时改 false
 
-// RGB565 主题色
+// RGB565 主题色（与 fnfo20 / 网页仿真一致：中性灰去蓝味，card/bars 中区纯白，dash 纯黑底）
 #define COL565(r, g, b) ((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3))
-const uint16_t COL_BG     = COL565(10, 12, 20);       // 近黑底
+const uint16_t COL_BG     = COL565(12, 12, 12);       // 中性近黑底
 const uint16_t COL_HEADBG = COL565(28, 84, 187);      // 顶栏蓝
-const uint16_t COL_FOOTBG = COL565(42, 48, 60);       // 页脚深灰
-const uint16_t COL_WHITE  = COL565(238, 242, 248);
-const uint16_t COL_GREY   = COL565(140, 148, 160);    // 标签/机器人轮廓灰
+const uint16_t COL_FOOTBG = COL565(46, 46, 46);       // 页脚中性深灰
+const uint16_t COL_WHITE  = COL565(255, 255, 255);    // 纯白（card/bars 中区底色与亮白文字）
+const uint16_t COL_GREY   = COL565(148, 148, 148);    // 分隔线/机器人轮廓中性灰
 const uint16_t COL_CPU    = COL565(28, 152, 84);     // CPU 绿（中区白底上用深绿保证对比）
 const uint16_t COL_MEM    = COL565(230, 120, 30);    // 内存橙（白底上同样加深）
-const uint16_t COL_LABEL  = COL565(98, 106, 118);    // 白底上的标签深灰
-const uint16_t COL_DIV    = COL565(212, 216, 222);   // 白底上的中缝分隔线
+const uint16_t COL_LABEL  = COL565(102, 104, 108);   // 白底上的标签中性深灰
+const uint16_t COL_DIV    = COL565(216, 216, 216);   // 白底上的中缝分隔线
 const uint16_t COL_EYE    = COL565(92, 216, 232);     // 机器人眼睛青
 const uint16_t COL_LAMP   = COL565(255, 84, 84);      // 天线灯红
 // bars 布局专用色
-const uint16_t COL_TRACK    = COL565(216, 220, 226);  // 白底上的浅灰进度条轨道
+const uint16_t COL_TRACK    = COL565(222, 222, 222);  // 白底上的中性浅灰进度条轨道
 const uint16_t COL_MEM_BAR  = COL565(15, 108, 189);   // bars 内存进度条蓝
 // dash 布局专用色
-const uint16_t COL_DASH_BG  = COL565(7, 12, 24);      // 深蓝黑底
-const uint16_t COL_DASH_ACC = COL565(79, 140, 255);   // 点缀蓝（圆点/进度条/百分比/IP）
-const uint16_t COL_DASH_SUB = COL565(143, 163, 200);  // 标签与网速灰蓝
-const uint16_t COL_DASH_TIM = COL565(126, 144, 181);  // 时钟灰蓝
-const uint16_t COL_DASH_BARBG = COL565(35, 51, 82);   // dash 进度条轨道（略亮于底色保证可见）
-const uint16_t COL_DARKTXT  = COL565(45, 50, 58);     // bars 温度数值深色
+const uint16_t COL_DASH_BG  = COL565(0, 0, 0);        // 纯黑底
+const uint16_t COL_DASH_ACC = COL565(79, 140, 255);   // 点缀蓝（进度条/百分比/IP）
+const uint16_t COL_DASH_SUB = COL565(158, 160, 164);  // 标签与网速中性浅灰
+const uint16_t COL_DASH_TIM = COL565(140, 142, 148);  // 时钟中性灰
+const uint16_t COL_DASH_BARBG = COL565(44, 46, 50);   // dash 进度条轨道（纯黑底上的中性深灰）
+const uint16_t COL_DARKTXT  = COL565(48, 48, 48);     // bars 温度数值深色
 
 struct InkBox { int left, top, w, h, right; };        // 相对光标/基线的精确墨迹框
-const uint16_t COL_DASH_WHT = COL565(242, 245, 251);  // 设备名亮白
+const uint16_t COL_DASH_WHT = COL565(250, 250, 250);  // 设备名中性亮白
+
+// 「等待NAS数据」待机页专用色：还原早期配色，不随数据页去蓝/纯白/纯黑调整
+const uint16_t COL_IDLE_BG   = COL565(10, 12, 20);
+const uint16_t COL_IDLE_FOOT = COL565(42, 48, 60);
+const uint16_t COL_IDLE_GREY = COL565(140, 148, 160);
+const uint16_t COL_IDLE_TEXT = COL565(238, 242, 248);
 
 Arduino_DataBus *bus = new Arduino_HWSPI(TFT_DC, TFT_CS, TFT_SCK, TFT_MOSI);
-Arduino_GFX *gfx = new Arduino_ST7735(bus, TFT_RST, 3 /* 横屏 160x80；颠倒改 1 */, false,
+Arduino_GFX *gfx = new Arduino_ST7735(bus, TFT_RST, 3 /* 横屏 160x80；颠倒改 1 */, TFT_IPS,
                                       80, 160, TFT_COL_OFFSET, TFT_ROW_OFFSET,
                                       TFT_COL_OFFSET, TFT_ROW_OFFSET, TFT_BGR);
 Arduino_Canvas *canvas = new Arduino_Canvas(160, 80, gfx);   // 整帧缓冲，避免直接刷屏闪烁
@@ -456,11 +464,11 @@ void draw() {
 // 所有部件以 x=79.5 严格轴对称：杆 2px 居中，灯 6x6 正压杆上（不偏左右）
 // 机器人占 0..62 区上中部（光学居中略上提），提示语放底部信息条（与数据页页脚同款）
 void drawIdle(unsigned long t, const char* msg) {
-  canvas->fillScreen(COL_BG);
+  canvas->fillScreen(COL_IDLE_BG);
 
-  canvas->fillRect(79, 18, 2, 5, COL_GREY);               // 天线杆（2px 宽，中心 79.5）
+  canvas->fillRect(79, 18, 2, 5, COL_IDLE_GREY);          // 天线杆（2px 宽，中心 79.5）
   if ((t % 900) < 450) canvas->fillRect(77, 12, 6, 6, COL_LAMP);  // 天线红灯闪烁
-  canvas->drawRect(60, 23, 40, 26, COL_GREY);             // 方脑袋（60..99, 23..48）
+  canvas->drawRect(60, 23, 40, 26, COL_IDLE_GREY);        // 方脑袋（60..99, 23..48）
 
   bool blink = ((t + 700) % 2400) < 160;
   if (blink) {
@@ -470,11 +478,10 @@ void drawIdle(unsigned long t, const char* msg) {
     canvas->fillRect(69, 30, 6, 6, COL_EYE);              // 睁眼：方块瞳孔
     canvas->fillRect(85, 30, 6, 6, COL_EYE);
   }
-  canvas->fillRect(73, 42, 14, 2, COL_GREY);              // 嘴
+  canvas->fillRect(73, 42, 14, 2, COL_IDLE_GREY);         // 嘴
 
-  canvas->fillRect(0, 59, 160, 21, COL_FOOTBG);           // 底部信息条铺满到底边（裁切部分为纯色）
+  canvas->fillRect(0, 59, 160, 21, COL_IDLE_FOOT);        // 底部信息条铺满到底边（裁切部分为纯色）
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
-  canvas->setTextColor(COL_WHITE);
-  printInkCenter(msg, 0, 160, 59, 18, COL_WHITE);         // 文字墨迹在可见带(59..76)精确居中
+  printInkCenter(msg, 0, 160, 59, 18, COL_IDLE_TEXT);     // 文字墨迹在可见带(59..76)精确居中
   canvas->flush();
 }

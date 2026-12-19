@@ -37,7 +37,7 @@ Fnfo/
 └── source_data_app/                 # 数据源侧推送应用
     ├── bridge/                      # 独立桥接脚本 fnos_bridge.py（systemd 部署）+ PC 模拟器
     ├── fpk/fnfo/                    # fnOS 应用中心 fpk 包（appname=fnfo，内置状态页）
-    ├── fpk/tools/                   # fpk 辅助脚本（图标生成、打包权限修正）
+    ├── fpk/tools/                   # fpk 辅助脚本（图标生成、打包权限修正、状态页仿真同步）
     └── exe/                         # Windows 客户端（PyInstaller，复用 fpk 应用源码）
 ```
 
@@ -52,7 +52,7 @@ Fnfo/
 | 免应用中心的独立部署（systemd） | `source_data_app/bridge/fnos_bridge.py` |
 | 调试屏幕（无 NAS 模拟数据源） | `source_data_app/bridge/fnos_sim.py`（支持 `uiType` 参数或 `cycle` 轮播 4 款布局） |
 | 本机预览像素级屏幕仿真 | `cd app && npm install && npm run dev`（或 `npm run build && npm run preview`），4 款布局可切换 |
-| 查看真机屏幕实际像素 | 状态页「真机屏幕画面」点「抓取当前屏幕」，或 `python esp32_screen/esp32c3_mini_0.96tft/tools/screen_capture.py COM4 out.png`（未开推送占用串口时） |
+| 查看真机屏幕实际像素 | 调用状态页 `POST /api/screenshot`（2.3.1+ 固件，经 USB 串口回读），或 `python esp32_screen/esp32c3_mini_0.96tft/tools/screen_capture.py COM4 out.png`（未开推送占用串口时） |
 | 打印外壳 | `esp32_screen/esp32c3_mini_0.96tft/case/stl/` |
 
 ## 发布与构建（GitHub Actions）
@@ -90,8 +90,13 @@ CPU/内存进度条 + 温度/网速 + 设备名页脚）/ `dash`（深色仪表�
   RGB565 像素缓冲 + 与 `fnfo20` 一致的绘制逻辑），渲染结果与实机画面逐像素一致，不是 HTML 示意图。
 - **构建官网产物**：`cd app && npm install && npm run build`，静态产物输出到 `app/dist/`（入口 `index.html`）。
   官网 `https://fnfo.ok.kimi.link` 托管于 Kimi 平台，发布更新使用最新构建的静态产物。
+- **状态页仿真选布局（fpk / Windows exe）**：状态页「数据界面」卡片直接展示 4 款布局的实时像素级仿真缩略图
+  （下方标注 1/2/3/4，右上角绿勾标记当前项，一行放不下时可用圆形悬浮箭头或左右滑动/拖拽切换；
+  FPK 宽屏内容固定 760px 居中、EXE 默认窗口宽 780，刚好单行放下 4 款缩略图），点击即切换并保存。仿真资源由
+  `node source_data_app/fpk/tools/sync_tft_sim.js` 从官网 `tftSim.ts` + `u8g2Fonts.ts` 同步生成到
+  `source_data_app/fpk/fnfo/app/tft_sim.py`。
 - **真机像素回读（2.3.1+ 固件）**：固件支持串口命令 `{"cmd":"screenshot"}` 回读当前画布 160×80 RGB565 像素。
-  开着推送程序（fpk / Windows exe）时直接点状态页「抓取当前屏幕」（走推送主循环安全点收发，不影响推送）；
+  开着推送程序（fpk / Windows exe）时可调用状态页 `POST /api/screenshot`（走推送主循环安全点收发，不影响推送）；
   未开推送时可用 `tools/screen_capture.py` 直接抓图。
 
 ## 开源组件

@@ -65,6 +65,11 @@ if os.name != "nt" and os.path.isdir(VENDOR_DIR) and VENDOR_DIR not in sys.path:
 if APP_DIR not in sys.path:
     sys.path.insert(0, APP_DIR)
 
+try:
+    import tft_sim
+except Exception:
+    tft_sim = None
+
 UI_TYPES = ("default", "card", "bars", "dash")
 
 # Windows（PC 版）没有 cmd/main 注入配置：exe 启动时读取同目录 fnfo-pc.conf（KEY=VALUE
@@ -166,6 +171,7 @@ STATE = {
     "tx_total": 0,
     "tx_last_time": None,
     "tx_last_line": "",
+    "metrics": None,         # 最近一轮推送的指标快照（状态页仿真画面用，避免 HTTP 线程重复采样）
     "tx_ok": False,          # 最近一轮是否至少一路成功推送
     "serial_push": SERIAL_PUSH_ON,      # 串口通道开关（可与其他通道同时开）
     "ble_push": BLE_PUSH_ON,            # BLE 推送通道开关
@@ -189,7 +195,7 @@ PENDING = {"serial": None, "ble": None}   # None=无变更
 SCREENSHOT_REQ = {"requested": False, "event": threading.Event(), "result": None, "error": ""}
 SERIAL_SENDER = None              # 常驻串口连接（主循环创建，独立于推送开关）
 BLE_SENDER = None                 # BLE 推送通道 sender（启用时存在）
-FAIL_LOG = {"n": 0}               # 整轮全失败计数（限频日志用）
+FAIL_LOG = {"n": 0}               # 连续整轮全失败计数
 
 # ---------------------------------------------------------------- 日志
 def log(m):
@@ -223,6 +229,7 @@ STATUS_PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fnfo</title>
+<script src="/tft_sim.js" defer></script>
 <script>
 (function () {
   var t = "__DEFAULT_THEME__";
@@ -326,6 +333,11 @@ STATUS_PAGE = """<!doctype html>
   @keyframes pulse { 50% { opacity: .45; } }
   main { padding: 10px 16px 26px; flex: 1; min-height: 0; overflow: visible;
          display: flex; flex-direction: column; }
+  /* FPK 宽屏（fnOS 桌面窗口 / 浏览器）内容固定 760px 居中，刚好单行放下 4 款布局缩略图（680px + 卡片/页面内边距）；
+     窄于 800px 时铺满并按需出现左右箭头；EXE 默认窗口宽 780px */
+  @media (min-width: 800px) {
+    body.fpk header, body.fpk main, body.fpk footer { width: 760px; margin-left: auto; margin-right: auto; }
+  }
   main > .cards, main > .setcard, main > h2 { flex: 0 0 auto; }   /* 卡片区固定，超出视口时整页滚动 */
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
            gap: 16px; margin-bottom: 16px; }
@@ -441,6 +453,50 @@ STATUS_PAGE = """<!doctype html>
   .setitem { flex: 1 1 260px; min-width: 0; }
   .setitem-narrow { flex: 0 1 auto; }
   .setitem-full { flex: 1 1 100%; }                                 /* 独占整行（蓝牙环境检测） */
+  .theme-wrap { display: inline-flex; align-items: center; gap: 10px; }
+  .theme-label { font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
+  /* ---------------- 数据界面：横向仿真图选择（圆形悬浮箭头 + 触摸滑动） ---------------- */
+  .ui-picker { position: relative; margin-top: 10px; }
+  .ui-strip { position: relative; display: flex; gap: 12px; overflow-x: auto;
+              scroll-behavior: smooth; scrollbar-width: none; padding: 2px;
+              -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;
+              overscroll-behavior-x: contain; user-select: none; -webkit-user-select: none; }
+  .ui-strip::-webkit-scrollbar { display: none; }
+  .ui-opt { flex: 0 0 auto; padding: 0; border: 0; background: transparent; cursor: pointer;
+            font: inherit; color: var(--text-2); text-align: center; border-radius: 8px; }
+  .ui-thumb { position: relative; display: block; width: 160px; aspect-ratio: 2/1;
+              border-radius: 6px; overflow: hidden; border: 2px solid var(--stroke-hi);
+              background: #000; transition: border-color .15s ease, box-shadow .15s ease; }
+  .ui-thumb canvas { display: block; width: 100%; height: 100%;
+                     image-rendering: pixelated; image-rendering: crisp-edges; }
+  .ui-opt:hover .ui-thumb { border-color: var(--accent); }
+  .ui-opt:focus-visible { outline: none; }
+  .ui-opt:focus-visible .ui-thumb { border-color: var(--accent); box-shadow: 0 0 0 2px var(--ok-line); }
+  .ui-opt[aria-selected="true"] .ui-thumb { border-color: #22c55e;
+              box-shadow: 0 0 0 1px rgba(34,197,94,.45), 0 4px 14px rgba(34,197,94,.18); }
+  .ui-opt[aria-selected="true"] .ui-name { color: var(--text-1); font-weight: 600; }
+  .ui-check { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px;
+              border-radius: 50%; background: #16a34a; color: #fff;
+              display: flex; align-items: center; justify-content: center;
+              box-shadow: 0 1px 4px rgba(0,0,0,.45);
+              opacity: 0; transform: scale(.7); transition: opacity .15s, transform .15s; }
+  .ui-check svg { width: 13px; height: 13px; }
+  .ui-opt[aria-selected="true"] .ui-check { opacity: 1; transform: scale(1); }
+  .ui-name { display: block; margin-top: 6px; font-size: 12px; line-height: 1.35; white-space: nowrap; }
+  .ui-arrow { position: absolute; top: 42px; z-index: 5; width: 28px; height: 28px; padding: 0;
+              display: none; align-items: center; justify-content: center;
+              border-radius: 50%; cursor: pointer; border: 1px solid var(--stroke-hi);
+              background: var(--popup-bg); color: var(--text-1);
+              box-shadow: 0 2px 8px rgba(0,0,0,.28);
+              backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+              transform: translateY(-50%);
+              transition: background .15s, color .15s, opacity .15s, border-color .15s; }
+  #ui_prev { left: -12px; }               /* 圆形按钮一半叠在左侧图区，一半落在卡片内边距，不占布局宽度 */
+  #ui_next { right: -12px; }              /* 圆形按钮一半叠在右侧图区，一半落在卡片内边距 */
+  .ui-picker.has-overflow .ui-arrow { display: flex; }
+  .ui-arrow:hover:not(:disabled) { background: var(--card-hover); border-color: var(--accent); }
+  .ui-arrow:disabled { opacity: .35; cursor: default; }
+  .ui-arrow svg { width: 15px; height: 15px; }
   h2 { font-size: 13px; font-weight: 600; color: var(--text-3); margin: 20px 0 10px;
        letter-spacing: .5px; }
   h2::before { content: ""; display: inline-block; width: 3px; height: 12px; border-radius: 2px;
@@ -449,7 +505,8 @@ STATUS_PAGE = """<!doctype html>
   #logs { flex: 1 0 160px; min-height: 160px; overflow-y: auto; border-radius: 8px; padding: 12px 16px;
           background: var(--logs-bg); border: 1px solid var(--stroke);
           backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px);
-          font-size: 12px; line-height: 1.75; color: var(--text-2); white-space: pre-wrap; }
+          font-size: 12px; line-height: 1.75; color: var(--text-2); white-space: pre-wrap;
+          overflow-wrap: anywhere; }
   #logs::-webkit-scrollbar { width: 10px; }
   #logs::-webkit-scrollbar-thumb { background: var(--track); border-radius: 999px;
                                    border: 2px solid transparent; background-clip: content-box; }
@@ -470,8 +527,6 @@ STATUS_PAGE = """<!doctype html>
   header, .cards .card, .setcard, main > h2, #logs { animation: rise .45s cubic-bezier(.2,.8,.2,1) backwards; }
   .cards .card:nth-child(1) { animation-delay: .05s; }
   .cards .card:nth-child(2) { animation-delay: .12s; }
-  .cards .card:nth-child(3) { animation-delay: .19s; }
-  .cards .card:nth-child(4) { animation-delay: .26s; }
   .setcard { animation-delay: .32s; }
   main > h2 { animation-delay: .38s; }
   #logs { animation-delay: .44s; }
@@ -499,27 +554,30 @@ STATUS_PAGE = """<!doctype html>
     footer { padding: 2px 0 16px; font-size: 11px; }
     #toast { bottom: 18px; max-width: calc(100vw - 32px); text-align: center; }
   }
-  /* ---------------- 通道卡片窄屏适配 ---------------- */
+  /* ---------------- 设置/通道卡片窄屏适配 ---------------- */
   @media (max-width: 640px) {
-    #channel_card .setitem, #ble_link_card .setitem { flex: 1 1 100%; }
-    #channel_card .in, #ble_link_card .in { height: 40px; min-height: 40px; font-size: 14px; }
-    #channel_card .btn, #ble_link_card .btn { min-height: 40px; }
+    #ble_link_card .setitem { flex: 1 1 100%; }
+    #ble_link_card .in, #ble_link_card .btn { height: 40px; min-height: 40px; font-size: 14px; }
+    .theme-label { display: none; }
   }
 </style>
 </head>
-<body>
+<body class="__APP_VARIANT__">
 <header>
   <div class="title-wrap">
     <div class="subtitle">NAS / PC 状态推送 · USB 串口 / 蓝牙 BLE · 每秒刷新</div>
+  </div>
+  <div class="theme-wrap">
+    <span class="theme-label" id="theme_label">当前界面主题</span>
+    <div class="seg" role="group" aria-labelledby="theme_label">
+      <button type="button" data-theme-set="dark" aria-pressed="true">深色</button>
+      <button type="button" data-theme-set="light" aria-pressed="false">浅色</button>
+    </div>
   </div>
   <span class="infobadge" id="badge"><span class="dot"></span><span id="badge_text">加载中…</span></span>
 </header>
 <main>
   <div class="cards">
-    <div class="card"><div class="k">串口设备</div>
-      <div class="v" id="c_serial">-</div><div class="sub" id="c_serial_sub"></div></div>
-    <div class="card"><div class="k">串口状态</div>
-      <div class="v" id="c_open">-</div><div class="sub" id="c_open_sub"></div></div>
     <div class="card"><div class="k">数据推送</div>
       <div class="v" id="c_tx">-</div><div class="sub" id="c_tx_sub"></div>
       <div class="prog" id="tx_prog_wrap"><i id="tx_prog"></i></div></div>
@@ -527,7 +585,7 @@ STATUS_PAGE = """<!doctype html>
       <div class="v" id="c_up">-</div><div class="sub" id="c_up_sub"></div></div>
   </div>
   <div class="card setcard" style="margin-bottom:18px">
-    <div class="k">设备设置<span class="k-hint">选择即生效并保存，重启后保留</span></div>
+    <div class="k">串口设置<span class="k-hint">选择即生效并保存，重启后保留；串口连接始终按配置尝试，推送开关仅控制数据发送</span></div>
     <div class="setrow">
       <div class="setitem"><div class="k">串口设备<span class="k-hint">配置后始终尝试连接，与推送开关无关</span></div>
         <div style="display:flex;gap:8px">
@@ -537,62 +595,66 @@ STATUS_PAGE = """<!doctype html>
             <div class="combo-popup" role="listbox"></div>
           </div>
           <button id="ser_refresh" class="btn" type="button" title="重新检测串口设备（如刚插入的设备）">刷新</button>
-        </div></div>
-      <div class="setitem"><div class="k">数据界面</div>
-        <div class="combo" id="ui_sel" data-combo>
-          <button type="button" class="combo-btn" aria-haspopup="listbox" aria-expanded="false">
-            <span class="combo-text"></span><span class="combo-chev"></span></button>
-          <div class="combo-popup" role="listbox">
-            <div class="combo-item" role="option" data-value="default" aria-selected="false">
-              <svg class="check" viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg>
-              <span>经典布局（IP 大字居中）</span></div>
-            <div class="combo-item" role="option" data-value="card" aria-selected="false">
-              <svg class="check" viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg>
-              <span>分区卡片布局</span></div>
-            <div class="combo-item" role="option" data-value="bars" aria-selected="false">
-              <svg class="check" viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg>
-              <span>进度条卡片（温度 + 网速）</span></div>
-            <div class="combo-item" role="option" data-value="dash" aria-selected="false">
-              <svg class="check" viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg>
-              <span>深色仪表盘（时钟 + 进度条）</span></div>
-          </div>
-        </div></div>
-      <div class="setitem setitem-narrow"><div class="k">主题外观</div>
-        <div class="seg" role="group" aria-label="主题外观">
-          <button type="button" data-theme-set="dark" aria-pressed="true">深色</button>
-          <button type="button" data-theme-set="light" aria-pressed="false">浅色</button>
+        </div>
+        <div class="sub" id="serial_link_state">等待设备</div></div>
+      <div class="setitem"><div class="k">USB 串口推送<span class="k-hint">仅控制串口数据推送，不控制串口连接</span></div>
+        <div style="display:flex;align-items:center;gap:10px;min-height:34px">
+          <button id="toggle_serial" class="toggle" role="switch" aria-checked="true" aria-label="USB 串口推送开关" type="button"></button>
+          <span class="sub" id="toggle_serial_state">推送已开启</span>
         </div></div>
     </div>
   </div>
   <div class="card setcard" style="margin-bottom:18px">
-    <div class="k">真机屏幕画面<span class="k-hint">直接从屏幕回读 160×80 像素（非网页模拟图）· 需 2.3.1+ 固件，经 USB 串口回读，不影响推送</span></div>
-    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px">
-      <button id="btn_scr" class="btn" type="button">抓取当前屏幕</button>
-      <span class="sub" id="scr_state">切换数据界面后点「抓取当前屏幕」，可核对真机实际显示像素</span>
-    </div>
-    <div style="margin-top:12px">
-      <img id="scr_img" alt="真机屏幕像素回读画面" style="display:none;width:min(100%, 480px);aspect-ratio:2/1;height:auto;background:#000;border-radius:6px;border:1px solid var(--track);image-rendering:pixelated;image-rendering:crisp-edges" />
+    <div class="k">数据界面<span class="k-hint">点击仿真图切换布局（与固件同字库点阵实时绘制），选择即生效并保存，重启后保留</span></div>
+    <div class="ui-picker" id="ui_picker">
+      <button type="button" class="ui-arrow" id="ui_prev" aria-label="向左切换数据界面">
+        <svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="ui-strip" id="ui_strip" role="listbox" aria-label="数据界面">
+        <button type="button" class="ui-opt" role="option" data-value="default" aria-selected="false" aria-label="布局 1（经典布局）" title="经典布局">
+          <span class="ui-thumb"><canvas width="160" height="80"></canvas>
+            <span class="ui-check"><svg viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg></span>
+          </span>
+          <span class="ui-name">1</span>
+        </button>
+        <button type="button" class="ui-opt" role="option" data-value="card" aria-selected="false" aria-label="布局 2（分区卡片）" title="分区卡片">
+          <span class="ui-thumb"><canvas width="160" height="80"></canvas>
+            <span class="ui-check"><svg viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg></span>
+          </span>
+          <span class="ui-name">2</span>
+        </button>
+        <button type="button" class="ui-opt" role="option" data-value="bars" aria-selected="false" aria-label="布局 3（进度条卡片）" title="进度条卡片">
+          <span class="ui-thumb"><canvas width="160" height="80"></canvas>
+            <span class="ui-check"><svg viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg></span>
+          </span>
+          <span class="ui-name">3</span>
+        </button>
+        <button type="button" class="ui-opt" role="option" data-value="dash" aria-selected="false" aria-label="布局 4（深色仪表盘）" title="深色仪表盘">
+          <span class="ui-thumb"><canvas width="160" height="80"></canvas>
+            <span class="ui-check"><svg viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg></span>
+          </span>
+          <span class="ui-name">4</span>
+        </button>
+      </div>
+      <button type="button" class="ui-arrow" id="ui_next" aria-label="向右切换数据界面">
+        <svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
     </div>
   </div>
-  <div class="card setcard" id="channel_card" style="margin-bottom:18px">
-    <div class="k">推送通道<span class="k-hint">串口与蓝牙两路可独立同时开启、互不干扰；未连接或不通的通道自动跳过推送。开关立即生效并保存</span></div>
+  <div class="card setcard" id="ble_link_card" style="margin-bottom:18px">
+    <div class="k">蓝牙连接<span class="k-hint">扫描后手动选定目标屏幕，未选定不连接；与 USB 串口可同时独立推送、互不干扰</span></div>
     <div class="setrow">
-      <div class="setitem"><div class="k">USB 串口<span class="k-hint">默认通道；仅控制数据推送，不控制串口连接</span></div>
-        <div style="display:flex;align-items:center;gap:10px">
-          <button id="toggle_serial" class="toggle" role="switch" aria-checked="true" aria-label="USB 串口推送开关" type="button"></button>
-          <span class="sub" id="toggle_serial_state">推送已开启</span>
-        </div></div>
-      <div class="setitem"><div class="k">蓝牙 BLE<span class="k-hint">第 2 通道；protocomm Security 1 加密推送，仅控制数据推送</span></div>
-        <div style="display:flex;align-items:center;gap:10px">
+      <div class="setitem setitem-full"><div class="k">蓝牙环境<span class="k-hint">分层结论：硬件 / 驱动 / 服务 / rfkill；可自动处理时出现一键修复</span></div>
+        <div style="display:flex;gap:8px">
+          <button id="ble_check" class="btn" type="button">检测蓝牙环境</button>
+          <button id="ble_fix" class="btn" type="button" style="display:none" aria-label="一键修复蓝牙环境">一键修复</button>
+        </div>
+        <div class="sub" id="ble_env" style="margin-top:8px">尚未检测</div></div>
+      <div class="setitem"><div class="k">蓝牙 BLE 推送<span class="k-hint">protocomm Security 1 加密推送，仅控制数据推送</span></div>
+        <div style="display:flex;align-items:center;gap:10px;min-height:34px">
           <button id="toggle_ble" class="toggle" role="switch" aria-checked="false" aria-label="蓝牙 BLE 推送开关" type="button"></button>
           <span class="sub" id="toggle_ble_state">推送已关闭</span>
         </div></div>
-    </div>
-    <div class="sub" id="channel_error" style="margin-top:12px">无通道错误</div>
-  </div>
-  <div class="card setcard" id="ble_link_card" style="margin-bottom:18px">
-    <div class="k">蓝牙连接<span class="k-hint">扫描后手动选定目标屏幕，未选定不连接 · 推送开关在上方「推送通道」模块</span></div>
-    <div class="setrow">
       <div class="setitem"><div class="k">连接状态</div>
         <div class="v" id="ble_connection">未连接</div>
         <div class="sub" id="ble_link_state">开启后请扫描并选定设备</div></div>
@@ -607,15 +669,9 @@ STATUS_PAGE = """<!doctype html>
           </div>
           <button id="ble_refresh" class="btn" type="button" title="扫描周边 Fnfo 蓝牙设备（约 8 秒）">扫描设备</button>
         </div></div>
-      <div class="setitem setitem-full"><div class="k">蓝牙环境<span class="k-hint">分层结论：硬件 / 驱动 / 服务 / rfkill；可自动处理时出现一键修复</span></div>
-        <div style="display:flex;gap:8px">
-          <button id="ble_check" class="btn" type="button">检测蓝牙环境</button>
-          <button id="ble_fix" class="btn" type="button" style="display:none" aria-label="一键修复蓝牙环境">一键修复</button>
-        </div>
-        <div class="sub" id="ble_env" style="margin-top:8px">尚未检测</div></div>
     </div>
   </div>
-  <h2>运行日志（最近 2048 条，最新在最上）</h2>
+  <h2>运行日志（最近 <span id="log_count">0</span> / 2048 条，最新在最上）</h2>
   <div id="logs">-</div>
 </main>
 <footer>v<b id="f_ver">-</b> · 数据界面 <b id="f_ui">-</b> · 状态页端口 <b id="f_port">-</b></footer>
@@ -752,19 +808,17 @@ function refresh(force) {
       badge.className = channelsReady ? "infobadge ok" : "infobadge wait";
     }
 
-    document.getElementById("c_serial").textContent = s.serial_dev;
-    document.getElementById("c_serial_sub").textContent = s.serial_push
-        ? "发送周期 " + s.push_interval + "s"
-        : "串口推送已关闭（连接仍保持）";
-
-    const open = document.getElementById("c_open");
-    if (s.serial_open) { open.textContent = "已打开"; open.className = "v ok"; }
-    else { open.textContent = "等待设备"; open.className = "v wait"; }
-    document.getElementById("c_open_sub").textContent =
-        s.serial_error ? "错误：" + s.serial_error
-        : (s.serial_open
-            ? (s.serial_push ? "正在推送数据" : "仅连接，数据推送已关闭")
-            : "串口已配置，将自动重连（与推送开关无关）");
+    const sls = document.getElementById("serial_link_state");
+    if (s.serial_open) {
+      sls.textContent = "串口已打开 · " + (s.serial_push ? "正在推送数据（周期 " + s.push_interval + "s）" : "仅保持连接，数据推送已关闭");
+      sls.style.color = "var(--ok)";
+    } else if (s.serial_error) {
+      sls.textContent = "串口未连接 · 错误：" + s.serial_error + "（将自动重试）";
+      sls.style.color = "var(--err)";
+    } else {
+      sls.textContent = "串口等待设备 · 已配置，将自动重连（与推送开关无关）";
+      sls.style.color = "var(--text-3)";
+    }
 
     const tx = document.getElementById("c_tx");
     const prog = document.getElementById("tx_prog");
@@ -788,14 +842,17 @@ function refresh(force) {
     document.getElementById("c_up_sub").textContent =
         new Date(s.started_at * 1000).toLocaleString();
 
+    document.getElementById("log_count").textContent = (s.logs || []).length;
     document.getElementById("logs").textContent =
         (s.logs || []).slice().reverse().join("\\n") || "（暂无）";
     document.getElementById("f_ver").textContent = s.version;
     document.getElementById("f_ui").textContent = s.ui_type;
     document.getElementById("f_port").textContent = s.status_port;
     if (s.theme === "dark" || s.theme === "light") applyTheme(s.theme, false);
-    const sel = document.getElementById("ui_sel");
-    if (sel && !sel.matches(":focus-within")) comboSetValue(sel, s.ui_type);
+    lastServerUiType = s.ui_type;
+    if (s.metrics) latestMetrics = s.metrics;
+    if (!uiPendingValue && s.ui_type !== currentUiType) selectUiType(s.ui_type, true);
+    else renderSimCanvases();
     const serSel = document.getElementById("ser_sel");
     if (serSel && (force || !serSel.matches(":focus-within"))) {
       const ports = (s.serial_ports || []).slice();
@@ -809,13 +866,12 @@ function refresh(force) {
       else if (!bleSel.matches(":focus-within")) comboSetValue(bleSel, bleSelected);
     }
 
-    /* ---- 通道错误并入推送通道卡片；累计与最近发送保留在顶部数据卡片 ---- */
+    /* ---- 通道错误按通道并入「串口设置」与「蓝牙连接」卡片 ---- */
     const push = s.push || {};
-    document.getElementById("channel_error").textContent =
-        (push.last_error || s.transport_error) ? "最近通道错误：" + (push.last_error || s.transport_error)
-        : "无通道错误";
+    const errs = (push.last_error || s.transport_error || "").split("；").filter(Boolean);
+    const bleErr = errs.filter(e => e.indexOf("蓝牙:") === 0 || errs.length === 1 && e.indexOf("串口:") !== 0 && !!s.transport_error).join("；");
 
-    // 通道开关：两路可同时启用
+    // 通道开关：两路可同时启用（串口开关在「串口设置」，蓝牙开关在「蓝牙连接」）
     const tser = document.getElementById("toggle_serial");
     tser.setAttribute("aria-checked", String(!!s.serial_push));
     document.getElementById("toggle_serial_state").textContent =
@@ -828,12 +884,18 @@ function refresh(force) {
       connection.textContent = s.ble_connected ? "已连接" : (s.ble_push ? "连接中" : "未连接");
       connection.className = s.ble_connected ? "v ok" : (s.ble_push ? "v wait" : "v");
       const bls = document.getElementById("ble_link_state");
-      if (s.ble_push) {
-        bls.textContent = s.ble_connected ? "Security 1 会话正常，正在加密推送"
-            : (s.ble_selected ? "正在连接选定设备，断开后每 2 秒重试"
-                              : "尚未选定设备，请扫描后选择");
+      if (bleErr && s.ble_push) {
+        bls.textContent = bleErr.replace(/^蓝牙:\\s*/, "");
+        bls.style.color = "var(--err)";
       } else {
-        bls.textContent = "通道已关闭，串口推送不受影响";
+        bls.style.color = "";
+        if (s.ble_push) {
+          bls.textContent = s.ble_connected ? "Security 1 会话正常，正在加密推送"
+              : (s.ble_selected ? "正在连接选定设备，断开后每 2 秒重试"
+                                : "尚未选定设备，请扫描后选择");
+        } else {
+          bls.textContent = "通道已关闭，串口推送不受影响";
+        }
       }
       document.getElementById("ble_device_address").textContent =
           s.ble_connected ? (s.ble_address || "已连接")
@@ -846,19 +908,148 @@ function refresh(force) {
     badge.className = "infobadge";
   });
 }
-refresh();
-setInterval(refresh, 2000);
-document.getElementById("ui_sel").addEventListener("combo:change", function (e) {
+/* ---------------- 数据界面：仿真缩略图即按钮，横向选择 ---------------- */
+var UI_LAYOUT_NAMES = { default: "经典布局", card: "分区卡片", bars: "进度条卡片", dash: "深色仪表盘" };
+var currentUiType = "default";
+var lastServerUiType = "default";
+var uiPendingValue = null;               // 点击切换进行中，避免 2 秒轮询把选中态画回旧值
+var latestMetrics = null;                // /api/status 携带的最近一轮真实推送指标
+var simReady = false;
+
+function simInputFor(uiType) {
+  const base = latestMetrics || {
+    ip: "192.168.1.100", name: "fnos", cpu: 32, mem: 45, cputemp: 46,
+    uptime: 9 * 86400 + 4 * 3600 + 30 * 60, rx: 7852, tx: 52400,
+    ts: Math.floor(Date.now() / 1000)
+  };
+  return Object.assign({}, base, { uiType: uiType });
+}
+function renderSimCanvases() {
+  if (!simReady || !window.FnfoTftSim) return;
+  document.querySelectorAll("#ui_strip .ui-opt").forEach(function (opt) {
+    window.FnfoTftSim.drawTftFrameToCanvas(opt.querySelector("canvas"), simInputFor(opt.dataset.value));
+  });
+}
+function updateUiPickerScroll() {
+  const strip = document.getElementById("ui_strip");
+  const overflow = strip.scrollWidth > strip.clientWidth + 2;
+  document.getElementById("ui_picker").classList.toggle("has-overflow", overflow);
+  if (!overflow) return;
+  const maxLeft = strip.scrollWidth - strip.clientWidth;
+  document.getElementById("ui_prev").disabled = strip.scrollLeft <= 2;
+  document.getElementById("ui_next").disabled = strip.scrollLeft >= maxLeft - 2;
+}
+function selectUiType(uiType, scrollIntoView) {
+  if (!UI_LAYOUT_NAMES[uiType]) uiType = "card";
+  currentUiType = uiType;
+  document.querySelectorAll("#ui_strip .ui-opt").forEach(function (opt) {
+    const active = opt.dataset.value === uiType;
+    opt.setAttribute("aria-selected", String(active));
+    if (active && scrollIntoView) {
+      const strip = document.getElementById("ui_strip");
+      const left = opt.offsetLeft - (strip.clientWidth - opt.offsetWidth) / 2;
+      strip.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
+    }
+  });
+  updateUiPickerScroll();
+}
+function requestUiType(uiType) {
+  uiPendingValue = uiType;
   fetch("/api/ui_type", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ui_type: e.detail.value })
+    body: JSON.stringify({ ui_type: uiType })
   }).then(r => r.json()).then(resp => {
-    if (!resp.ok) toast("设置失败，请查看日志", true);
-    else toast("数据界面已切换并保存");
+    uiPendingValue = null;
+    if (!resp.ok) {
+      toast("设置失败，请查看日志", true);
+      selectUiType(lastServerUiType, true);
+    } else {
+      lastServerUiType = uiType;
+      toast("数据界面已切换并保存");
+    }
     refresh();
-  }).catch(() => { toast("设置失败：无法连接", true); });
+  }).catch(() => {
+    uiPendingValue = null;
+    selectUiType(lastServerUiType, true);
+    toast("设置失败：无法连接", true);
+  });
+}
+document.querySelectorAll("#ui_strip .ui-opt").forEach(function (opt) {
+  opt.addEventListener("click", function () {
+    const v = opt.dataset.value;
+    selectUiType(v, false);
+    requestUiType(v);
+  });
 });
+document.getElementById("ui_strip").addEventListener("keydown", function (e) {
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  const keys = Object.keys(UI_LAYOUT_NAMES);
+  const idx = (keys.indexOf(currentUiType) + (e.key === "ArrowRight" ? 1 : -1) + keys.length) % keys.length;
+  const next = keys[idx];
+  e.preventDefault();
+  selectUiType(next, true);
+  requestUiType(next);
+  const el = document.querySelector('#ui_strip .ui-opt[data-value="' + next + '"]');
+  if (el) el.focus();
+});
+document.getElementById("ui_prev").addEventListener("click", function () {
+  const strip = document.getElementById("ui_strip");
+  strip.scrollBy({ left: -Math.max(172, strip.clientWidth * 0.75), behavior: "smooth" });
+});
+document.getElementById("ui_next").addEventListener("click", function () {
+  const strip = document.getElementById("ui_strip");
+  strip.scrollBy({ left: Math.max(172, strip.clientWidth * 0.75), behavior: "smooth" });
+});
+document.getElementById("ui_strip").addEventListener("scroll", updateUiPickerScroll, { passive: true });
+window.addEventListener("resize", updateUiPickerScroll);
+if (window.ResizeObserver) new ResizeObserver(updateUiPickerScroll).observe(document.getElementById("ui_strip"));
+// 鼠标/触控笔按住左右拖拽滚动（触摸屏走原生 overflow-x 惯性滑动，互不冲突；超过 5px 才视为拖拽）
+(function () {
+  const strip = document.getElementById("ui_strip");
+  let startX = 0, startScroll = 0, dragging = false, moved = false;
+  strip.addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "touch" || e.button !== 0) return;
+    startX = e.clientX;
+    startScroll = strip.scrollLeft;
+    dragging = true;
+    moved = false;
+  });
+  strip.addEventListener("pointermove", function (e) {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    if (!moved && Math.abs(dx) > 5) {
+      moved = true;
+      strip.style.scrollBehavior = "auto";
+    }
+    if (moved) {
+      strip.scrollLeft = startScroll - dx;
+      e.preventDefault();
+    }
+  });
+  function endDrag() {
+    if (!dragging) return;
+    dragging = false;
+    strip.style.scrollBehavior = "";
+    if (moved) setTimeout(function () { moved = false; }, 0);
+  }
+  strip.addEventListener("pointerup", endDrag);
+  strip.addEventListener("pointercancel", endDrag);
+  strip.addEventListener("click", function (e) {
+    if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; }
+  }, true);
+})();
+function initTftSim() {
+  if (simReady || !window.FnfoTftSim) return;
+  window.FnfoTftSim.preloadTftFonts();
+  simReady = true;
+  selectUiType(currentUiType, false);
+}
+if (window.FnfoTftSim) initTftSim();
+else window.addEventListener("load", initTftSim);
+
+refresh();
+setInterval(refresh, 2000);
 document.getElementById("ser_sel").addEventListener("combo:change", function (e) {
   fetch("/api/serial_dev", {
     method: "POST",
@@ -1002,23 +1193,6 @@ document.getElementById("toggle_serial").onclick = function () {
 document.getElementById("toggle_ble").onclick = function () {
   setChannel("ble", document.getElementById("toggle_ble").getAttribute("aria-checked") !== "true");
 };
-document.getElementById("btn_scr").addEventListener("click", async function () {
-  var btn = this, stEl = document.getElementById("scr_state");
-  btn.disabled = true;
-  stEl.textContent = "正在回读小屏像素…";
-  try {
-    var r = await apiPost("/api/screenshot", {});
-    var img = document.getElementById("scr_img");
-    img.src = r.png;
-    img.style.display = "block";
-    stEl.textContent = "已回读 " + r.w + "×" + r.h + " 像素 · " + new Date().toLocaleTimeString() + " · 界面 " + r.ui_type;
-  } catch (e) {
-    stEl.textContent = "回读失败：" + (e && e.message ? e.message : e);
-    toast(e.message || "屏幕回读失败", true);
-  } finally {
-    btn.disabled = false;
-  }
-});
 </script>
 </body>
 </html>
@@ -1049,6 +1223,7 @@ def snapshot():
         "tx_total": STATE["tx_total"],
         "tx_last_time": STATE["tx_last_time"],
         "tx_last_line": STATE["tx_last_line"],
+        "metrics": STATE.get("metrics"),
         "started_at": STATE["started_at"],
         "process_uptime": int(now - STATE["started_at"]),
         "version": VERSION,
@@ -1176,13 +1351,26 @@ class StatusHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.route_path()
         if path in ("/", "/index.html"):
-            page = STATUS_PAGE.replace("__DEFAULT_THEME__",
-                                       THEME if THEME in ("dark", "light") else "auto")
+            page = (STATUS_PAGE
+                    .replace("__DEFAULT_THEME__", THEME if THEME in ("dark", "light") else "auto")
+                    .replace("__APP_VARIANT__", "pc" if getattr(sys, "frozen", False) else "fpk"))
             body = page.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+        elif path == "/tft_sim.js":
+            if tft_sim is None:
+                self.send_json(404, {"ok": False, "error": "not_found"})
+                return
+            body = tft_sim.sim_screen_js().encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/javascript; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(body)
         elif path == "/api/status":
@@ -1874,7 +2062,6 @@ def push_loop():
     SERIAL_SENDER.connect()
     if STATE["ble_push"] and BLE_SENDER is None:
         BLE_SENDER = ble_worker.BlePushSender(BLE_DEVICE_ADDR, BLE_ADAPTER)  # 未选定地址时待机（2.2.5 起不自动发现）
-    round_no = 0
     while True:
         # ---- 安全点：消费状态页的通道开关 / 串口变更请求 ----
         if PENDING["serial"] is not None:
@@ -1935,7 +2122,6 @@ def push_loop():
             STATE["serial_error"] = str(exc)
 
         # ---- 1Hz 双通道推送：各自独立尝试，互不阻塞 ----
-        round_no += 1
         rx, tx = net_speeds()
         d = dict(
             ip=lan_ip(), port=5666,
@@ -1945,6 +2131,7 @@ def push_loop():
             uiType=UI_TYPE,
             name=DEVICE_NAME,
         )
+        STATE["metrics"] = d
         line = (json.dumps(d, separators=(",", ":")) + "\n").encode()
         now = time.time()
         sent_any = False
@@ -1954,8 +2141,7 @@ def push_loop():
                 SERIAL_SENDER.send(d, line)
                 sent_any = True
                 STATE["push"]["serial_last_success"] = now
-                if round_no % 20 == 1:      # 串口侧每 20 轮记一次，避免日志膨胀
-                    log(f"TX(serial) -> {line.decode(errors='replace').strip()}")
+                log(f"TX(serial) -> {line.decode(errors='replace').strip()}")
             except BlockingIOError:
                 pass                        # 缓冲满：本轮丢弃，下个周期重试
             except Exception as e:
@@ -1968,8 +2154,7 @@ def push_loop():
                 if BLE_SENDER.is_connected():
                     sent_any = True
                     STATE["push"]["ble_last_success"] = now
-                    if round_no % 20 == 3:
-                        log(f"TX(ble) -> {line.decode(errors='replace').strip()}")
+                    log(f"TX(ble) -> {line.decode(errors='replace').strip()}")
                 else:
                     STATE["push"]["last_error"] = "蓝牙: 设备未连接（范围内且处于推送模式？）"
             except Exception as e:
@@ -1988,8 +2173,7 @@ def push_loop():
                                       ("ble", STATE["ble_push"])) if f]
             if enabled:
                 FAIL_LOG["n"] += 1
-                if FAIL_LOG["n"] == 1 or FAIL_LOG["n"] % 10 == 0:   # 失败日志限频（不含请求头）
-                    log(f"推送失败（{'/'.join(enabled)}，累计{FAIL_LOG['n']}次）")
+                log(f"推送失败（{'/'.join(enabled)}，累计{FAIL_LOG['n']}次）")
 
         STATE["ble_connected"] = bool(BLE_SENDER is not None and BLE_SENDER.is_connected())
         if BLE_SENDER is not None:
@@ -2020,9 +2204,9 @@ def main():
         threading.Thread(target=push_loop, daemon=True).start()
         try:
             import webview
-            # 宽度保证 4 张数据卡单行排列（grid 每列 minmax(220px,1fr) + 间距）
+            # 默认窗口宽 780：视口扣除滚动条与内边距后刚好单行放下 4 款布局缩略图，不出现左右箭头
             webview.create_window("Fnfo", f"http://127.0.0.1:{STATUS_PORT}/",
-                                  width=1200, height=760, min_size=(420, 480))
+                                  width=780, height=760, min_size=(420, 480))
             webview.start()
             log("窗口已关闭，退出")
             return
