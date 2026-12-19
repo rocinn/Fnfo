@@ -1,6 +1,7 @@
 # fnfo（fnOS fpk 应用包源码，2.2.0）
 
-把仓库根目录 `fnos_bridge.py` 的功能包装成 fnOS 应用中心的 Native 应用，并在 2.1
+把独立桥接脚本 `source_data_app/bridge/fnos_bridge.py` 的功能包装成 fnOS 应用中心的
+Native 应用，并在 2.1
 定型为**串口 / 蓝牙 BLE 双通道推送**（2.0 的 Wi-Fi HTTP 推送与蓝牙配网已移除）：
 
 - `serial`（第 1 通道，默认，1.x 兼容）：每秒一行 JSON 写 USB 串口，纯标准库 termios，无需 pyserial
@@ -20,9 +21,9 @@
 
 > 应用曾用名 `esp32-oled-bridge`：安装 fnfo 时会自动停止并卸载旧版、迁移
 > 串口/界面/主题配置（`cmd/install_callback` → `migrate_legacy_app`），无需手动处理。
-> 1.x 串口固件（`ESP32_display_robot_card`）完全兼容；蓝牙通道需刷 2.1 固件
-> `ESP32_display_fnfo20`（见仓库根 README 6.1）。从 2.0 升级时，旧配置中的
-> `PUSH_TRANSPORT`/`WIFI_*` 键会在 `update_conf` 重写时自动丢弃。
+> 1.x 串口固件（`esp32_screen/esp32c3_mini_0.96tft/firmware/robot_card`）完全兼容；
+> 蓝牙通道需刷 2.1 固件 `firmware/fnfo20`（见 esp32_screen/esp32c3_mini_0.96tft/README 6.1）。
+> 从 2.0 升级时，旧配置中的 `PUSH_TRANSPORT`/`WIFI_*` 键会在 `update_conf` 重写时自动丢弃。
 
 应用启动后，**fnOS 桌面会出现「Fnfo」图标**，点击在 fnOS 桌面窗口内打开
 bridge 内置的状态页（8964 端口，内容铺满窗口宽度）：设备设置、推送通道与错误、
@@ -44,10 +45,10 @@ fnpack 获取：fnOS 自带；Windows/macOS 从 <https://developer.fnnas.com/doc
 注意：Windows 上 fnpack 打包会丢失可执行位，build.sh 会调用
 `../tools/fix_fpk_modes.py` 修正 tar 内权限（需要本机有 python）。
 
-## CI 自动构建（Gitea Actions）
+## CI 自动构建（GitHub Actions）
 
-`.gitea/workflows/` 支持三类独立标签，均上传 **Actions Artifacts + Gitea Packages**；
-标签触发时还创建同名 **Release** 并附上产物：
+`.github/workflows/` 支持三类独立标签，均上传 **Actions Artifacts**；
+标签触发时还创建同名 **GitHub Release** 并附上产物：
 
 | 标签示例 | 工作流 / runner | 产物 |
 | --- | --- | --- |
@@ -60,11 +61,9 @@ fnpack 获取：fnOS 自带；Windows/macOS 从 <https://developer.fnnas.com/doc
 程序内部版本号和文件名，无需先修改源码。Actions 页面手动触发时填写 `x.y.z`，
 只构建和发布，不创建标签 Release。
 
-**EXE 必须注册带 `windows-latest` 标签的 Windows act_runner**（PyInstaller 不能从
-Linux 交叉生成 Windows EXE）；FPK/BIN 可继续使用现有 Ubuntu/Docker runner。
-三个工作流都复用仓库 Secret `PACKAGES_TOKEN`（需 package:write 与 repository:write）。
-Packages 统一发布到 `generic/fnfo/<版本>/`，按文件名区分 FPK、EXE 和固件。
-同一标签重跑时会先删除对应旧 Packages 文件与 Release 附件再重传，避免重复文件导致失败。
+发布统一使用仓库自带 `GITHUB_TOKEN`，无需配置额外 Secret（EXE 工作流使用
+GitHub 托管 `windows-latest`，无需自建 runner）。同一标签重跑时，Release 已存在
+则替换附件（`gh release upload --clobber`），避免重复文件导致失败。
 
 ## 结构
 
@@ -158,4 +157,4 @@ bridge 在 8964 端口提供状态页（`/` 页面 + `/api/status` JSON）与通
 
 ## 与 systemd 方式的关系
 
-二选一（串口互斥）。本包不依赖仓库根目录的 `fnos_bridge.py`，两者可独立使用。
+二选一（串口互斥）。本包不依赖 `source_data_app/bridge/fnos_bridge.py`，两者可独立使用。
