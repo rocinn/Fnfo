@@ -141,7 +141,7 @@ code{font-size:11.5px;color:var(--muted)}
     if (saved && (SCHEMES[saved.scheme | 0] || (saved.scheme | 0) === CUSTOM_INDEX)) {
       state.scheme = saved.scheme | 0;
       state.explode = !!saved.explode;
-      if (typeof saved.rotate === 'boolean') state.rotate = saved.rotate;
+      // rotate 不恢复保存值:每次加载都自动转,拖拽暂停只作用于当次
       if (saved.custom) custom = Object.assign(custom, saved.custom);
       customDirty = !!saved.customDirty;
     }
@@ -195,7 +195,7 @@ code{font-size:11.5px;color:var(--muted)}
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(32, 1, 1, 800);
   camera.up.set(0, 0, 1); // 设备坐标 Z 轴向上
-  camera.position.set(57, 101, 50);
+  camera.position.set(34, 118, 40); // 初始正对屏幕(+Y 前方),自动旋转从近正前开始
 
   controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 0, 2);
