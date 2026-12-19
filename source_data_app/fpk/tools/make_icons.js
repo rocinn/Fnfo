@@ -43,7 +43,7 @@ const SCR1 = [18, 48, 73];
 const SHADOW = [6, 42, 58];
 
 const OUT_DIR = process.argv[2]
-    || path.join(__dirname, "..", "esp32-oled-bridge");
+    || path.join(__dirname, "..", "fnfo");
 
 const canvas = [];
 for (let i = 0; i < S; i++) canvas.push(Buffer.alloc(4 * S));

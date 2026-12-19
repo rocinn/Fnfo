@@ -4,8 +4,8 @@ __pycache__/
 .tools/
 build/
 dist/
-tools/pc/*.exe
-tools/pc/*.log
+source_data_app/exe/*.exe
+source_data_app/exe/*.log
 
 # ZCode 会话产物（本机计划/缓存，不入库）
 .zcode/

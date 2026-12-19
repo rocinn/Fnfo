@@ -5,7 +5,7 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 ROOT = Path(SPECPATH).resolve().parents[1]
-APP = ROOT / 'fpk' / 'esp32-oled-bridge' / 'app'
+APP = ROOT / 'source_data_app' / 'fpk' / 'fnfo' / 'app'
 VERSION = os.environ['FNFO_VERSION']
 VERSION_FILE = os.environ['FNFO_PC_VERSION_FILE']
 
@@ -52,5 +52,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=[str(ROOT / 'tools' / 'pc' / 'fnfo.ico')],
+    icon=[str(ROOT / 'source_data_app' / 'exe' / 'fnfo.ico')],
 )

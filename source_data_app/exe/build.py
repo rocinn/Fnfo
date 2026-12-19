@@ -31,7 +31,7 @@ def main():
     if os.name != "nt":
         raise SystemExit("Windows EXE 必须在 Windows runner / Windows 本机构建")
     if sys.version_info[:2] != (3, 12):
-        raise SystemExit("请使用 Python 3.12 x64，并先安装 tools/pc/requirements.lock")
+        raise SystemExit("请使用 Python 3.12 x64，并先安装 source_data_app/exe/requirements.lock")
 
     staging = ROOT / "build" / f"pc-v{version}"
     staging.mkdir(parents=True, exist_ok=True)
@@ -46,7 +46,7 @@ def main():
     subprocess.run([
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
         "--distpath", str(dist), "--workpath", str(work),
-        str(ROOT / "tools" / "pc" / "fnfo-pc.spec"),
+        str(Path(__file__).resolve().parent / "fnfo-pc.spec"),
     ], cwd=ROOT, env=env, check=True)
 
     artifact = dist / f"fnfo-pc-v{version}.exe"

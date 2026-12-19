@@ -13,7 +13,6 @@ name: build-exe
 
 permissions:
   contents: write
-  packages: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -21,14 +20,14 @@ concurrency:
 
 jobs:
   build:
-    # PyInstaller 不跨平台编译：需要注册了 windows-latest 标签的 Windows runner。
+    # PyInstaller 不跨平台编译：GitHub 托管 windows-latest 直接可用
     runs-on: windows-latest
     defaults:
       run:
         shell: pwsh
     steps:
       - name: Checkout
-        uses: https://gitea.com/actions/checkout@v4
+        uses: actions/checkout@v4
 
       - name: Resolve version
         run: |
@@ -43,21 +42,21 @@ jobs:
           Write-Host "Building fnfo-pc-v$ver.exe"
 
       - name: Setup Python 3.12
-        uses: https://gitea.com/actions/setup-python@v5
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           architecture: "x64"
           # pip 依赖缓存：以 requirements.lock 内容为 key，锁文件不变时秒装
           cache: "pip"
-          cache-dependency-path: tools/pc/requirements.lock
+          cache-dependency-path: source_data_app/exe/requirements.lock
 
       - name: Install build dependencies
         run: |
           python -m pip install --disable-pip-version-check --upgrade pip
-          python -m pip install --disable-pip-version-check -r tools/pc/requirements.lock
+          python -m pip install --disable-pip-version-check -r source_data_app/exe/requirements.lock
 
       - name: Build versioned Windows EXE
-        run: python tools/pc/build.py --version "$env:VER"
+        run: python source_data_app/exe/build.py --version "$env:VER"
 
       - name: Smoke check
         run: |
@@ -67,65 +66,22 @@ jobs:
           Get-Content "dist/exe-v$env:VER/fnfo-pc-v$env:VER-SHA256SUMS.txt"
 
       - name: Upload artifact
-        uses: https://gitea.com/actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: fnfo-pc-v${{ env.VER }}
           path: dist/exe-v${{ env.VER }}/
           if-no-files-found: error
 
-      - name: Publish to Packages (软件包模块)
-        env:
-          TOKEN: ${{ secrets.PACKAGES_TOKEN }}
-        run: |
-          $owner = $env:GITHUB_REPOSITORY.Split('/')[0]
-          $headers = @{ Authorization = "token $env:TOKEN" }
-          foreach ($file in Get-ChildItem -File "dist/exe-v$env:VER") {
-            $name = [uri]::EscapeDataString($file.Name)
-            $uri = "$env:GITHUB_SERVER_URL/api/packages/$owner/generic/fnfo/$env:VER/$name"
-            try {
-              $null = Invoke-WebRequest -UseBasicParsing -Method Delete -Uri $uri -Headers $headers
-              Write-Host "替换 Packages 旧文件：$($file.Name)"
-            } catch {
-              if ($_.Exception.Response.StatusCode.value__ -ne 404) { throw }
-            }
-            $response = Invoke-WebRequest -UseBasicParsing -Method Put -Uri $uri `
-              -Headers $headers -ContentType 'application/octet-stream' -InFile $file.FullName
-            Write-Host "Packages HTTP $($response.StatusCode): $($file.Name)"
-          }
-
+      # 发布到 GitHub Release（tags only）；Release 已存在时改为替换附件
       - name: Create release and attach EXE (tags only)
         if: startsWith(github.ref, 'refs/tags/')
         env:
-          TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = $env:GITHUB_REF_NAME
-          $api = "$env:GITHUB_SERVER_URL/api/v1/repos/$env:GITHUB_REPOSITORY"
-          $headers = @{ Authorization = "token $env:TOKEN" }
-          try {
-            $release = Invoke-RestMethod -Method Get -Uri "$api/releases/tags/$tag" -Headers $headers
-            $rid = $release.id
-            Write-Host "复用已有 Release $tag (id=$rid)"
-          } catch {
-            if ($_.Exception.Response.StatusCode.value__ -ne 404) { throw }
-            $body = @{
-              tag_name = $tag
-              name = "fnfo $tag"
-              body = "Windows 原生 Fnfo 程序 v$env:VER；下载 fnfo-pc-v$env:VER.exe 后双击运行。"
-            } | ConvertTo-Json
-            $release = Invoke-RestMethod -Method Post -Uri "$api/releases" -Headers $headers `
-              -ContentType 'application/json' -Body $body
-            $rid = $release.id
-            Write-Host "创建 Release $tag (id=$rid)"
-          }
-          if (-not $rid) { throw "无法取得 Release ID" }
-          $existingAssets = @(Invoke-RestMethod -Method Get -Uri "$api/releases/$rid/assets" -Headers $headers)
-          foreach ($file in Get-ChildItem -File "dist/exe-v$env:VER") {
-            $name = [uri]::EscapeDataString($file.Name)
-            foreach ($old in @($existingAssets | Where-Object { $_.name -eq $file.Name })) {
-              $null = Invoke-RestMethod -Method Delete -Uri "$api/releases/$rid/assets/$($old.id)" -Headers $headers
-              Write-Host "替换 Release 旧附件：$($file.Name)"
-            }
-            $asset = Invoke-RestMethod -Method Post -Uri "$api/releases/$rid/assets?name=$name" `
-              -Headers $headers -ContentType 'application/octet-stream' -InFile $file.FullName
-            Write-Host "Release 附件已上传：$($asset.name)"
+          $files = "dist/exe-v$env:VER/*"
+          gh release create $env:GITHUB_REF_NAME $files `
+            --title "fnfo $($env:GITHUB_REF_NAME)" `
+            --notes "Windows 原生 Fnfo 程序 v$env:VER；下载 fnfo-pc-v$env:VER.exe 后双击运行。"
+          if ($LASTEXITCODE -ne 0) {
+            gh release upload $env:GITHUB_REF_NAME $files --clobber
           }

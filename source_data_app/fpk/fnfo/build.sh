@@ -9,7 +9,7 @@ HERE="$(pwd)"
 FNPACK="${FNPACK_BIN:-$(command -v fnpack 2>/dev/null || true)}"
 if [ -z "${FNPACK}" ]; then
     # 回退：仓库根目录 .tools/ 下的 fnpack（Windows 为 fnpack.exe）
-    for c in ../../.tools/fnpack ../../.tools/fnpack.exe; do
+    for c in ../../../.tools/fnpack ../../../.tools/fnpack.exe; do
         if [ -f "${HERE}/${c}" ]; then
             FNPACK="${HERE}/${c}"
             break

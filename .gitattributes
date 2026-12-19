@@ -6,9 +6,9 @@ manifest   text eol=lf
 *.yaml     text eol=lf
 
 # fpk 生命周期与向导文件（无扩展名，按路径匹配）
-fpk/esp32-oled-bridge/cmd/**    text eol=lf
-fpk/esp32-oled-bridge/wizard/** text eol=lf
-fpk/esp32-oled-bridge/app/ui/config text eol=lf
+source_data_app/fpk/fnfo/cmd/**    text eol=lf
+source_data_app/fpk/fnfo/wizard/** text eol=lf
+source_data_app/fpk/fnfo/app/ui/config text eol=lf
 
 # 二进制
 *.png binary

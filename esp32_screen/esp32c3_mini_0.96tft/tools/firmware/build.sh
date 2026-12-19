@@ -3,7 +3,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-VERSION="${1:?用法：bash tools/firmware/build.sh bin-v1.0.0}"
+REPO_ROOT="$(cd "${ROOT}/../.." && pwd)"
+VERSION="${1:?用法：bash esp32_screen/esp32c3_mini_0.96tft/tools/firmware/build.sh bin-v1.0.0}"
 VERSION="${VERSION#bin-v}"
 VERSION="${VERSION#v}"
 if [[ ! "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -35,24 +36,24 @@ fi
 "${PY}" "${ROOT}/tools/firmware/patch_arduino.py" \
     --data-dir "${ARDUINO_DATA_DIR}" --user-dir "${ARDUINO_USER_DIR}"
 
-BUILD_DIR="${BUILD_DIR:-${ROOT}/build/bin-v${VERSION}}"
-OUTPUT_DIR="${OUTPUT_DIR:-${ROOT}/dist/bin-v${VERSION}}"
-SKETCH_DIR="${BUILD_DIR}/sketch/ESP32_display_fnfo20"
+BUILD_DIR="${BUILD_DIR:-${REPO_ROOT}/build/bin-v${VERSION}}"
+OUTPUT_DIR="${OUTPUT_DIR:-${REPO_ROOT}/dist/bin-v${VERSION}}"
+SKETCH_DIR="${BUILD_DIR}/sketch/fnfo20"
 COMPILE_DIR="${BUILD_DIR}/compile"
 mkdir -p "${SKETCH_DIR}" "${COMPILE_DIR}" "${OUTPUT_DIR}"
-cp "${ROOT}/ESP32_display_fnfo20/ESP32_display_fnfo20.ino" "${SKETCH_DIR}/"
+cp "${ROOT}/firmware/fnfo20/fnfo20.ino" "${SKETCH_DIR}/"
 
 # 只改临时副本：标签版本同时体现在设备 /api/status 与文件名中，工作区源码不被 CI 修改。
 sed -i -E "s/^#define FNFO_FW_VERSION[[:space:]]+\"[^\"]+\"/#define FNFO_FW_VERSION   \"${VERSION}\"/" \
-    "${SKETCH_DIR}/ESP32_display_fnfo20.ino"
-grep -q "^#define FNFO_FW_VERSION   \"${VERSION}\"" "${SKETCH_DIR}/ESP32_display_fnfo20.ino"
+    "${SKETCH_DIR}/fnfo20.ino"
+grep -q "^#define FNFO_FW_VERSION   \"${VERSION}\"" "${SKETCH_DIR}/fnfo20.ino"
 
 FQBN="esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=huge_app,FlashSize=4M,DebugLevel=none"
 "${ARDUINO_CLI}" "${CLI_ARGS[@]}" compile --fqbn "${FQBN}" \
     --build-path "${COMPILE_DIR}" "${SKETCH_DIR}"
 
-APP_BIN="${COMPILE_DIR}/ESP32_display_fnfo20.ino.bin"
-MERGED_BIN="${COMPILE_DIR}/ESP32_display_fnfo20.ino.merged.bin"
+APP_BIN="${COMPILE_DIR}/fnfo20.ino.bin"
+MERGED_BIN="${COMPILE_DIR}/fnfo20.ino.merged.bin"
 test -s "${APP_BIN}"
 test -s "${MERGED_BIN}"
 cp "${APP_BIN}" "${OUTPUT_DIR}/fnfo-esp32c3-v${VERSION}.bin"

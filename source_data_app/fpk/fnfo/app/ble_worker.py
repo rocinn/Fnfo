@@ -36,7 +36,7 @@ for _p in reversed(_DEP_PATHS):
     if os.path.isdir(_p) and _p not in sys.path:
         sys.path.insert(0, _p)
 
-# 与 ESP32_display_fnfo20 固件 FNFO_SERVICE_UUID_TEXT 一致
+# 与 esp32_screen/esp32c3_mini_0.96tft 固件（fnfo20）FNFO_SERVICE_UUID_TEXT 一致
 SERVICE_UUID = "7c9e4f10-6b52-4f0e-9f31-2d7a64f0b821"
 
 # BLE 相关依赖缺失时（无 vendor / 系统库不全）bridge 仍可正常串口推送：

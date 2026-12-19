@@ -39,7 +39,7 @@ SCR1 = (18, 48, 73)
 SHADOW = (6, 42, 58)
 
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                       "..", "esp32-oled-bridge")
+                       "..", "fnfo")
 
 canvas = [bytearray(4 * S) for _ in range(S)]
 
