@@ -1,0 +1,119 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Fluent 2 亮色令牌 */
+    --background: 0 0% 95%; /* #F3F3F3 Mica 底 */
+    --foreground: 0 0% 14%; /* #242424 */
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 14%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 14%;
+    --primary: 208 85% 40%; /* #0F6CBD Fluent 品牌色 */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 96%; /* #F5F5F5 */
+    --secondary-foreground: 0 0% 14%;
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 38%; /* #616161 */
+    --accent: 211 74% 95%; /* #EBF3FC 品牌浅底 */
+    --accent-foreground: 208 81% 35%; /* #115EA3 悬停加深 */
+    --destructive: 0 72% 42%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 88%; /* #E0E0E0 */
+    --input: 0 0% 88%;
+    --ring: 208 85% 40%;
+    --radius: 0.25rem; /* Fluent 控件圆角 4px，卡片 8px 用 rounded-xl */
+    --sidebar-background: 0 0% 95%;
+    --sidebar-foreground: 0 0% 14%;
+    --sidebar-primary: 208 85% 40%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 211 74% 95%;
+    --sidebar-accent-foreground: 208 81% 35%;
+    --sidebar-border: 0 0% 88%;
+    --sidebar-ring: 208 85% 40%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family:
+      'Segoe UI Variable Text',
+      'Segoe UI',
+      'Microsoft YaHei UI',
+      'Microsoft YaHei',
+      system-ui,
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family:
+      'Segoe UI Variable Display',
+      'Segoe UI',
+      'Microsoft YaHei UI',
+      'Microsoft YaHei',
+      system-ui,
+      sans-serif;
+  }
+  .font-mono-num {
+    font-family: 'Cascadia Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Fluent 层级阴影 */
+  .shadow-fluent-card {
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.1),
+      0 0 1px rgba(0, 0, 0, 0.08);
+  }
+  .shadow-fluent-raise {
+    box-shadow:
+      0 0 2px rgba(0, 0, 0, 0.12),
+      0 8px 16px rgba(0, 0, 0, 0.14);
+  }
+  .shadow-fluent-window {
+    box-shadow:
+      0 0 2px rgba(0, 0, 0, 0.12),
+      0 24px 48px rgba(0, 0, 0, 0.16);
+  }
+  /* 亚克力导航 */
+  .acrylic {
+    background-color: rgba(243, 243, 243, 0.8);
+    backdrop-filter: blur(24px) saturate(1.4);
+    -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  }
+  /* 滚动入场：Fluent 缓动，仅 transform/opacity */
+  .reveal {
+    opacity: 0;
+    transform: translateY(10px);
+    transition:
+      opacity 0.25s cubic-bezier(0.1, 0.9, 0.2, 1),
+      transform 0.25s cubic-bezier(0.1, 0.9, 0.2, 1);
+    will-change: opacity, transform;
+  }
+  .reveal.is-visible {
+    opacity: 1;
+    transform: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    .reveal {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
+  }
+}
