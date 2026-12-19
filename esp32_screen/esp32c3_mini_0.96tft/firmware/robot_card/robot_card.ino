@@ -312,7 +312,8 @@ void drawCardData() {
 void drawClassicData() {
   canvas->fillScreen(COL_BG);
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
-  printInkCenter("CPU " + cpuS + "  内存 " + memS, 0, 160, 0, 20, COL_WHITE);
+  printInkLeft("CPU " + cpuS, 6, 0, 20, COL_WHITE);
+  printInkRight("内存 " + memS, 153, 0, 20, COL_WHITE);
 
   canvas->drawFastHLine(6, 21, 148, COL_GREY);
   canvas->setFont(u8g2_font_10x20_tf);
@@ -444,7 +445,7 @@ void drawDashData() {
   x += 5 + gC;
   printInkLeft(txS, x, 64, 12, COL_DASH_SUB);
   canvas->setFont(ipFont);
-  printInkRight(ip, 155, 64, 12, COL_DASH_ACC);
+  printInkRight(ip, 155, 64, 12, COL_DASH_WHT);
 }
 
 // 数据页用 INVON 极性（与仿真同色）；「等待NAS数据」待机页切回 INVOFF 极性，保持原显示效果

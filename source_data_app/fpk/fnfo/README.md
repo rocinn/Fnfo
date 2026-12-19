@@ -1,4 +1,4 @@
-# fnfo（fnOS fpk 应用包源码，2.3.2）
+# fnfo（fnOS fpk 应用包源码，2.3.3）
 
 把独立桥接脚本 `source_data_app/bridge/fnos_bridge.py` 的功能包装成 fnOS 应用中心的
 Native 应用，并在 2.1
@@ -29,9 +29,9 @@ Native 应用，并在 2.1
 > 从 2.0 升级时，旧配置中的 `PUSH_TRANSPORT`/`WIFI_*` 键会在 `update_conf` 重写时自动丢弃。
 
 应用启动后，**fnOS 桌面会出现「Fnfo」图标**，点击在 fnOS 桌面窗口内打开
-bridge 内置的状态页（8964 端口，宽屏下内容固定 760px 居中、刚好单行放下 4 款布局缩略图，窄屏/移动端铺满；EXE 默认窗口宽 780）：串口设置、数据界面仿真图选择、
+bridge 内置的状态页（8964 端口，内容铺满窗口宽度，4 款布局缩略图放得下时在卡片内居中、放不下时显示圆形悬浮箭头；EXE 默认窗口宽 780）：串口设置、数据界面仿真图选择、
 蓝牙连接与通道状态、顶部推送统计与运行时长、运行日志（最近 2048 条，逐条记录不抽样，
-最新在最上并显示当前条数），页脚显示版本号，2 秒自动刷新。
+最新在最上并显示当前条数），页脚显示版本号与状态页端口，2 秒自动刷新。
 `upgrade_callback` 在升级后强制重启 bridge，避免残留旧版本进程。
 
 ## 打包与安装
@@ -95,7 +95,7 @@ cmd/config_callback      保存设置：更新配置并自动重启 bridge
 app/bridge.py            桥接守护进程：/proc、/sys 采集 + 双通道推送状态机
                          （SerialSender 非阻塞串口 / BlePushSender 加密 BLE，独立推送）+
                          内嵌状态页 HTTP 服务（8964，标准库 http.server）；
-                         UI_TYPE 决定推送 JSON 里 uiType 字段，状态页页脚显示当前值
+                         UI_TYPE 决定推送 JSON 里 uiType 字段（状态页「数据界面」绿勾回显）
 app/tft_sim.py           状态页 160×80 像素级仿真资源（U8g2 原始字库 + JS 渲染器，
                          由 ../tools/sync_tft_sim.js 从官网 tftSim.ts / u8g2Fonts.ts 生成，
                          经 GET /tft_sim.js 提供给状态页 canvas 绘制布局缩略图）

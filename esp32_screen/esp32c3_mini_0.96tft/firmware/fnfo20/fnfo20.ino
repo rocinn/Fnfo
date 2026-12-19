@@ -1,5 +1,5 @@
 /*
- * Fnfo 状态显示屏 2.3.3 —— 机器人等待动画 + 多布局数据页 + 双通道推送（串口 / 蓝牙）
+ * Fnfo 状态显示屏 2.3.4 —— 机器人等待动画 + 多布局数据页 + 双通道推送（串口 / 蓝牙）
  * 屏幕：0.96 寸 TFT ST7735S，80x160（横向使用 160x80），4 线 SPI，8 针
  * 等待/离线：像素小机器人（天线红灯闪 + 眨眼）；数据页布局沿用 1.x ESP32_display_robot_card
  * 2.2.1 省电：CPU 80MHz + loop 节流 + 动画按需重绘（画面效果不变，整板电流 ~110mA → ~60mA 级）
@@ -17,6 +17,8 @@
  *   card/bars 中区改纯白、dash 背景改纯黑、数据页中性灰去蓝味，与网页仿真一致
  * 2.3.3 修复：「等待NAS数据」待机页自动切回 INVOFF 极性并保留原 RGB 配色，
  *   修复 2.3.2 全局 INVON 导致待机页偏色的问题，待机显示效果与 2.3.1 完全一致
+ * 2.3.4 界面：dash 右下角 IP 由点缀蓝改为中性亮白（COL_DASH_WHT），纯黑底上更清晰；
+ *   default 顶行改为 CPU 居左、内存居右（与分隔线及页脚同对齐 x=6..153）
  *
  * 2.1 数据通道（相对 2.0 移除全部 Wi-Fi/配网逻辑）：
  *   - 串口（第 1 通道，默认）：每行一条 JSON，115200，插上 USB 即始终可用
@@ -79,7 +81,7 @@
 #include <freertos/semphr.h>
 
 // ---- 配置宏（按需修改后重新烧录）----
-#define FNFO_FW_VERSION   "2.3.3"
+#define FNFO_FW_VERSION   "2.3.4"
 // dash 布局顶栏时钟时区偏移（秒）：推送 ts 为 UTC Unix 时间戳，默认东八区 UTC+8
 #define FNFO_UTC_OFFSET_SEC (8L * 3600L)
 // BLE 广播名前缀（≤29 字符约束见 protocomm_ble.h MAX_BLE_DEVNAME_LEN）：运行期拼接
@@ -574,11 +576,12 @@ void drawCardData() {
   drawFooterSplit(devName, upStr, 60, 15, 6, 153, COL_WHITE);
 }
 
-// uiType=default：经典三段式（顶汇总 / 分隔线 + 大号居中 IP + 分隔线 / 页脚）
+// uiType=default：经典三段式（顶行 CPU 居左 / 内存居右，对齐 x=6..153 / 分隔线 + 大号居中 IP + 分隔线 / 页脚）
 void drawClassicData() {
   canvas->fillScreen(COL_BG);
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
-  printInkCenter("CPU " + cpuS + "  内存 " + memS, 0, 160, 0, 20, COL_WHITE);
+  printInkLeft("CPU " + cpuS, 6, 0, 20, COL_WHITE);
+  printInkRight("内存 " + memS, 153, 0, 20, COL_WHITE);
 
   canvas->drawFastHLine(6, 21, 148, COL_GREY);
   canvas->setFont(u8g2_font_10x20_tf);
@@ -710,7 +713,7 @@ void drawDashData() {
   x += 5 + gC;
   printInkLeft(txS, x, 64, 12, COL_DASH_SUB);
   canvas->setFont(ipFont);
-  printInkRight(ip, 155, 64, 12, COL_DASH_ACC);
+  printInkRight(ip, 155, 64, 12, COL_DASH_WHT);
 }
 
 // 动画状态键：天线灯相位 + 眨眼相位 + 等待页布局/文案相关状态位。

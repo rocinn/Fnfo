@@ -500,7 +500,8 @@ function drawCardData(c, st) {
 function drawClassicData(c, st) {
     c.fillScreen(COL_BG);
     c.setFont('u8g2_font_wqy14_t_gb2312a');
-    printInkCenter(c, 'CPU ' + st.cpuS + '  内存 ' + st.memS, 0, 160, 0, 20, COL_WHITE);
+    printInkLeft(c, 'CPU ' + st.cpuS, 6, 0, 20, COL_WHITE);
+    printInkRight(c, '内存 ' + st.memS, 153, 0, 20, COL_WHITE);
     c.drawFastHLine(6, 21, 148, COL_GREY);
     c.setFont('u8g2_font_10x20_tf');
     printInkCenter(c, st.ip, 0, 160, 22, 34, COL_WHITE);
@@ -622,7 +623,7 @@ function drawDashData(c, st, accColor) {
     x += 5 + gC;
     printInkLeft(c, txS, x, 64, 12, COL_DASH_SUB);
     c.setFont(ipFont);
-    printInkRight(c, st.ip, 155, 64, 12, accColor);
+    printInkRight(c, st.ip, 155, 64, 12, COL_DASH_WHT);
 }
 /** 计算当前输入在真机上应显示的 160×80 RGB565 像素帧 */
 function renderTftFrame(input, accentOverride) {

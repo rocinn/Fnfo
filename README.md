@@ -91,8 +91,8 @@ CPU/内存进度条 + 温度/网速 + 设备名页脚）/ `dash`（深色仪表�
 - **构建官网产物**：`cd app && npm install && npm run build`，静态产物输出到 `app/dist/`（入口 `index.html`）。
   官网 `https://fnfo.ok.kimi.link` 托管于 Kimi 平台，发布更新使用最新构建的静态产物。
 - **状态页仿真选布局（fpk / Windows exe）**：状态页「数据界面」卡片直接展示 4 款布局的实时像素级仿真缩略图
-  （下方标注 1/2/3/4，右上角绿勾标记当前项，一行放不下时可用圆形悬浮箭头或左右滑动/拖拽切换；
-  FPK 宽屏内容固定 760px 居中、EXE 默认窗口宽 780，刚好单行放下 4 款缩略图），点击即切换并保存。仿真资源由
+  （下方标注 1/2/3/4，右上角绿勾标记当前项，放得下时在卡片内居中，放不下时可用圆形悬浮箭头或左右滑动/拖拽切换；
+  FPK 铺满窗口宽度，EXE 默认窗口宽 780），点击即切换并保存。仿真资源由
   `node source_data_app/fpk/tools/sync_tft_sim.js` 从官网 `tftSim.ts` + `u8g2Fonts.ts` 同步生成到
   `source_data_app/fpk/fnfo/app/tft_sim.py`。
 - **真机像素回读（2.3.1+ 固件）**：固件支持串口命令 `{"cmd":"screenshot"}` 回读当前画布 160×80 RGB565 像素。

@@ -333,11 +333,6 @@ STATUS_PAGE = """<!doctype html>
   @keyframes pulse { 50% { opacity: .45; } }
   main { padding: 10px 16px 26px; flex: 1; min-height: 0; overflow: visible;
          display: flex; flex-direction: column; }
-  /* FPK 宽屏（fnOS 桌面窗口 / 浏览器）内容固定 760px 居中，刚好单行放下 4 款布局缩略图（680px + 卡片/页面内边距）；
-     窄于 800px 时铺满并按需出现左右箭头；EXE 默认窗口宽 780px */
-  @media (min-width: 800px) {
-    body.fpk header, body.fpk main, body.fpk footer { width: 760px; margin-left: auto; margin-right: auto; }
-  }
   main > .cards, main > .setcard, main > h2 { flex: 0 0 auto; }   /* 卡片区固定，超出视口时整页滚动 */
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
            gap: 16px; margin-bottom: 16px; }
@@ -462,6 +457,7 @@ STATUS_PAGE = """<!doctype html>
               -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;
               overscroll-behavior-x: contain; user-select: none; -webkit-user-select: none; }
   .ui-strip::-webkit-scrollbar { display: none; }
+  .ui-strip.fits { justify-content: center; }   /* 4 款缩略图完整放得下时在卡片内居中，溢出时左对齐并显示箭头 */
   .ui-opt { flex: 0 0 auto; padding: 0; border: 0; background: transparent; cursor: pointer;
             font: inherit; color: var(--text-2); text-align: center; border-radius: 8px; }
   .ui-thumb { position: relative; display: block; width: 160px; aspect-ratio: 2/1;
@@ -674,7 +670,7 @@ STATUS_PAGE = """<!doctype html>
   <h2>运行日志（最近 <span id="log_count">0</span> / 2048 条，最新在最上）</h2>
   <div id="logs">-</div>
 </main>
-<footer>v<b id="f_ver">-</b> · 数据界面 <b id="f_ui">-</b> · 状态页端口 <b id="f_port">-</b></footer>
+<footer>v<b id="f_ver">-</b> · 状态页端口 <b id="f_port">-</b></footer>
 <div id="toast" role="status"></div>
 <script>
 function currentTheme() { return document.documentElement.dataset.theme === "light" ? "light" : "dark"; }
@@ -846,7 +842,6 @@ function refresh(force) {
     document.getElementById("logs").textContent =
         (s.logs || []).slice().reverse().join("\\n") || "（暂无）";
     document.getElementById("f_ver").textContent = s.version;
-    document.getElementById("f_ui").textContent = s.ui_type;
     document.getElementById("f_port").textContent = s.status_port;
     if (s.theme === "dark" || s.theme === "light") applyTheme(s.theme, false);
     lastServerUiType = s.ui_type;
@@ -933,6 +928,7 @@ function renderSimCanvases() {
 function updateUiPickerScroll() {
   const strip = document.getElementById("ui_strip");
   const overflow = strip.scrollWidth > strip.clientWidth + 2;
+  strip.classList.toggle("fits", !overflow);
   document.getElementById("ui_picker").classList.toggle("has-overflow", overflow);
   if (!overflow) return;
   const maxLeft = strip.scrollWidth - strip.clientWidth;
