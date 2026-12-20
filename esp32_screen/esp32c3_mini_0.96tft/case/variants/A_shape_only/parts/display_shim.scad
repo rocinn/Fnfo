@@ -38,8 +38,8 @@ hole_cy_top = groove_cy + groove_w / 2 + hole_gap_y + hole_r;
 hole_cy_bot = groove_cy - groove_w / 2 - hole_gap_y - hole_r;
 
 screw_dia = 2.3;
-screw_edge = 2;
-screw_y = 3.15;
+screw_edge = 3;
+screw_y = 4.15;
 
 corner_r = 4;
 edge_chamfer = 0.6;

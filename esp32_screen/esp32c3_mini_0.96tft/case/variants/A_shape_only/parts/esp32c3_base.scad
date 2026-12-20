@@ -12,16 +12,16 @@ notch_l = 10.2;
 notch_bridge = 0.8;
 
 screw_dia = 2;
-screw_edge = 2;
-screw_z = outer_h / 2;
+screw_edge = 3;
+screw_z = outer_h / 2 + 1;
 screw_depth = 2;
 
 vent_l = 14;
 vent_w = 2.5;
 vent_n = 3;
 
-cbore_x = 3.15;
-cbore_y = 3.15;
+cbore_x = 4.15;
+cbore_y = 4.15;
 cbore_d1 = 2;
 cbore_h1 = 2;
 cbore_d2 = 4;

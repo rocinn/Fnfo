@@ -18,14 +18,14 @@ boss_h = 4.2;
 
 pit_dia = 2;
 pit_depth = 2;
-pit_edge = 2;
-pit_dy = 3.15;
+pit_edge = 3;
+pit_dy = 4.15;
 pit_z = box_h - pit_dy;
 
 bpit_dia = 2;
 bpit_depth = 2;
-bpit_x = 3.15;
-bpit_y0 = 2.95;
+bpit_x = 4.15;
+bpit_y0 = 3.95;
 
 sign_text = "rocinn";
 sign_size = 4;
