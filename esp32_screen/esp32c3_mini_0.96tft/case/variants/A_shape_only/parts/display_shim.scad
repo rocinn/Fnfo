@@ -103,4 +103,9 @@ difference() {
     translate([outer_l / 2, 4, outer_h - sign_depth - 0.01])
         linear_extrude(sign_depth + 0.02)
             text(sign_text, size = sign_size, halign = "center", valign = "center");
+
+    // 版本内刻：背面（内侧），混盘打印时可区分 A/B/C 零件
+    translate([outer_l / 2 + 12, 4, outer_h - sign_depth - 0.01])
+        linear_extrude(sign_depth + 0.02)
+            text("A", size = sign_size, halign = "center", valign = "center");
 }

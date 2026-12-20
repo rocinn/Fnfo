@@ -124,6 +124,12 @@ difference() {
             mirror([1, 0, 0])
                 text(sign_text, size = sign_size, halign = "center", valign = "center");
 
+    // 版本内刻：内侧顶面，混盘打印时可区分 A/B/C 零件
+    translate([outer_l / 2 + 12, front_y / 2, box_h - base_t - 0.01])
+        linear_extrude(sign_depth + 0.02)
+            mirror([1, 0, 0])
+                text("A", size = sign_size, halign = "center", valign = "center");
+
     for (i = [0 : win_n - 1]) {
         wz = win_z0 + win_gap + i * (win_h + win_gap);
         translate([-0.01, win_y, wz])

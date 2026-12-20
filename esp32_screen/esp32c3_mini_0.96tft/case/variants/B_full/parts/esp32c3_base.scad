@@ -108,4 +108,10 @@ difference() {
         linear_extrude(sign_depth + 0.02)
             mirror([1, 0, 0])
                 text(sign_text, size = sign_size, halign = "center", valign = "center");
+
+    // 版本内刻：与防伪标识同处底面，混盘打印时可区分 A/B/C 零件
+    translate([outer_l / 2 + 12, 35, -0.01])
+        linear_extrude(sign_depth + 0.02)
+            mirror([1, 0, 0])
+                text("B", size = sign_size, halign = "center", valign = "center");
 }
