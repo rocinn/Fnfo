@@ -1,6 +1,6 @@
-import { Package, MonitorDown, CircuitBoard, Tag, FileTerminal, FlaskConical, ArrowUpRight } from 'lucide-react'
+import { Package, MonitorDown, CircuitBoard, Tag, FileTerminal, FlaskConical, ArrowUpRight, Printer } from 'lucide-react'
 import { useReveal } from '@/hooks/useReveal'
-import { APP_VERSION, FW_VERSION, RELEASES_URL, REPO_URL } from '@/config'
+import { APP_VERSION, FW_VERSION, STL_VERSION, RELEASES_URL, STL_RELEASES_URL, REPO_URL } from '@/config'
 
 const ARTIFACTS = [
   {
@@ -9,6 +9,7 @@ const ARTIFACTS = [
     version: `v${APP_VERSION}`,
     tag: 'fpk-v' + APP_VERSION,
     desc: '应用中心一键安装：串口 / 蓝牙双通道推送 + 内置状态页 + 蓝牙环境一键修复。',
+    href: RELEASES_URL,
     primary: true,
   },
   {
@@ -17,6 +18,7 @@ const ARTIFACTS = [
     version: `v${APP_VERSION}`,
     tag: 'exe-v' + APP_VERSION,
     desc: 'PC 桌面同款功能：PyInstaller 打包，双击运行，含原生窗口状态页。',
+    href: RELEASES_URL,
     primary: true,
   },
   {
@@ -25,6 +27,16 @@ const ARTIFACTS = [
     version: `v${FW_VERSION}`,
     tag: 'bin-v' + FW_VERSION,
     desc: 'fnfo20 主固件：串口 + 蓝牙双通道，烧录即用；含 merged BIN 与 SHA256。',
+    href: RELEASES_URL,
+    primary: true,
+  },
+  {
+    icon: Printer,
+    name: '外壳 STL（A/B/C 三版）',
+    version: `v${STL_VERSION}`,
+    tag: 'stl-v' + STL_VERSION,
+    desc: '3D 打印三件套（底板 / 盖子 / 前面板），含隐藏式定位凸台与凹槽；推送标签仅作版本标记，无需 CI。',
+    href: STL_RELEASES_URL,
     primary: true,
   },
 ]
@@ -55,7 +67,7 @@ export default function Download() {
           推送标签即自动构建并发布到 GitHub Release，无需任何额外配置。
         </p>
 
-        <ul className="mt-10 grid gap-4 lg:grid-cols-3">
+        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {ARTIFACTS.map((a) => (
             <li
               key={a.name}
@@ -77,7 +89,7 @@ export default function Download() {
                   {a.tag}
                 </span>
                 <a
-                  href={RELEASES_URL}
+                  href={a.href}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-all hover:bg-accent-foreground active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -110,7 +122,8 @@ export default function Download() {
         </ul>
 
         <p className="mt-6 rounded-xl border border-border bg-card px-4 py-3 text-xs leading-relaxed text-muted-foreground shadow-fluent-card">
-          版本策略：fpk 与 exe 共用版本号（当前 v{APP_VERSION}），固件独立演进（当前 v{FW_VERSION}）。
+          版本策略：fpk 与 exe 共用版本号（当前 v{APP_VERSION}），固件独立演进（当前 v{FW_VERSION}），
+          外壳 STL 独立版本（当前 v{STL_VERSION}，stl 标签仅作版本标记、不触发构建）。
           向仓库推送 <code className="font-mono-num">fpk-v&lt;版本&gt;</code>、
           <code className="font-mono-num">exe-v&lt;版本&gt;</code>、
           <code className="font-mono-num">bin-v&lt;固件版本&gt;</code> 标签，GitHub Actions 自动构建发布；
