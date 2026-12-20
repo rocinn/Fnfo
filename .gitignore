@@ -12,3 +12,6 @@ source_data_app/exe/*.log
 
 # 官网（app/ 前端工程）
 node_modules/
+
+# 临时渲染与校对产物
+working_files/
