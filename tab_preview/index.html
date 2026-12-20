@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>外壳定位凸台预览（A / B / C）</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1c1e22;
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif; color: #e8e6e3; }
+  #app { position: fixed; inset: 0; }
+  .panel { position: fixed; top: 14px; left: 14px; z-index: 10; background: rgba(28,30,34,.88);
+    border: 1px solid #3a3d43; border-radius: 10px; padding: 12px 14px; width: 250px;
+    backdrop-filter: blur(6px); }
+  .panel h1 { font-size: 14px; margin: 0 0 10px; font-weight: 600; }
+  .row { display: flex; gap: 6px; margin-bottom: 10px; }
+  button { flex: 1; padding: 6px 0; border: 1px solid #4a4d55; border-radius: 6px;
+    background: #26292f; color: #e8e6e3; cursor: pointer; font-size: 13px; }
+  button.active { background: #2f6fed; border-color: #2f6fed; color: #fff; }
+  label { font-size: 12px; color: #b8b5b0; display: block; margin-bottom: 4px; }
+  input[type=range] { width: 100%; }
+  .hint { font-size: 11px; color: #8a8781; line-height: 1.6; margin-top: 8px; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px;
+    vertical-align: -1px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="panel">
+  <h1>侧壁定位凸台 / 凹槽 预览</h1>
+  <div class="row">
+    <button data-v="A" class="active">A 简约</button>
+    <button data-v="B">B 完整</button>
+    <button data-v="C">C 复古</button>
+  </div>
+  <label>爆炸视图（分离盖子看凸台）：<span id="expV">0</span> mm</label>
+  <input type="range" id="explode" min="0" max="30" step="0.5" value="0">
+  <label style="margin-top:8px"><input type="checkbox" id="spin" checked> 自动旋转</label>
+  <div class="hint">
+    <span class="sw" style="background:#d9a441"></span>盖子（侧壁底边新增半圆凸台）<br>
+    <span class="sw" style="background:#7f8ea3"></span>底板（顶面新增半圆凹槽）<br>
+    左键旋转 · 右键平移 · 滚轮缩放
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1c1e22);
+
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(95, -85, 70);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(20, 22, 18);
+controls.enableDamping = true;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x33363c, 1.1));
+const dir = new THREE.DirectionalLight(0xffffff, 1.6);
+dir.position.set(60, -40, 90);
+scene.add(dir);
+const dir2 = new THREE.DirectionalLight(0xaec6ff, 0.7);
+dir2.position.set(-50, 60, 30);
+scene.add(dir2);
+scene.add(new THREE.GridHelper(120, 24, 0x3a3d43, 0x2a2c31));
+
+const loader = new STLLoader();
+const COVER_COLOR = 0xd9a441, BASE_COLOR = 0x7f8ea3;
+let coverMesh = null, baseMesh = null, current = 'A';
+
+async function loadVariant(v) {
+  if (coverMesh) { scene.remove(coverMesh); coverMesh.geometry.dispose(); coverMesh = null; }
+  if (baseMesh)  { scene.remove(baseMesh);  baseMesh.geometry.dispose();  baseMesh = null; }
+  const [coverGeo, baseGeo] = await Promise.all([
+    loader.loadAsync(`stl/${v}_cover.stl`),
+    loader.loadAsync(`stl/${v}_base.stl`),
+  ]);
+  coverGeo.computeVertexNormals();
+  baseGeo.computeVertexNormals();
+  coverMesh = new THREE.Mesh(coverGeo, new THREE.MeshStandardMaterial({
+    color: COVER_COLOR, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide }));
+  baseMesh = new THREE.Mesh(baseGeo, new THREE.MeshStandardMaterial({
+    color: BASE_COLOR, roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide }));
+  scene.add(coverMesh, baseMesh);
+  applyExplode();
+}
+
+const explodeEl = document.getElementById('explode');
+const expV = document.getElementById('expV');
+function applyExplode() {
+  const e = parseFloat(explodeEl.value);
+  expV.textContent = e.toFixed(1);
+  if (coverMesh) coverMesh.position.z = e;
+}
+explodeEl.addEventListener('input', applyExplode);
+
+document.querySelectorAll('button[data-v]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('button[data-v]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    current = btn.dataset.v;
+    loadVariant(current);
+  });
+});
+
+const spinEl = document.getElementById('spin');
+(function animate() {
+  requestAnimationFrame(animate);
+  if (spinEl.checked) scene.rotation.z += 0.003;
+  controls.update();
+  renderer.render(scene, camera);
+})();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+loadVariant(current);
+</script>
+</body>
+</html>

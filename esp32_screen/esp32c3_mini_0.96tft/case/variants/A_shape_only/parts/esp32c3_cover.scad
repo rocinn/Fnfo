@@ -42,6 +42,13 @@ win_gap = (box_h - win_z0 - win_n * win_h) / (win_n + 1);
 corner_r = 4;
 edge_chamfer = 0.6;
 
+// 左右侧壁底边朝下定位凸台：半圆截面，与底板凹槽配合
+// 位置靠屏幕（前）侧，凸台藏进底板凹槽后组装不可见
+tab_r = 2;          // 半圆半径（= 凸出长度）
+tab_th = 1.5;       // 凸台厚度（x 方向，减薄以便槽外壁留厚）
+tab_shift = 0.25;   // 相对壁厚中心向腔内偏移（给槽外侧壁让位）
+tab_y = 37;         // 靠近屏幕侧
+
 module clip_profile()
     hull() {
         translate([0, -0.01]) square([outer_l, 0.01]);
@@ -83,6 +90,15 @@ difference() {
                 cube([left_t, front_y, box_h - floor_z]);
             translate([outer_l - right_t, 0, floor_z])
                 cube([right_t, front_y, box_h - floor_z]);
+            // 定位凸台：半圆截面（y-z 平面）悬于壁底边之下
+            for (x = [left_t / 2 - tab_th / 2 + tab_shift,
+                      outer_l - right_t / 2 - tab_th / 2 - tab_shift])
+                translate([x, tab_y, floor_z])
+                    intersection() {
+                        rotate([0, 90, 0]) cylinder(h = tab_th, r = tab_r);
+                        translate([-0.1, -tab_r - 0.1, -tab_r - 0.1])
+                            cube([tab_th + 0.2, 2 * (tab_r + 0.1), tab_r + 0.11]);
+                    }
             translate([0, front_y - boss_d, boss_z0])
                 cube([boss_w, boss_d, boss_h]);
             translate([outer_l - boss_w, front_y - boss_d, boss_z0])

@@ -1,0 +1,8 @@
+{
+  "name": "case-tab-preview",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "node serve.mjs"
+  }
+}

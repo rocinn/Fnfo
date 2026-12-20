@@ -28,6 +28,18 @@ cbore_d2 = 4;
 corner_r = 4;
 edge_chamfer = 0.6;
 
+// 侧壁定位凸台对应凹槽：半圆槽，径向单边留 0.2 间隙
+// 槽完全藏在底板实体内：外侧不开通（组装后不可见），内侧仅贯入腔内 0.01
+tab_r = 2;
+tab_th = 1.5;
+tab_fit = 0.2;
+tab_shift = 0.25;  // 与盖子凸台一致，向腔内偏移
+tab_y = 37;        // 与盖子凸台同一位置（靠近屏幕侧）
+wall_t = 2.5;      // 对应侧壁厚度
+grv_r = tab_r + tab_fit;
+grv_x0 = wall_t / 2 - tab_th / 2 + tab_shift - tab_fit;  // 槽外边界（x = 0.55，外壁厚 0.55）
+grv_w = wall_t + 0.01 - grv_x0;                          // 内边界贯入腔内 0.01
+
 module side_profile()
     intersection() {
         hull() {
@@ -83,6 +95,13 @@ difference() {
         translate([x, cbore_y, -0.01])
             cylinder(h = outer_h - cbore_h1 + 0.01, d = cbore_d2);
     }
+
+    // 左右定位凹槽：半圆槽（轴线在顶面内，槽深 = grv_r）
+    // 外侧不开通、隐藏在底板内；内侧 0.01 贯入腔内，组装后外面看不到
+    for (x = [grv_x0, outer_l - grv_x0 - grv_w])
+        translate([x, tab_y, outer_h])
+            rotate([0, 90, 0])
+                cylinder(h = grv_w, r = grv_r);
 
     // 底面防伪凹刻：正常使用不可见，翻转后仰视可读
     translate([outer_l / 2, 35, -0.01])
