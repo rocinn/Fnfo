@@ -27,7 +27,7 @@ Fnfo/
 │   ├── esp32c3_mini_0.96tft/        # 主力方案：ESP32-C3 Super Mini + 0.96寸 ST7735S 彩屏
 │   │   ├── firmware/fnfo20/         #   主固件：串口 + 蓝牙双通道（Arduino sketch）
 │   │   ├── firmware/robot_card/     #   1.x 兼容固件：纯串口
-│   │   ├── case/                    #   3D 打印外壳（OpenSCAD + STL + 配色预览）
+│   │   ├── case/                    #   3D 打印外壳（OpenSCAD + A/B/C 三版变体 STL + 配色预览，版本线见 RELEASES.md）
 │   │   ├── tools/firmware/          #   固件构建脚本 + Arduino 兼容补丁
 │   │   ├── tools/screen_capture.py  #   串口回读真机屏幕像素保存 PNG（2.3.1+ 固件）
 │   │   ├── docs/                    #   设计文档存档
@@ -53,7 +53,7 @@ Fnfo/
 | 调试屏幕（无 NAS 模拟数据源） | `source_data_app/bridge/fnos_sim.py`（支持 `uiType` 参数或 `cycle` 轮播 4 款布局） |
 | 本机预览像素级屏幕仿真 | `cd app && npm install && npm run dev`（或 `npm run build && npm run preview`），4 款布局可切换 |
 | 查看真机屏幕实际像素 | 调用状态页 `POST /api/screenshot`（2.3.1+ 固件，经 USB 串口回读），或 `python esp32_screen/esp32c3_mini_0.96tft/tools/screen_capture.py COM4 out.png`（未开推送占用串口时） |
-| 打印外壳 | `esp32_screen/esp32c3_mini_0.96tft/case/stl/` |
+| 打印外壳（A/B/C 三版 STL，当前 stl-v1.0.0） | `esp32_screen/esp32c3_mini_0.96tft/case/variants/*/stl/`，版本说明见 [case/RELEASES.md](esp32_screen/esp32c3_mini_0.96tft/case/RELEASES.md) |
 
 ## 发布与构建（GitHub Actions）
 
@@ -64,6 +64,7 @@ Fnfo/
 | `fpk-v<版本>` | `fnfo-v<版本>.fpk` | `build-fpk.yml` / ubuntu-latest |
 | `exe-v<版本>` | `fnfo-pc-v<版本>.exe` + SHA256 | `build-exe.yml` / windows-latest |
 | `bin-v<版本>` | 固件 BIN + merged BIN + SHA256 | `build-bin.yml` / ubuntu-latest |
+| `stl-v<版本>` | 仅版本标记，不触发构建；外壳 STL 直接取自仓库 | 无需 CI |
 
 版本策略：
 
@@ -71,6 +72,9 @@ Fnfo/
   `source_data_app/fpk/fnfo/manifest`，标签与 manifest 不符时 CI 直接失败
 - **固件独立版本**：版本即 `firmware/fnfo20/fnfo20.ino` 中的 `FNFO_FW_VERSION`，
   只在固件代码变化时升级并打 `bin-v<固件版本>` 标签
+- **外壳 STL 独立版本**（当前 v1.0.0）：`stl-v<版本>` 标签仅作版本标记、不触发
+  构建，STL 直接取仓库 `case/variants/*/stl/`；间隙微调进补丁号，结构改动进次版本号，
+  发布说明见 [case/RELEASES.md](esp32_screen/esp32c3_mini_0.96tft/case/RELEASES.md)
 
 ## 数据协议
 

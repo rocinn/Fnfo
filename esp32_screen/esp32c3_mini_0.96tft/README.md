@@ -307,7 +307,7 @@ runner 自带，无需自建）。
 
 ## 7. 3D 打印外壳（case/）
 
-三件套外壳把开发板 + 彩屏封装成整体，装配后约 40 × 48 × 42 mm：四条长边 R2 圆角、其余棱边直角，M2 自攻螺丝锁付。**打印参数、配件清单（BOM）与装配步骤详见 [case/README.md](case/README.md)**。
+三件套外壳把开发板 + 彩屏封装成整体，装配后约 40 × 48 × 42 mm：四条长边 R2 圆角、其余棱边直角，M2 自攻螺丝锁付。**打印参数、配件清单（BOM）与装配步骤详见 [case/README.md](case/README.md)**。下表为早期三件套存档，当前推荐直接打印三版变体（见本节变体条目，版本线 `stl-v1.0.0`）。
 
 | 零件 | 源文件 → STL（相对 `case/`） | 说明 |
 | --- | --- | --- |
@@ -319,9 +319,11 @@ runner 自带，无需自建）。
 
 - 各零件多视角预览图在 `case/previews/`（含装配等轴测图 `assembly_iso.png`）
 - 三版外观方案位于 `case/variants/`：`A_shape_only`（只改 R4 圆角与端面倒角）、`B_full`（下沉屏幕框、胶囊通风槽、齐平螺丝与 fnOS 凹刻）、`C_retro`（参考 [TinyTV 2](https://tinytv.us/About/) 的复古圆角框与前置格栅）；每版均含独立 OpenSCAD、STL 与装配预览，三版并排图见 `case/variants/comparison.png`
+- 三版均已带**隐藏式定位结构**：盖子左右侧壁底边各一个朝下半圆凸台（r2 × 厚 1.5，靠屏幕侧），底板顶面对应半圆凹槽（r2.2 × 深 2.2，单边间隙 0.2）；槽外侧不开通，组装后从外面不可见，扣合后不拧螺丝也不晃
+- 外壳独立版本线：当前 `stl-v1.0.0`，发布说明与版本策略见 [case/RELEASES.md](case/RELEASES.md)
 - B/C 前面板沉孔按直径 3.5 mm、深 1.2 mm 的小头 M2 螺丝预留，打印前需按实物螺丝头确认
 - 配色试搭：浏览器打开 `case/color-preview/index.html`，360° 旋转 + 分解视图切换三件颜色（详见其目录内 README）
-- 改模型后：用 OpenSCAD 把 `case/parts/*.scad` 重新导出 STL 到 `case/stl/`（ASCII 格式），再到 `case/color-preview/` 运行 `python build_data.py`（无 Python 环境可用 `powershell -ExecutionPolicy Bypass -File build_data.ps1`）刷新预览页内嵌几何
+- 改模型后：用 OpenSCAD 把 `case/variants/<版>/parts/*.scad` 重新导出二进制 STL 到对应 `stl/` 目录，再在 `case/color-preview/` 运行 `python build_variants_data.py` 刷新官网 3D 查看器的 A/B/C 内嵌几何（旧三件套仍用 `build_data.py`）
 
 ## 8. 常见问题
 
