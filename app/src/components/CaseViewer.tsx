@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, RotateCcw, RotateCw } from 'lucide-react'
 import { CASE_DATA } from '@/lib/caseData'
+import type { CaseVariantKey } from '@/lib/caseVariantsData'
 
 /** 配色方案（复刻 case/color-preview）：盖子 / 垫板·前面板 / 底面板 + 屏幕点缀色 */
 const SCHEMES = [
@@ -75,11 +76,13 @@ function drawScreen(c: CanvasRenderingContext2D, accent: string) {
 type Status = 'idle' | 'loading' | 'ready' | 'fallback'
 
 type ThreeBundle = {
+  THREE: typeof import('three')
   renderer: import('three').WebGLRenderer
   scene: import('three').Scene
   camera: import('three').PerspectiveCamera
   controls: import('three/examples/jsm/controls/OrbitControls.js').OrbitControls
   groups: Record<PartKey, import('three').Group>
+  meshes: Record<PartKey, import('three').Mesh>
   mats: Record<PartKey, import('three').MeshLambertMaterial>
   scrCtx: CanvasRenderingContext2D
   scrTex: import('three').CanvasTexture
@@ -93,12 +96,13 @@ type ThreeBundle = {
  * - 进入视口附近才动态加载 three（独立分包）
  * - 无阴影 / 无后处理 / Lambert 材质，DPR 上限 1.5
  * - 渲染循环只在 拖拽交互 / 自动旋转 / 分解动画 / 阻尼未停 时运行，离屏或切页即停
+ * - variant 由外部（款式选择器）控制；切换时按需动态加载变体几何分包并替换网格
  */
-export default function CaseViewer() {
+export default function CaseViewer({ variant, variantName }: { variant: CaseVariantKey; variantName: string }) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [status, setStatus] = useState<Status>('idle')
-  const [scheme, setScheme] = useState(0)
+  const [scheme, setScheme] = useState(2)
   const [custom, setCustom] = useState({ cover: '#ECE9E2', face: '#26262A', base: '#ECE9E2', accent: '#4F8CFF' })
   const [explode, setExplode] = useState(false)
   const [autoRotate, setAutoRotate] = useState(
@@ -116,11 +120,45 @@ export default function CaseViewer() {
   const inViewRef = useRef(false)
   const rafRef = useRef(0)
   const idleUntilRef = useRef(0)
+  const variantRef = useRef<CaseVariantKey>(variant)
+  const appliedVariantRef = useRef<CaseVariantKey | null>(null)
+  const swapTokenRef = useRef(0)
 
   schemeRef.current = scheme
   customRef.current = custom
   explodeRef.current = explode
   autoRotateRef.current = autoRotate
+  variantRef.current = variant
+
+  /** 切换外壳款式：按需动态加载变体几何分包，替换三件网格（材质/配色/屏幕保持不变） */
+  const applyVariantGeometry = useCallback(async (key: CaseVariantKey) => {
+    if (appliedVariantRef.current === key) return
+    const token = ++swapTokenRef.current
+    appliedVariantRef.current = key
+    try {
+      const mod = await import('@/lib/caseVariantsData')
+      const t = threeRef.current
+      if (!t || token !== swapTokenRef.current) return
+      const data = mod.CASE_VARIANTS[key]
+      for (const k of PART_KEYS) {
+        const geo = new t.THREE.BufferGeometry()
+        geo.setAttribute('position', new t.THREE.BufferAttribute(decodeGeom(data[k]), 3))
+        geo.computeVertexNormals()
+        t.meshes[k].geometry.dispose()
+        t.meshes[k].geometry = geo
+        t.disposables.push(geo)
+      }
+      apiRef.current?.wake(400)
+    } catch {
+      if (token === swapTokenRef.current) appliedVariantRef.current = null
+    }
+  }, [])
+
+  // 款式由外部选择器控制：查看器就绪后跟随；未就绪时由 init 结尾补应用
+  useEffect(() => {
+    if (status !== 'ready') return
+    if (appliedVariantRef.current !== variant) void applyVariantGeometry(variant)
+  }, [variant, status, applyVariantGeometry])
 
   // 到达可视区附近 → 一次性初始化（仅挂载时绑定一次）
   useEffect(() => {
@@ -220,6 +258,7 @@ export default function CaseViewer() {
         scene.add(dir)
 
         const groups = {} as Record<PartKey, import('three').Group>
+        const meshes = {} as Record<PartKey, import('three').Mesh>
         const mats = {} as Record<PartKey, import('three').MeshLambertMaterial>
         const disposables: { dispose: () => void }[] = []
 
@@ -234,6 +273,7 @@ export default function CaseViewer() {
           g.userData.homePos = new THREE.Vector3(0, 0, 0)
           g.userData.explodePos = new THREE.Vector3(...EXPLODE_OFFSETS[part])
           groups[part] = g
+          meshes[part] = mesh
           mats[part] = mat
           disposables.push(geo, mat)
           scene.add(g)
@@ -285,7 +325,8 @@ export default function CaseViewer() {
         )
 
         threeRef.current = {
-          renderer, scene, camera, controls, groups, mats,
+          THREE,
+          renderer, scene, camera, controls, groups, meshes, mats,
           scrCtx: scrCtx as CanvasRenderingContext2D,
           scrTex, glow,
           zAxis: new THREE.Vector3(0, 0, 1),
@@ -327,6 +368,12 @@ export default function CaseViewer() {
         setStatus('ready')
         idleUntilRef.current = performance.now()
         ensureLoop()
+        // 初始配色：把当前配色方案落到材质上（材质初始为统一米白，否则首屏与方案按钮态不一致）
+        applyScheme(schemeRef.current)
+        // 查看器就绪：若外部已选了非默认款式，立即换上变体几何
+        if (appliedVariantRef.current !== variantRef.current) {
+          void applyVariantGeometry(variantRef.current)
+        }
       } catch {
         if (!cancelled) setStatus('fallback')
       }
@@ -476,6 +523,9 @@ export default function CaseViewer() {
     <div className="overflow-hidden rounded-xl border border-border bg-gradient-to-b from-[#f7f8fa] to-[#eceef1] shadow-fluent-card">
       <div className="flex flex-wrap items-center gap-2 border-b border-border bg-card/70 px-4 py-2.5">
         <span className="text-sm font-medium">外壳三件套 · 360° 配色预览</span>
+        <span className="rounded-md border border-border bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
+          {variantName}
+        </span>
         <span className="ml-auto flex flex-wrap items-center gap-1.5" role="group" aria-label="配色方案">
           {SCHEMES.map((s, i) => (
             <button

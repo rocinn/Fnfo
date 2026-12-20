@@ -1,14 +1,26 @@
+import { useState } from 'react'
 import CaseViewer from '@/components/CaseViewer'
+import Lightbox, { type LightboxPhoto } from '@/components/Lightbox'
 import { useReveal } from '@/hooks/useReveal'
+import type { CaseVariantKey } from '@/lib/caseVariantsData'
 
-const PHOTOS = [
+const PHOTOS: LightboxPhoto[] = [
   { src: '/images/board.webp', alt: 'ESP32-C3 Super Mini 开发板', caption: 'ESP32-C3 Super Mini · 原生 USB + BLE' },
   { src: '/images/screen.webp', alt: '0.96 寸 ST7735S 彩色 TFT 屏幕', caption: '0.96″ ST7735S 彩屏 · 160×80 · SPI' },
   { src: '/images/assembly_front.png', alt: '外壳三件套装配正面渲染图', caption: '外壳三件套 · OpenSCAD 参数化设计（正面装配）' },
 ]
 
+const VARIANTS: { key: CaseVariantKey; name: string; desc: string; img: string }[] = [
+  { key: 'A', name: '极简框架', desc: '只保留框架与前面板，结构最简', img: '/images/variant_A.webp' },
+  { key: 'B', name: '全包', desc: '四周完整包覆的一体外观', img: '/images/variant_B.webp' },
+  { key: 'C', name: '复古', desc: '复古造型，致敬经典家用电脑', img: '/images/variant_C.webp' },
+]
+
 export default function Showcase() {
   const ref = useReveal<HTMLDivElement>()
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
+  const [variant, setVariant] = useState<CaseVariantKey>('C')
+  const activeVariant = VARIANTS.find((v) => v.key === variant)!
 
   return (
     <section id="showcase" className="scroll-mt-14 bg-card/50">
@@ -19,19 +31,29 @@ export default function Showcase() {
         </p>
 
         <div className="mt-10 grid gap-4 sm:grid-cols-3">
-          {PHOTOS.map((p) => (
+          {PHOTOS.map((p, i) => (
             <figure
               key={p.src}
-              className="overflow-hidden rounded-xl border border-border bg-card shadow-fluent-card"
+              className="group overflow-hidden rounded-xl border border-border bg-card shadow-fluent-card"
             >
-              <div className="flex h-52 items-center justify-center bg-[#f7f8fa] p-4">
+              <button
+                type="button"
+                aria-label={`查看原图：${p.alt}`}
+                onClick={() => setLightboxIndex(i)}
+                className="relative block flex h-52 w-full cursor-zoom-in items-center justify-center bg-[#f7f8fa] p-4"
+              >
                 <img
                   src={p.src}
                   alt={p.alt}
                   loading="lazy"
-                  className="max-h-full max-w-full object-contain"
+                  className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
                 />
-              </div>
+                <span className="absolute right-3 top-3 rounded-full bg-black/55 p-1.5 text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
+                    <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+              </button>
               <figcaption className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
                 {p.caption}
               </figcaption>
@@ -39,26 +61,62 @@ export default function Showcase() {
           ))}
         </div>
 
+        <Lightbox
+          photos={PHOTOS}
+          index={lightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+          onIndexChange={setLightboxIndex}
+        />
+
+        {/* 款式选择：A/B/C 变体卡片，选中后下方 360° 预览同步切换 */}
+        <div className="mt-4 overflow-hidden rounded-xl border border-border bg-card shadow-fluent-card">
+          <div className="grid gap-3 p-4 sm:grid-cols-3" role="group" aria-label="外壳款式">
+            {VARIANTS.map((v) => {
+              const active = v.key === variant
+              return (
+                <button
+                  key={v.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setVariant(v.key)}
+                  className={`group overflow-hidden rounded-lg border text-left transition-shadow ${
+                    active
+                      ? 'border-primary ring-2 ring-primary'
+                      : 'border-border hover:shadow-fluent-card'
+                  }`}
+                >
+                  <span className="relative block bg-[#f7f8fa] p-3">
+                    <img
+                      src={v.img}
+                      alt={`${v.name}外壳正面渲染图`}
+                      loading="lazy"
+                      className="mx-auto h-36 object-contain transition-transform duration-300 group-hover:scale-[1.04]"
+                    />
+                    <span
+                      className={`absolute left-2 top-2 flex h-5 w-5 items-center justify-center rounded-full text-xs font-semibold ${
+                        active ? 'bg-primary text-primary-foreground' : 'bg-black/50 text-white'
+                      }`}
+                      aria-hidden
+                    >
+                      {v.key}
+                    </span>
+                  </span>
+                  <span className="block border-t border-border px-3 py-2">
+                    <span className={`text-sm font-medium ${active ? 'text-primary' : ''}`}>{v.name}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{v.desc}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
         <div className="mt-4">
-          <CaseViewer />
+          <CaseViewer variant={variant} variantName={`${activeVariant.key} · ${activeVariant.name}`} />
           <p className="mt-3 text-center text-xs text-muted-foreground">
             交互式 3D：几何数据来自仓库 STL，低功耗渲染，离屏自动暂停
           </p>
         </div>
-
-        <figure className="mt-4 overflow-hidden rounded-xl border border-border bg-card shadow-fluent-card">
-          <div className="flex items-center justify-center bg-[#f7f8fa] p-4">
-            <img
-              src="/images/variants_comparison.png"
-              alt="外壳三款配色方案对比渲染图"
-              loading="lazy"
-              className="max-h-64 max-w-full object-contain"
-            />
-          </div>
-          <figcaption className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
-            A 极简框架 / B 全包 / C 复古 三款外壳配色方案对比（仓库 case/variants）
-          </figcaption>
-        </figure>
       </div>
     </section>
   )
