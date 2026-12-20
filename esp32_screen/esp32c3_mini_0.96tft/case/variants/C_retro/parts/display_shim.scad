@@ -36,8 +36,8 @@ hole_cy_top = groove_cy + groove_w / 2 + hole_gap_y + hole_r;
 hole_cy_bot = groove_cy - groove_w / 2 - hole_gap_y - hole_r;
 
 screw_dia = 2.3;
-screw_edge = 2;
-screw_y = 3.15;
+screw_edge = 3;
+screw_y = 4.15;
 front_cbore_dia = 3.5;
 front_cbore_depth = 1.2;
 corner_r = 5;
@@ -77,6 +77,10 @@ module grille_slot(x)
                   grille_cy + grille_h / 2 - grille_w / 2])
             translate([x, y]) circle(d = grille_w);
 
+sign_text = "rocinn";
+sign_size = 3.5;
+sign_depth = 0.5;
+
 $fn = 64;
 
 difference() {
@@ -107,6 +111,11 @@ difference() {
         translate([x, y, -0.01])
             cylinder(h = front_cbore_depth + 0.02, d = front_cbore_dia);
     }
+
+    // 背面（内侧）防伪凹刻：装配后藏于腔体内，从内侧正视可读
+    translate([outer_l / 2, 4, outer_h - sign_depth - 0.01])
+        linear_extrude(sign_depth + 0.02)
+            text(sign_text, size = sign_size, halign = "center", valign = "center");
 
     for (i = [0 : grille_n - 1])
         translate([20 + (i - (grille_n - 1) / 2) * grille_pitch, 0, -0.01])

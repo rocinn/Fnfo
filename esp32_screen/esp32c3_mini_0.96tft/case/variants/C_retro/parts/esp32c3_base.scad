@@ -9,14 +9,14 @@ pocket_gap_y = 1.2;
 notch_l = 8.9;
 notch_bridge = 0.8;
 screw_dia = 2;
-screw_edge = 2;
-screw_z = outer_h / 2;
+screw_edge = 3;
+screw_z = outer_h / 2 + 1;
 screw_depth = 2;
 vent_l = 14;
 vent_w = 2.5;
 vent_n = 3;
-cbore_x = 3.15;
-cbore_y = 3.15;
+cbore_x = 4.15;
+cbore_y = 4.15;
 cbore_d1 = 2;
 cbore_h1 = 2;
 cbore_d2 = 4;
@@ -50,6 +50,10 @@ module rear_edge_chamfers() {
                 polygon([[0, 0], [-edge_chamfer, 0], [0, edge_chamfer]]);
 }
 
+sign_text = "rocinn";
+sign_size = 3.5;
+sign_depth = 0.5;
+
 $fn = 64;
 
 difference() {
@@ -74,4 +78,10 @@ difference() {
         translate([x, cbore_y, -0.01])
             cylinder(h = outer_h - cbore_h1 + 0.01, d = cbore_d2);
     }
+
+    // 底面防伪凹刻：正常使用不可见，翻转后仰视可读
+    translate([outer_l / 2, 35, -0.01])
+        linear_extrude(sign_depth + 0.02)
+            mirror([1, 0, 0])
+                text(sign_text, size = sign_size, halign = "center", valign = "center");
 }

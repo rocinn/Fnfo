@@ -7,8 +7,14 @@ floor_z = base_t;
 
 shrink_y = 1;
 back_t = 0.8;
+left_t = 2.5;   // 左右壁厚对称（薄壁）
 right_t = 2.5;
 front_y = back_t + base_w - shrink_y;
+
+boss_w = 5;     // 前上角内藏角块：承载前部螺丝坑（外观仍为薄壁）
+boss_d = 4.7;
+boss_z0 = box_h - base_t - 3.9;
+boss_h = 4.2;
 
 pit_dia = 2;
 pit_depth = 2;
@@ -20,6 +26,10 @@ bpit_dia = 2;
 bpit_depth = 2;
 bpit_x = 3.15;
 bpit_y0 = 2.95;
+
+sign_text = "rocinn";
+sign_size = 4;
+sign_depth = 0.6;
 
 win_n = 3;
 win_l = 20;
@@ -65,12 +75,18 @@ difference() {
         union() {
             translate([outer_l - base_t, back_t, floor_z])
                 cube([base_t, base_t, box_h - floor_z]);
+            translate([0, back_t, floor_z])
+                cube([base_t, base_t, box_h - floor_z]);
             translate([0, 0, floor_z])
                 cube([outer_l, back_t, box_h - floor_z]);
             translate([0, 0, floor_z])
-                cube([base_t, front_y, box_h - floor_z]);
+                cube([left_t, front_y, box_h - floor_z]);
             translate([outer_l - right_t, 0, floor_z])
                 cube([right_t, front_y, box_h - floor_z]);
+            translate([0, front_y - boss_d, boss_z0])
+                cube([boss_w, boss_d, boss_h]);
+            translate([outer_l - boss_w, front_y - boss_d, boss_z0])
+                cube([boss_w, boss_d, boss_h]);
             translate([0, 0, box_h - base_t])
                 cube([outer_l, front_y, base_t]);
         }
@@ -86,10 +102,16 @@ difference() {
         translate([x, bpit_y0, floor_z - 0.01])
             cylinder(h = bpit_depth + 0.01, d = bpit_dia);
 
+    // 内侧顶面防伪凹刻：自内表面向上刻入，拆开从内仰视可读
+    translate([outer_l / 2, front_y / 2, box_h - base_t - 0.01])
+        linear_extrude(sign_depth + 0.02)
+            mirror([1, 0, 0])
+                text(sign_text, size = sign_size, halign = "center", valign = "center");
+
     for (i = [0 : win_n - 1]) {
         wz = win_z0 + win_gap + i * (win_h + win_gap);
         translate([-0.01, win_y, wz])
-            cube([base_t + 0.02, win_l, win_h]);
+            cube([left_t + 0.02, win_l, win_h]);
         translate([outer_l - right_t - 0.01, win_y, wz])
             cube([right_t + 0.02, win_l, win_h]);
     }

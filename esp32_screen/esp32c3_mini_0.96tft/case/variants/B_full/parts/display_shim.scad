@@ -39,8 +39,8 @@ hole_cy_top = groove_cy + groove_w / 2 + hole_gap_y + hole_r;
 hole_cy_bot = groove_cy - groove_w / 2 - hole_gap_y - hole_r;
 
 screw_dia = 2.3;
-screw_edge = 2;
-screw_y = 3.15;
+screw_edge = 3;
+screw_y = 4.15;
 front_cbore_dia = 3.5;
 front_cbore_depth = 1.2;
 
@@ -50,7 +50,7 @@ bezel_w = 20.4;
 bezel_r = 3;
 bezel_depth = 0.6;
 bezel_cx = (through_x0 + through_x1) / 2;
-logo_depth = 0.35;
+logo_depth = 0.6;
 
 module footprint()
     translate([corner_r, corner_r])
@@ -60,6 +60,10 @@ module footprint()
 module rounded_rect(l, w, r)
     translate([r, r])
         offset(r = r) square([l - 2 * r, w - 2 * r]);
+
+sign_text = "rocinn";
+sign_size = 3.5;
+sign_depth = 0.5;
 
 $fn = 64;
 
@@ -95,8 +99,13 @@ difference() {
             cylinder(h = front_cbore_depth + 0.02, d = front_cbore_dia);
     }
 
+    // 背面（内侧）防伪凹刻：装配后藏于腔体内，从内侧正视可读
+    translate([outer_l / 2, 4, outer_h - sign_depth - 0.01])
+        linear_extrude(sign_depth + 0.02)
+            text(sign_text, size = sign_size, halign = "center", valign = "center");
+
     translate([20, 6.7, -0.01])
         linear_extrude(logo_depth + 0.02)
             mirror([1, 0, 0])
-                text("fnOS", size = 2.6, halign = "center", valign = "center");
+                text("Fnfo", size = 3.4, halign = "center", valign = "center");
 }

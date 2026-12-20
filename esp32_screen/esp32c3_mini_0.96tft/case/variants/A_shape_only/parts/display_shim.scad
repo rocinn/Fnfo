@@ -66,6 +66,10 @@ module panel_blank() {
         linear_extrude(outer_h - edge_chamfer) footprint();
 }
 
+sign_text = "rocinn";
+sign_size = 3.5;
+sign_depth = 0.5;
+
 $fn = 64;
 
 difference() {
@@ -94,4 +98,9 @@ difference() {
     for (x = [screw_edge, outer_l - screw_edge], y = [screw_y, outer_w - screw_y])
         translate([x, y, -0.01])
             cylinder(h = outer_h + 0.02, d = screw_dia);
+
+    // 背面（内侧）防伪凹刻：装配后藏于腔体内，从内侧正视可读
+    translate([outer_l / 2, 4, outer_h - sign_depth - 0.01])
+        linear_extrude(sign_depth + 0.02)
+            text(sign_text, size = sign_size, halign = "center", valign = "center");
 }
