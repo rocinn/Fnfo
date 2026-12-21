@@ -37,8 +37,9 @@ def walk(v, lo, hi, step):
 
 def main():
     if len(sys.argv) < 2:
-        print("用法: python fnos_sim.py <串口> [uiType]    例如 COM5 或 /dev/ttyACM0")
+        print("用法: python fnos_sim.py <串口> [uiType] [colorsJSON]   例如 COM5 或 /dev/ttyACM0")
         print("uiType: default / card / bars / dash，或 cycle 每 8 秒轮播四种界面")
+        print('colorsJSON: 可选，该布局的配色覆盖，如 \'{"head":"#FF8800"}\'（固件 2.3.5+ 生效）')
         ports = list(list_ports.comports())
         print("当前可用串口:")
         for p in ports:
@@ -48,6 +49,16 @@ def main():
         sys.exit(1)
 
     port = sys.argv[1]
+    colors_arg = sys.argv[3] if len(sys.argv) > 3 else ""
+    colors = None
+    if colors_arg:
+        try:
+            colors = json.loads(colors_arg)
+            if not isinstance(colors, dict):
+                raise ValueError
+        except ValueError:
+            print("colorsJSON 解析失败：必须是 JSON 对象，如 '{\"head\":\"#FF8800\"}'")
+            sys.exit(2)
     try:
         ser = serial.Serial(port, BAUD, timeout=1, write_timeout=2)
     except serial.SerialException as e:
@@ -79,7 +90,7 @@ def main():
                 cpu=st["cpu"], mem=st["mem"], cputemp=st["temp"],
                 uptime=st["up"], rx=int(st["rx"]), tx=int(st["tx"]),
                 ts=int(time.time()), online=True, uiType=ui_type,
-                name="fnos",
+                name="fnos", colors=colors,
             ), separators=(",", ":"))
             try:
                 ser.write((line + "\n").encode())

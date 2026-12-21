@@ -70,7 +70,8 @@ window.FnfoTftSim = {
   preloadTftFonts: preloadTftFonts,
   renderTftFrame: renderTftFrame,
   drawTftFrameToCanvas: drawTftFrameToCanvas,
-  fmtRate: fmtRate
+  fmtRate: fmtRate,
+  UI_COLOR_DEFAULTS: UI_COLOR_DEFAULTS
 };
 })();
 """

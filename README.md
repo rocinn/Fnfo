@@ -8,6 +8,7 @@ NAS / PC 状态小屏整体方案：把 fnOS NAS 或 Windows PC 的实时状态�
 [![官网](https://img.shields.io/badge/官网-在线-0F6CBD)](https://fnfo.ok.kimi.link)
 
 - 官网（小屏实时仿真 + 交互式 3D 外壳预览）：https://fnfo.ok.kimi.link
+- 外壳 MakerWorld 模型页（AMS 多色 / 单色打印配置开箱即打）：https://makerworld.com.cn/zh/models/3513398-fnfo-nas-pc-zhuang-tai-xing#profileId-4180720
 - 发行版：https://github.com/rocinn/Fnfo/releases
 - 设计文档存档：[esp32_screen/esp32c3_mini_0.96tft/docs/](esp32_screen/esp32c3_mini_0.96tft/docs/)
 
@@ -53,7 +54,7 @@ Fnfo/
 | 调试屏幕（无 NAS 模拟数据源） | `source_data_app/bridge/fnos_sim.py`（支持 `uiType` 参数或 `cycle` 轮播 4 款布局） |
 | 本机预览像素级屏幕仿真 | `cd app && npm install && npm run dev`（或 `npm run build && npm run preview`），4 款布局可切换 |
 | 查看真机屏幕实际像素 | 调用状态页 `POST /api/screenshot`（2.3.1+ 固件，经 USB 串口回读），或 `python esp32_screen/esp32c3_mini_0.96tft/tools/screen_capture.py COM4 out.png`（未开推送占用串口时） |
-| 打印外壳（A/B/C 三版 STL，当前 stl-v1.0.0） | `esp32_screen/esp32c3_mini_0.96tft/case/variants/*/stl/`，版本说明见 [case/RELEASES.md](esp32_screen/esp32c3_mini_0.96tft/case/RELEASES.md) |
+| 打印外壳（A/B/C 三版 STL，当前 stl-v1.0.0） | [MakerWorld 一键打印](https://makerworld.com.cn/zh/models/3513398-fnfo-nas-pc-zhuang-tai-xing#profileId-4180720)（含 AMS 多色/单色打印配置）或 `esp32_screen/esp32c3_mini_0.96tft/case/variants/*/stl/`，版本说明见 [case/RELEASES.md](esp32_screen/esp32c3_mini_0.96tft/case/RELEASES.md) |
 
 ## 发布与构建（GitHub Actions）
 
@@ -79,8 +80,10 @@ Fnfo/
 ## 数据协议
 
 桥接端每秒推送一行 JSON（字段 `ip / cpu / mem / cputemp / uptime / rx / tx / ts /
-online / uiType / name`）：串口明文，蓝牙经乐鑫 protocomm Security 1（X25519 + PoP +
+online / uiType / name / colors`）：串口明文，蓝牙经乐鑫 protocomm Security 1（X25519 + PoP +
 AES-CTR）加密。固件多通道优先级串口 > 蓝牙，3 秒无高优先级数据自动接管。
+`colors` 为可选 DIY 配色字段（2.4.0 桥 / 2.3.5 固件起）：只携带当前 `uiType` 布局的
+`#RRGGBB` 覆盖键值，固件逐键校验、缺省或非法回默认；旧固件忽略该字段，旧桥不发则恒默认。
 `uiType` 可选 `default`（经典三段式）/ `card`（分区卡片，固件缺省）/ `bars`（进度条卡片：
 CPU/内存进度条 + 温度/网速 + 设备名页脚）/ `dash`（深色仪表盘：设备名 + 时钟 + 双进度条 +
 底部大号网速与 IP，无「在线」字样），其中 `bars`/`dash` 自固件 2.3.0 起、2.3.1 校准排版并支持

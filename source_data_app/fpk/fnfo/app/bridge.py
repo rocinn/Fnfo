@@ -72,11 +72,67 @@ except Exception:
 
 UI_TYPES = ("default", "card", "bars", "dash")
 
+# ---- 数据界面 DIY 配色（2.4.0）：默认表与固件 UI_COLOR_KEYS / tftSim.ts UI_COLOR_DEFAULTS 同构 ----
+UI_COLOR_DEFAULTS = {
+    "default": {"bg": "#0C0C0C", "text": "#FFFFFF", "line": "#949494"},
+    "card": {"head": "#1C54BB", "foot": "#2E2E2E", "text": "#FFFFFF", "mid": "#FFFFFF",
+             "div": "#D8D8D8", "label": "#66686C", "cpu": "#1C9854", "mem": "#E6781E"},
+    "bars": {"head": "#1C54BB", "foot": "#2E2E2E", "text": "#FFFFFF", "mid": "#FFFFFF",
+             "track": "#DEDEDE", "label": "#66686C", "cpu": "#1C9854", "membar": "#0F6CBD",
+             "temp": "#303030", "net": "#66686C"},
+    "dash": {"bg": "#000000", "accent": "#4F8CFF", "value": "#4F8CFF", "label": "#9EA0A4",
+             "net": "#9EA0A4", "time": "#8C8E94", "name": "#FAFAFA", "track": "#2C2E32"},
+}
+UI_COLORS_LIMIT = 64
+_HEX_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
+
+def _normalize_ui_colors(data, strict=False):
+    """清洗配色覆盖集：仅保留 (已知布局, 已知键, #RRGGBB, 非默认) 的项；超上限抛 ValueError。
+    strict=True 时（API 写入路径）遇到未知布局/键或非法颜色直接抛错，便于状态页提示。"""
+    if not isinstance(data, dict):
+        return {}
+    out, total = {}, 0
+    for layout, colors in data.items():
+        if layout not in UI_TYPES or not isinstance(colors, dict):
+            if strict:
+                raise ValueError(f"未知布局: {layout}")
+            continue
+        cleaned = {}
+        for key, val in colors.items():
+            if key not in UI_COLOR_DEFAULTS[layout]:
+                if strict:
+                    raise ValueError(f"未知颜色键: {layout}.{key}")
+                continue
+            if not isinstance(val, str) or not _HEX_COLOR.fullmatch(val):
+                if strict:
+                    raise ValueError(f"颜色格式错误: {layout}.{key}={val!r}（须为 #RRGGBB）")
+                continue
+            if val.upper() == UI_COLOR_DEFAULTS[layout][key]:
+                continue                      # 与默认相同 = 重置，不落库
+            cleaned[key] = val.upper()
+        if cleaned:
+            out[layout] = cleaned
+            total += len(cleaned)
+    if total > UI_COLORS_LIMIT:
+        raise ValueError(f"配色项超过上限 {UI_COLORS_LIMIT}")
+    return out
+
+def _load_ui_colors():
+    raw = os.environ.get("UI_COLORS", "").strip()
+    if not raw:
+        return {}
+    try:
+        return _normalize_ui_colors(json.loads(raw))
+    except (ValueError, TypeError):
+        return {}                           # 坏 JSON/超上限：静默回空配置
+
+UI_COLORS_CFG = _load_ui_colors()
+
 # Windows（PC 版）没有 cmd/main 注入配置：exe 启动时读取同目录 fnfo-pc.conf（KEY=VALUE
 # 格式与 NAS 端 bridge.conf 相同，_rewrite_conf 可直接回写），把白名单键注入环境——
 # 显式设置的环境变量优先，空值跳过（沿用各键默认值）。源码运行/无文件时自然跳过。
 _PC_CONF_KEYS = ("SERIAL_DEV", "PUSH_INTERVAL", "STATUS_PORT", "UI_TYPE", "THEME",
-                 "SERIAL_PUSH", "BLE_PUSH", "BLE_ADAPTER", "BLE_DEVICE_ADDR")
+                 "SERIAL_PUSH", "BLE_PUSH", "BLE_ADAPTER", "BLE_DEVICE_ADDR", "UI_COLORS")
 
 def _load_pc_conf():
     if os.name != "nt" or not getattr(sys, "frozen", False):
@@ -315,7 +371,7 @@ STATUS_PAGE = """<!doctype html>
            radial-gradient(1100px 560px at 78% -12%, rgba(0,120,212,.11), transparent 60%),
            radial-gradient(900px 520px at 8% 112%, rgba(0,150,200,.08), transparent 62%),
            linear-gradient(180deg, #f7f9fc 0%, #f0f3f7 55%, #e9edf2 100%); }
-  header { padding: 26px 16px 12px; display: flex; align-items: center; gap: 16px;
+  header { padding: 13px 16px 6px; display: flex; align-items: center; gap: 16px;
            flex-wrap: wrap; }
   .title-wrap { margin-right: auto; }
   .subtitle { font-size: 13px; color: var(--text-3); margin-top: 3px; }
@@ -331,11 +387,11 @@ STATUS_PAGE = """<!doctype html>
   .infobadge.wait .dot { background: var(--warn); box-shadow: 0 0 8px rgba(255,209,102,.55);
                          animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .45; } }
-  main { padding: 10px 16px 26px; flex: 1; min-height: 0; overflow: visible;
+  main { padding: 5px 16px 13px; flex: 1; min-height: 0; overflow: visible;
          display: flex; flex-direction: column; }
   main > .cards, main > .setcard, main > h2 { flex: 0 0 auto; }   /* 卡片区固定，超出视口时整页滚动 */
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-           gap: 16px; margin-bottom: 16px; }
+           gap: 16px; margin-bottom: 8px; }
   .card { position: relative; border-radius: 8px; padding: 16px 18px 14px;
           background: var(--card); border: 1px solid var(--stroke);
           backdrop-filter: blur(28px) saturate(140%); -webkit-backdrop-filter: blur(28px) saturate(140%);
@@ -469,7 +525,7 @@ STATUS_PAGE = """<!doctype html>
   .ui-opt:focus-visible { outline: none; }
   .ui-opt:focus-visible .ui-thumb { border-color: var(--accent); box-shadow: 0 0 0 2px var(--ok-line); }
   .ui-opt[aria-selected="true"] .ui-thumb { border-color: #22c55e;
-              box-shadow: 0 0 0 1px rgba(34,197,94,.45), 0 4px 14px rgba(34,197,94,.18); }
+    box-shadow: 0 0 0 1px rgba(34,197,94,.45), 0 4px 14px rgba(34,197,94,.18); }
   .ui-opt[aria-selected="true"] .ui-name { color: var(--text-1); font-weight: 600; }
   .ui-check { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px;
               border-radius: 50%; background: #16a34a; color: #fff;
@@ -479,6 +535,38 @@ STATUS_PAGE = """<!doctype html>
   .ui-check svg { width: 13px; height: 13px; }
   .ui-opt[aria-selected="true"] .ui-check { opacity: 1; transform: scale(1); }
   .ui-name { display: block; margin-top: 6px; font-size: 12px; line-height: 1.35; white-space: nowrap; }
+  /* ---------------- 数据界面配色（DIY） ---------------- */
+  .ui-colors { margin-top: 12px; border-top: 1px solid var(--stroke-hi); padding-top: 10px; }
+  .ui-colors-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .ui-colors-title { font-size: 13px; color: var(--text-2); margin-right: auto; }
+  .ui-color-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px 14px; }
+  .ui-color-row { display: flex; align-items: center; gap: 8px; min-height: 30px; position: relative; }
+  .ui-color-swatch { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--stroke-hi);
+                     cursor: pointer; padding: 0; flex: 0 0 auto; }
+  .ui-color-name { font-size: 12px; color: var(--text-2); white-space: nowrap; }
+  .ui-color-hex { font-size: 11px; color: var(--text-3); }
+  .ui-color-revert { margin-left: auto; font-size: 11px; padding: 2px 8px; }
+  /* ---------------- 自定义取色弹窗（替代原生 input[type=color]，底部 HEX 默认聚焦） ---------------- */
+  .ui-color-pop { position: fixed; z-index: 3000; width: 236px; padding: 10px; border-radius: 10px;
+                  background: var(--popup-bg); border: 1px solid var(--stroke);
+                  box-shadow: var(--popup-shadow);
+                  backdrop-filter: blur(30px) saturate(160%); -webkit-backdrop-filter: blur(30px) saturate(160%);
+                  display: none; }
+  .ui-color-pop.open { display: block; }
+  .ui-color-sv { position: relative; height: 120px; border-radius: 6px; cursor: crosshair; overflow: hidden; }
+  .ui-color-cursor { position: absolute; width: 12px; height: 12px; border: 2px solid #fff; border-radius: 50%;
+                     box-shadow: 0 0 0 1px rgba(0,0,0,.6); transform: translate(-6px,-6px); pointer-events: none; }
+  .ui-color-hue { position: relative; height: 14px; margin-top: 8px; border-radius: 7px; cursor: pointer;
+                  background: linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%); }
+  .ui-color-hcursor { position: absolute; top: -2px; width: 6px; height: 18px; border: 2px solid #fff; border-radius: 3px;
+                      box-shadow: 0 0 0 1px rgba(0,0,0,.5); transform: translateX(-3px); pointer-events: none; }
+  .ui-color-hexrow { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .ui-color-hexin { flex: 1; min-width: 0; font: inherit; font-size: 12px; padding: 5px 8px; border-radius: 6px;
+                    border: 1px solid var(--stroke-hi); background: transparent; color: var(--text-1);
+                    text-transform: uppercase; }
+  .ui-color-hexin.bad { border-color: var(--err); color: var(--err); }
+  .ui-color-final { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--stroke-hi); flex: 0 0 auto; }
+  .ui-color-done { font-size: 12px; padding: 4px 10px; flex: 0 0 auto; }
   .ui-arrow { position: absolute; top: 42px; z-index: 5; width: 28px; height: 28px; padding: 0;
               display: none; align-items: center; justify-content: center;
               border-radius: 50%; cursor: pointer; border: 1px solid var(--stroke-hi);
@@ -493,7 +581,7 @@ STATUS_PAGE = """<!doctype html>
   .ui-arrow:hover:not(:disabled) { background: var(--card-hover); border-color: var(--accent); }
   .ui-arrow:disabled { opacity: .35; cursor: default; }
   .ui-arrow svg { width: 15px; height: 15px; }
-  h2 { font-size: 13px; font-weight: 600; color: var(--text-3); margin: 20px 0 10px;
+  h2 { font-size: 13px; font-weight: 600; color: var(--text-3); margin: 10px 0 5px;
        letter-spacing: .5px; }
   h2::before { content: ""; display: inline-block; width: 3px; height: 12px; border-radius: 2px;
                background: var(--accent); margin-right: 8px; vertical-align: -1px; }
@@ -507,7 +595,7 @@ STATUS_PAGE = """<!doctype html>
   #logs::-webkit-scrollbar-thumb { background: var(--track); border-radius: 999px;
                                    border: 2px solid transparent; background-clip: content-box; }
   #logs::-webkit-scrollbar-thumb:hover { background-color: var(--stroke-hi); }
-  footer { text-align: center; color: var(--text-4); font-size: 12px; padding: 4px 0 22px; }
+  footer { text-align: center; color: var(--text-4); font-size: 12px; padding: 4px 0 11px; }
   footer b { color: var(--text-3); font-weight: 600; }
   #toast { position: fixed; left: 50%; bottom: 28px; z-index: 50;
            transform: translateX(-50%) translateY(16px);
@@ -529,11 +617,11 @@ STATUS_PAGE = """<!doctype html>
   /* ---------------- 移动端适配（窄屏手机直接访问状态页） ---------------- */
   @media (max-width: 640px) {
     body { height: auto; min-height: 100vh; overflow: auto; }   /* 整页滚动，不再挤压日志区 */
-    header { padding: 16px 8px 8px; gap: 10px; }
+    header { padding: 8px 8px 4px; gap: 10px; }
     .subtitle { font-size: 12px; }
     .infobadge { height: 28px; padding: 0 12px; font-size: 12px; }
-    main { padding: 6px 8px 14px; overflow: visible; }
-    .cards { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    main { padding: 3px 8px 7px; overflow: visible; }
+    .cards { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 5px; }
     .card { padding: 12px 14px 10px; }
     .card .k { font-size: 11px; margin-bottom: 6px; }
     .card .v { font-size: 17px; }
@@ -545,9 +633,9 @@ STATUS_PAGE = """<!doctype html>
     .seg { height: 38px; }
     .seg button { height: 30px; padding: 0 16px; font-size: 13px; }
     .combo-popup { max-height: 50vh; }
-    h2 { margin: 14px 0 8px; }
+    h2 { margin: 7px 0 4px; }
     #logs { flex: none; height: 42vh; min-height: 200px; }        /* 日志区固定高度内部滚动 */
-    footer { padding: 2px 0 16px; font-size: 11px; }
+    footer { padding: 2px 0 8px; font-size: 11px; }
     #toast { bottom: 18px; max-width: calc(100vw - 32px); text-align: center; }
   }
   /* ---------------- 设置/通道卡片窄屏适配 ---------------- */
@@ -575,12 +663,11 @@ STATUS_PAGE = """<!doctype html>
 <main>
   <div class="cards">
     <div class="card"><div class="k">数据推送</div>
-      <div class="v" id="c_tx">-</div><div class="sub" id="c_tx_sub"></div>
-      <div class="prog" id="tx_prog_wrap"><i id="tx_prog"></i></div></div>
+      <div class="v" id="c_tx">-</div></div>
     <div class="card"><div class="k">进程已运行</div>
-      <div class="v" id="c_up">-</div><div class="sub" id="c_up_sub"></div></div>
+      <div class="v" id="c_up">-</div></div>
   </div>
-  <div class="card setcard" style="margin-bottom:18px">
+  <div class="card setcard" style="margin-bottom:9px">
     <div class="k">串口设置<span class="k-hint">选择即生效并保存，重启后保留；串口连接始终按配置尝试，推送开关仅控制数据发送</span></div>
     <div class="setrow">
       <div class="setitem"><div class="k">串口设备<span class="k-hint">配置后始终尝试连接，与推送开关无关</span></div>
@@ -600,32 +687,32 @@ STATUS_PAGE = """<!doctype html>
         </div></div>
     </div>
   </div>
-  <div class="card setcard" style="margin-bottom:18px">
+  <div class="card setcard" style="margin-bottom:9px">
     <div class="k">数据界面<span class="k-hint">点击仿真图切换布局（与固件同字库点阵实时绘制），选择即生效并保存，重启后保留</span></div>
     <div class="ui-picker" id="ui_picker">
       <button type="button" class="ui-arrow" id="ui_prev" aria-label="向左切换数据界面">
         <svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <div class="ui-strip" id="ui_strip" role="listbox" aria-label="数据界面">
-        <button type="button" class="ui-opt" role="option" data-value="default" aria-selected="false" aria-label="布局 1（经典布局）" title="经典布局">
+        <button type="button" class="ui-opt" role="option" data-value="default" aria-selected="false" aria-label="布局 1">
           <span class="ui-thumb"><canvas width="160" height="80"></canvas>
             <span class="ui-check"><svg viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg></span>
           </span>
           <span class="ui-name">1</span>
         </button>
-        <button type="button" class="ui-opt" role="option" data-value="card" aria-selected="false" aria-label="布局 2（分区卡片）" title="分区卡片">
+        <button type="button" class="ui-opt" role="option" data-value="card" aria-selected="false" aria-label="布局 2">
           <span class="ui-thumb"><canvas width="160" height="80"></canvas>
             <span class="ui-check"><svg viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg></span>
           </span>
           <span class="ui-name">2</span>
         </button>
-        <button type="button" class="ui-opt" role="option" data-value="bars" aria-selected="false" aria-label="布局 3（进度条卡片）" title="进度条卡片">
+        <button type="button" class="ui-opt" role="option" data-value="bars" aria-selected="false" aria-label="布局 3">
           <span class="ui-thumb"><canvas width="160" height="80"></canvas>
             <span class="ui-check"><svg viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg></span>
           </span>
           <span class="ui-name">3</span>
         </button>
-        <button type="button" class="ui-opt" role="option" data-value="dash" aria-selected="false" aria-label="布局 4（深色仪表盘）" title="深色仪表盘">
+        <button type="button" class="ui-opt" role="option" data-value="dash" aria-selected="false" aria-label="布局 4">
           <span class="ui-thumb"><canvas width="160" height="80"></canvas>
             <span class="ui-check"><svg viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg></span>
           </span>
@@ -636,8 +723,15 @@ STATUS_PAGE = """<!doctype html>
         <svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
     </div>
+    <div class="ui-colors" id="ui_colors">
+      <div class="ui-colors-head">
+        <span class="ui-colors-title" id="ui_colors_title">配色</span>
+        <button type="button" class="btn" id="ui_colors_reset_layout">重置当前布局</button>
+      </div>
+      <div class="ui-color-rows" id="ui_color_rows"></div>
+    </div>
   </div>
-  <div class="card setcard" id="ble_link_card" style="margin-bottom:18px">
+  <div class="card setcard" id="ble_link_card" style="margin-bottom:9px">
     <div class="k">蓝牙连接<span class="k-hint">扫描后手动选定目标屏幕，未选定不连接；与 USB 串口可同时独立推送、互不干扰</span></div>
     <div class="setrow">
       <div class="setitem setitem-full"><div class="k">蓝牙环境<span class="k-hint">分层结论：硬件 / 驱动 / 服务 / rfkill；可自动处理时出现一键修复</span></div>
@@ -817,26 +911,15 @@ function refresh(force) {
     }
 
     const tx = document.getElementById("c_tx");
-    const prog = document.getElementById("tx_prog");
-    const progWrap = document.getElementById("tx_prog_wrap");
     if (s.tx_last_time) {
       const age = Math.max(0, Math.round(s.now - s.tx_last_time));
       tx.textContent = "累计 " + s.tx_total + " 行";
       tx.className = age <= 5 ? "v ok" : "v wait";
-      document.getElementById("c_tx_sub").textContent = "最近发送：" + age + " 秒前";
-      const pct = Math.max(0, 100 - age / Math.max(0.5, s.push_interval) * 100);
-      prog.style.width = Math.min(100, pct) + "%";
-      progWrap.classList.toggle("warn", age > s.push_interval * 2);
     } else {
       tx.textContent = "尚未发送"; tx.className = "v wait";
-      document.getElementById("c_tx_sub").textContent = "";
-      prog.style.width = "0%";
-      progWrap.classList.remove("warn");
     }
 
     document.getElementById("c_up").textContent = fmtUp(s.process_uptime);
-    document.getElementById("c_up_sub").textContent =
-        new Date(s.started_at * 1000).toLocaleString();
 
     document.getElementById("log_count").textContent = (s.logs || []).length;
     document.getElementById("logs").textContent =
@@ -845,6 +928,11 @@ function refresh(force) {
     document.getElementById("f_port").textContent = s.status_port;
     if (s.theme === "dark" || s.theme === "light") applyTheme(s.theme, false);
     lastServerUiType = s.ui_type;
+    uiColorsLoaded = true;        // 快照已到，此后才允许编辑（saveUiColors 合并依赖它）
+    if (!uiColorsPending && !popCtx && JSON.stringify(s.ui_colors || {}) !== JSON.stringify(uiColors)) {
+      uiColors = s.ui_colors || {};
+      renderColorRows();
+    }
     if (s.metrics) latestMetrics = s.metrics;
     if (!uiPendingValue && s.ui_type !== currentUiType) selectUiType(s.ui_type, true);
     else renderSimCanvases();
@@ -904,7 +992,7 @@ function refresh(force) {
   });
 }
 /* ---------------- 数据界面：仿真缩略图即按钮，横向选择 ---------------- */
-var UI_LAYOUT_NAMES = { default: "经典布局", card: "分区卡片", bars: "进度条卡片", dash: "深色仪表盘" };
+var UI_LAYOUT_NAMES = { default: "1", card: "2", bars: "3", dash: "4" };   // 2.4.0 起界面只标序号，不显示布局中文名
 var currentUiType = "default";
 var lastServerUiType = "default";
 var uiPendingValue = null;               // 点击切换进行中，避免 2 秒轮询把选中态画回旧值
@@ -922,7 +1010,7 @@ function simInputFor(uiType) {
 function renderSimCanvases() {
   if (!simReady || !window.FnfoTftSim) return;
   document.querySelectorAll("#ui_strip .ui-opt").forEach(function (opt) {
-    window.FnfoTftSim.drawTftFrameToCanvas(opt.querySelector("canvas"), simInputFor(opt.dataset.value));
+    window.FnfoTftSim.drawTftFrameToCanvas(opt.querySelector("canvas"), simInputFor(opt.dataset.value), undefined, simColorsFor(opt.dataset.value));
   });
 }
 function updateUiPickerScroll() {
@@ -937,6 +1025,7 @@ function updateUiPickerScroll() {
 }
 function selectUiType(uiType, scrollIntoView) {
   if (!UI_LAYOUT_NAMES[uiType]) uiType = "card";
+  if (popCtx) closeColorPop();
   currentUiType = uiType;
   document.querySelectorAll("#ui_strip .ui-opt").forEach(function (opt) {
     const active = opt.dataset.value === uiType;
@@ -948,6 +1037,7 @@ function selectUiType(uiType, scrollIntoView) {
     }
   });
   updateUiPickerScroll();
+  renderColorRows();
 }
 function requestUiType(uiType) {
   uiPendingValue = uiType;
@@ -1035,6 +1125,285 @@ if (window.ResizeObserver) new ResizeObserver(updateUiPickerScroll).observe(docu
     if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; }
   }, true);
 })();
+/* ---------------- 数据界面配色（DIY）：与 /api/ui_colors 对账 ---------------- */
+var UI_COLOR_LABELS = {
+  default: { bg: "背景", text: "文字", line: "分隔线" },
+  card: { head: "顶栏", foot: "页脚", text: "顶栏/页脚文字", mid: "中间", div: "竖直中缝", label: "CPU/内存文字", cpu: "CPU值", mem: "内存值" },
+  bars: { head: "顶栏", foot: "页脚", text: "顶栏/页脚文字", mid: "中间", track: "进度条右半部分", label: "CPU/内存/温度文字", cpu: "CPU进度条", membar: "内存进度条", temp: "温度值", net: "上传/下载" },
+  dash: { bg: "背景", accent: "进度条颜色", value: "CPU/内存值", label: "CPU/内存文字", net: "上传/下载", time: "时钟", name: "设备名/IP", track: "进度条右半部分" }
+};
+var uiColors = {};                // 服务器快照（覆盖集）
+var uiColorsEdit = {};            // 编辑中本地态 {layout:{key:hex}}（优先于快照显示）
+var uiColorsPending = false;      // 保存进行中：轮询不得用快照覆盖编辑态
+var uiColorsLoaded = false;       // 首次快照到达前禁止编辑（否则合并保存会丢已存配色）
+var uiColorsSaveTimer = null;
+
+function simColorsFor(uiType) {
+  var edit = uiColorsEdit[uiType] || uiColors[uiType];
+  return (edit && Object.keys(edit).length) ? edit : undefined;
+}
+function renderColorRows() {
+  if (!window.FnfoTftSim || !window.FnfoTftSim.UI_COLOR_DEFAULTS) return;
+  var layout = currentUiType;
+  var defs = window.FnfoTftSim.UI_COLOR_DEFAULTS[layout];
+  var eff = Object.assign({}, defs, uiColors[layout] || {}, uiColorsEdit[layout] || {});
+  var wrap = document.getElementById("ui_color_rows");
+  wrap.textContent = "";
+  Object.keys(defs).forEach(function (key) {
+    var custom = eff[key].toUpperCase() !== defs[key].toUpperCase();
+    var row = document.createElement("div");
+    row.className = "ui-color-row";
+    row.dataset.key = key;
+    row.dataset.layout = layout;
+    var swatch = document.createElement("button");
+    swatch.type = "button";
+    swatch.className = "ui-color-swatch";
+    swatch.style.background = eff[key];
+    swatch.setAttribute("aria-label", "更换" + (UI_COLOR_LABELS[layout][key] || key));
+    swatch.addEventListener("click", function () { openColorPop(row); });
+    row.appendChild(swatch);
+    var name = document.createElement("span");
+    name.className = "ui-color-name";
+    name.textContent = UI_COLOR_LABELS[layout][key] || key;
+    row.appendChild(name);
+    var hex = document.createElement("code");
+    hex.className = "ui-color-hex";
+    hex.textContent = eff[key].toUpperCase();
+    row.appendChild(hex);
+    if (custom) {
+      var revert = document.createElement("button");
+      revert.type = "button";
+      revert.className = "btn ui-color-revert";
+      revert.textContent = "恢复";
+      revert.addEventListener("click", function () { onUiColorRevert(layout, key); });
+      row.appendChild(revert);
+    }
+    wrap.appendChild(row);
+  });
+  document.getElementById("ui_colors_title").textContent = "配色 · " + UI_LAYOUT_NAMES[layout];
+}
+function paintRowColor(row, value) {   // 仅更新行内色块与 hex 文本，不重建行（弹窗拖动时行引用必须保持稳定）
+  row.querySelector(".ui-color-swatch").style.background = value;
+  row.querySelector(".ui-color-hex").textContent = value.toUpperCase();
+}
+function scheduleUiColorsSave(layout) {
+  clearTimeout(uiColorsSaveTimer);
+  uiColorsSaveTimer = setTimeout(function () { saveUiColors(layout); }, 300);
+}
+function onUiColorInput(row, value) {
+  var layout = row.dataset.layout, key = row.dataset.key;
+  if (!uiColorsEdit[layout]) uiColorsEdit[layout] = {};
+  uiColorsEdit[layout][key] = value.toUpperCase();
+  paintRowColor(row, value);
+  if (!row.querySelector(".ui-color-revert")) renderColorRows();   // 补「恢复」按钮
+  scheduleUiColorsSave(layout);
+  renderSimCanvases();
+}
+function onUiColorRevert(layout, key) {
+  if (popCtx) closeColorPop();
+  if (uiColorsEdit[layout]) delete uiColorsEdit[layout][key];
+  else if (uiColors[layout]) { delete uiColors[layout][key]; saveUiColors(layout); }
+  renderColorRows(); renderSimCanvases();
+}
+/* ---------------- 自定义取色弹窗：SV 色板 + 色相条 + 底部 HEX（默认聚焦） ----------------
+ * 原生 <input type=color> 的弹窗形态由浏览器控制、页面无法指定默认模式，
+ * 故自绘弹窗；HEX 输入固定在底部，打开即聚焦全选，回车/完成/点击外部/Esc 关闭。 */
+var uiColorPopEl = null, popCtx = null;
+
+function hexToRgb6(hex) {
+  if (!/^#[0-9A-Fa-f]{6}$/.test(hex || "")) return null;
+  return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+}
+function rgbToHex2(r, g, b) {
+  return "#" + [r, g, b].map(function (x) { return ("0" + x.toString(16)).slice(-2); }).join("").toUpperCase();
+}
+function hsvToRgb(h, s, v) {
+  h = ((h % 360) + 360) % 360;
+  var c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c, r = 0, g = 0, b = 0;
+  if (h < 60) { r = c; g = x; }
+  else if (h < 120) { r = x; g = c; }
+  else if (h < 180) { g = c; b = x; }
+  else if (h < 240) { g = x; b = c; }
+  else if (h < 300) { r = x; b = c; }
+  else { r = c; b = x; }
+  return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+}
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, h = 0;
+  if (d) {
+    if (mx === r) h = 60 * (((g - b) / d) % 6);
+    else if (mx === g) h = 60 * ((b - r) / d + 2);
+    else h = 60 * ((r - g) / d + 4);
+  }
+  if (h < 0) h += 360;
+  return [h, mx ? d / mx : 0, mx];
+}
+function ensureColorPop() {
+  if (uiColorPopEl) return uiColorPopEl;
+  var el = document.createElement("div");
+  el.className = "ui-color-pop";
+  el.innerHTML =
+    '<div class="ui-color-sv"><div class="ui-color-cursor"></div></div>' +
+    '<div class="ui-color-hue"><div class="ui-color-hcursor"></div></div>' +
+    '<div class="ui-color-hexrow">' +
+      '<input class="ui-color-hexin" spellcheck="false" maxlength="7" aria-label="HEX 色值">' +
+      '<span class="ui-color-final"></span>' +
+      '<button type="button" class="btn ui-color-done">完成</button>' +
+    '</div>';
+  document.body.appendChild(el);
+  var sv = el.querySelector(".ui-color-sv"), hue = el.querySelector(".ui-color-hue"),
+      hexin = el.querySelector(".ui-color-hexin");
+  function dragOn(target, fn) {
+    target.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      if (document.activeElement && document.activeElement.classList
+          && document.activeElement.classList.contains("ui-color-hexin"))
+        document.activeElement.blur();      // 拖色板前释放 HEX 框焦点，刷新时回写新值
+      fn(e);
+      var mv = function (ev) { fn(ev); }, up = function () {
+        window.removeEventListener("pointermove", mv);
+        window.removeEventListener("pointerup", up);
+      };
+      window.addEventListener("pointermove", mv);
+      window.addEventListener("pointerup", up);
+    });
+  }
+  dragOn(sv, function (e) {
+    var r = sv.getBoundingClientRect();
+    popCtx.s = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    popCtx.v = 1 - Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    popCtx.dirty = true;
+    refreshPop();
+  });
+  dragOn(hue, function (e) {
+    var r = hue.getBoundingClientRect();
+    popCtx.h = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 360;
+    popCtx.dirty = true;
+    refreshPop();
+  });
+  hexin.addEventListener("input", function () {
+    var v = hexin.value.trim();
+    if (v && v[0] !== "#") v = "#" + v;
+    var rgb = hexToRgb6(v);
+    if (rgb) {
+      hexin.classList.remove("bad");
+      var hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]);
+      popCtx.h = hsv[0]; popCtx.s = hsv[1]; popCtx.v = hsv[2];
+      popCtx.dirty = true;
+      refreshPop(true);
+    } else {
+      hexin.classList.add("bad");
+    }
+  });
+  hexin.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); closeColorPop(); }
+  });
+  el.querySelector(".ui-color-done").addEventListener("click", function () { closeColorPop(); });
+  document.addEventListener("pointerdown", function (e) {
+    if (!popCtx) return;
+    if (uiColorPopEl.contains(e.target)) return;
+    if (e.target.closest && e.target.closest(".ui-color-swatch")) return;  // 点其它色块 = 换目标
+    closeColorPop();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && popCtx) closeColorPop();
+  });
+  uiColorPopEl = el;
+  return el;
+}
+function refreshPop(fromHex) {   // fromHex: 由 HEX 输入触发时不要回写输入框本身
+  if (!popCtx) return;
+  var el = uiColorPopEl;
+  var rgb = hsvToRgb(popCtx.h, popCtx.s, popCtx.v), hex = rgbToHex2(rgb[0], rgb[1], rgb[2]);
+  var hueRgb = rgbToHex2.apply(null, hsvToRgb(popCtx.h, 1, 1));
+  var sv = el.querySelector(".ui-color-sv");
+  sv.style.background = "linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, " + hueRgb + ")";
+  sv.querySelector(".ui-color-cursor").style.left = (popCtx.s * 100) + "%";
+  sv.querySelector(".ui-color-cursor").style.top = ((1 - popCtx.v) * 100) + "%";
+  el.querySelector(".ui-color-hcursor").style.left = (popCtx.h / 360 * 100) + "%";
+  el.querySelector(".ui-color-final").style.background = hex;
+  var hexin = el.querySelector(".ui-color-hexin");
+  if (!fromHex && document.activeElement !== hexin) hexin.value = hex;
+  if (!popCtx.dirty) return;      // 打开时的初始渲染只画弹窗本身，不触发保存
+  // 行元素可能被保存回调重建过，每次按 (layout,key) 现查，绝不缓存引用
+  var row = document.querySelector('.ui-color-row[data-layout="' + popCtx.layout + '"][data-key="' + popCtx.key + '"]');
+  if (!row) return;
+  var layout = popCtx.layout, key = popCtx.key;
+  if (!uiColorsEdit[layout]) uiColorsEdit[layout] = {};
+  uiColorsEdit[layout][key] = hex;
+  paintRowColor(row, hex);
+  scheduleUiColorsSave(layout);
+  renderSimCanvases();
+}
+function openColorPop(row) {
+  if (!uiColorsLoaded) {          // 首次快照未到达时不允许编辑，先拉取后再点
+    refresh();
+    return;
+  }
+  var el = ensureColorPop();
+  var layout = row.dataset.layout, key = row.dataset.key;
+  var defs = window.FnfoTftSim.UI_COLOR_DEFAULTS[layout];
+  var eff = Object.assign({}, defs, uiColors[layout] || {}, uiColorsEdit[layout] || {});
+  var rgb = hexToRgb6(eff[key]) || [255, 0, 0];
+  var hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]);
+  popCtx = { layout: layout, key: key, h: hsv[0], s: hsv[1], v: hsv[2], dirty: false };
+  el.classList.add("open");
+  var rect = row.querySelector(".ui-color-swatch").getBoundingClientRect();
+  var w = el.offsetWidth, hgt = el.offsetHeight;
+  var left = Math.min(Math.max(6, rect.left), window.innerWidth - w - 6);
+  var top = rect.bottom + 6;
+  if (top + hgt > window.innerHeight - 6) top = Math.max(6, rect.top - hgt - 6);
+  el.style.left = left + "px";
+  el.style.top = top + "px";
+  var hexin = el.querySelector(".ui-color-hexin");
+  hexin.classList.remove("bad");
+  refreshPop();
+  hexin.value = rgbToHex2(rgb[0], rgb[1], rgb[2]);
+  setTimeout(function () { hexin.focus(); hexin.select(); }, 0);   // 底部 HEX 默认聚焦全选
+}
+function closeColorPop() {
+  if (!uiColorPopEl) return;
+  uiColorPopEl.classList.remove("open");
+  popCtx = null;
+  renderColorRows();             // 关闭时同步「恢复」按钮等行结构
+  renderSimCanvases();
+}
+function saveUiColors(layout) {
+  uiColorsPending = true;
+  // 全量语义：服务端整布局替换，所以客户端必须把「已保存覆盖 + 编辑中改动」合并后提交，
+  // 否则后改的颜色会清掉同布局先改的颜色
+  var merged = Object.assign({}, (uiColors && uiColors[layout]) || {}, uiColorsEdit[layout] || {});
+  fetch("/api/ui_colors", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ui_type: layout, colors: merged })
+  }).then(function (r) { return r.json(); }).then(function (resp) {
+    uiColorsPending = false;
+    if (!resp.ok) { toast("配色保存失败：" + (resp.error || ""), true); return; }
+    uiColors = resp.ui_colors || {};
+    delete uiColorsEdit[layout];
+    if (!popCtx) renderColorRows();   // 取色弹窗打开期间不重建行，避免干扰编辑
+    renderSimCanvases();
+  }).catch(function () {
+    uiColorsPending = false;
+    toast("配色保存失败：无法连接", true);
+  });
+}
+function requestUiColorsReset(all) {
+  uiColorsPending = true;
+  fetch("/api/ui_colors", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(all ? { reset_all: true } : { ui_type: currentUiType, colors: {} })
+  }).then(function (r) { return r.json(); }).then(function (resp) {
+    uiColorsPending = false;
+    if (!resp.ok) { toast("重置失败：" + (resp.error || ""), true); return; }
+    uiColors = resp.ui_colors || {};
+    uiColorsEdit = {};
+    renderColorRows(); renderSimCanvases();
+    toast("当前布局配色已重置为默认");
+  }).catch(function () { uiColorsPending = false; toast("重置失败：无法连接", true); });
+}
+document.getElementById("ui_colors_reset_layout").addEventListener("click", function () { requestUiColorsReset(false); });
 function initTftSim() {
   if (simReady || !window.FnfoTftSim) return;
   window.FnfoTftSim.preloadTftFonts();
@@ -1226,6 +1595,7 @@ def snapshot():
         "push_interval": PUSH_INTERVAL,
         "status_port": STATUS_PORT,
         "ui_type": UI_TYPE,
+        "ui_colors": UI_COLORS_CFG,
         "theme": THEME,
         "serial_ports": detect_ports(),
         "now": now,
@@ -1390,6 +1760,11 @@ class StatusHandler(BaseHTTPRequestHandler):
                 body = self.read_json()
                 ok = set_ui_type(body.get("ui_type", ""))
                 self.send_json(200 if ok else 400, {"ok": ok, "ui_type": body.get("ui_type", "")})
+            elif path == "/api/ui_colors":
+                body = self.read_json()
+                ok, err = set_ui_colors(body)
+                self.send_json(200 if ok else 400,
+                               {"ok": ok, "error": err, "ui_colors": UI_COLORS_CFG})
             elif path == "/api/serial_dev":
                 body = self.read_json()
                 ok = set_serial_dev(body.get("serial_dev", ""))
@@ -1548,6 +1923,35 @@ def set_ui_type(t):
     _rewrite_conf("UI_TYPE", t)
     log(f"数据界面已切换为: {t}")
     return True
+
+
+def set_ui_colors(body):
+    """状态页 DIY 配色：全量替换某布局覆盖集（空 = 重置该布局），或 reset_all 全清。
+    归一化后回写 conf（只存非默认项），下一帧推送即携带当前布局的 colors。"""
+    global UI_COLORS_CFG
+    if not isinstance(body, dict):
+        return False, "请求体必须为 JSON 对象"
+    try:
+        if body.get("reset_all") is True:
+            cfg = {}
+        else:
+            layout = (body.get("ui_type") or "").strip().lower()
+            if layout not in UI_TYPES:
+                return False, "未知布局"
+            colors = body.get("colors")
+            if not isinstance(colors, dict):
+                return False, "colors 必须为对象"
+            merged = dict(UI_COLORS_CFG)
+            merged.pop(layout, None)         # 全量替换语义
+            if colors:
+                merged[layout] = colors
+            cfg = _normalize_ui_colors(merged, strict=True)
+    except ValueError as exc:
+        return False, str(exc)
+    UI_COLORS_CFG = cfg
+    _rewrite_conf("UI_COLORS", json.dumps(UI_COLORS_CFG, separators=(",", ":")))
+    log(f"数据界面配色已更新: {UI_COLORS_CFG}")
+    return True, ""
 
 
 def set_theme(t):
@@ -2047,6 +2451,21 @@ if os.name == "nt":
         except Exception:
             return 0, 0
 
+def push_payload(rx, tx):
+    d = dict(
+        ip=lan_ip(), port=5666,
+        cpu=cpu_usage(), mem=mem_pct(),
+        cputemp=cpu_temp(), uptime=uptime_s(),
+        rx=rx, tx=tx, ts=int(time.time()), online=True,
+        uiType=UI_TYPE,
+        name=DEVICE_NAME,
+    )
+    colors = UI_COLORS_CFG.get(UI_TYPE)      # 只携带当前布局的覆盖色
+    if colors:
+        d["colors"] = colors
+    return d
+
+
 # ---------------------------------------------------------------- 主循环
 def push_loop():
     """1Hz 推送主循环：NAS 在主线程运行；PC 版（exe）在 daemon 线程运行。
@@ -2119,14 +2538,7 @@ def push_loop():
 
         # ---- 1Hz 双通道推送：各自独立尝试，互不阻塞 ----
         rx, tx = net_speeds()
-        d = dict(
-            ip=lan_ip(), port=5666,
-            cpu=cpu_usage(), mem=mem_pct(),
-            cputemp=cpu_temp(), uptime=uptime_s(),
-            rx=rx, tx=tx, ts=int(time.time()), online=True,
-            uiType=UI_TYPE,
-            name=DEVICE_NAME,
-        )
+        d = push_payload(rx, tx)
         STATE["metrics"] = d
         line = (json.dumps(d, separators=(",", ":")) + "\n").encode()
         now = time.time()

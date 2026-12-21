@@ -1,4 +1,4 @@
-# fnfo（fnOS fpk 应用包源码，2.3.3）
+# fnfo（fnOS fpk 应用包源码，2.4.0）
 
 把独立桥接脚本 `source_data_app/bridge/fnos_bridge.py` 的功能包装成 fnOS 应用中心的
 Native 应用，并在 2.1
@@ -19,6 +19,10 @@ Native 应用，并在 2.1
   与「蓝牙连接」，通道错误各自归入对应卡片；「蓝牙连接」顶部可检测/一键修复蓝牙环境，
   并可扫描周边 Fnfo 屏手动选定目标设备（未选定不连接）；
   所有写接口拒绝第三方站点发起的跨站请求（Sec-Fetch-Site，旧客户端回退 Origin/X-Forwarded-Host 比对）
+- 状态页「数据界面」卡片支持每布局 DIY 配色（2.4.0）：色板取色（原生取色器）、单键恢复、
+  「重置本布局 / 全部重置」，经推送 JSON 的 `colors` 字段下发（只携带当前布局的 `#RRGGBB`
+  覆盖键值，存储只存非默认项并回写 `bridge.conf` 的 `UI_COLORS` 键），需固件 2.3.5+，
+  旧固件忽略该字段不受影响；4 张布局缩略图按自定义色实时渲染预览
 - BLE 依赖（bleak/dbus-fast/protobuf/cryptography 及闭包）**离线打包**在 `app/vendor/`
   （解包 wheel + `requirements.lock`，见 `app/esp_prov/README.md` 与 vendor 内 dist-info 许可证）
 

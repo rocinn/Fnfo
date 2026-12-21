@@ -19,6 +19,18 @@
  *   修复 2.3.2 全局 INVON 导致待机页偏色的问题，待机显示效果与 2.3.1 完全一致
  * 2.3.4 界面：dash 右下角 IP 由点缀蓝改为中性亮白（COL_DASH_WHT），纯黑底上更清晰；
  *   default 顶行改为 CPU 居左、内存居右（与分隔线及页脚同对齐 x=6..153）
+ * 2.3.5 配色：数据页 18 个颜色运行期可变，推送 JSON 新增可选 colors 字段（仅当前 uiType
+ *   布局的 #RRGGBB 覆盖键值，逐键校验、非法回默认，每帧先恢复默认再叠加；status 命令
+ *   回报 colors_set）。待机页顶栏改用固定常量 COL_IDLE_HEAD，观感与 2.3.4 及以前一致
+ * 2.3.6 界面：状态页布局选择只标 1/2/3/4（不再显示布局中文名）；card（界面 2）配色
+ *   槽位调整：移除「背景」，「文字」拆为只管顶栏/页脚的「顶栏页脚文字」与独立「中间」
+ *   槽位（改文字不再连带中间色块），「div/label/cpu/mem」对应竖直中缝/CPU内存文字/CPU值/内存值
+ * 2.3.7 界面：bars（界面 3）同思路调整：移除「背景」，「文字」只管顶栏/页脚并新增独立
+ *   「中间」槽位（COL_BARS_TXT/COL_BARS_MID），「track」=进度条右半部分，「label」=CPU内存
+ *   温度文字，「temp」=温度值（原 value），新增「net」=上传下载（箭头+上下行数值，COL_BARS_NET）
+ * 2.3.8 界面：dash（界面 4）槽位调整：「accent」收窄为进度条颜色（COL_DASH_ACC 只画条），
+ *   百分比数值独立「value」（COL_DASH_VAL），删除「sub」，拆出「label」=CPU/内存文字
+ *   （COL_DASH_LBL）与「net」=上传/下载（COL_DASH_NET），「track」=进度条右半部分
  *
  * 2.1 数据通道（相对 2.0 移除全部 Wi-Fi/配网逻辑）：
  *   - 串口（第 1 通道，默认）：每行一条 JSON，115200，插上 USB 即始终可用
@@ -81,7 +93,7 @@
 #include <freertos/semphr.h>
 
 // ---- 配置宏（按需修改后重新烧录）----
-#define FNFO_FW_VERSION   "2.3.4"
+#define FNFO_FW_VERSION   "2.3.8"
 // dash 布局顶栏时钟时区偏移（秒）：推送 ts 为 UTC Unix 时间戳，默认东八区 UTC+8
 #define FNFO_UTC_OFFSET_SEC (8L * 3600L)
 // BLE 广播名前缀（≤29 字符约束见 protocomm_ble.h MAX_BLE_DEVNAME_LEN）：运行期拼接
@@ -117,31 +129,123 @@ uint8_t fnfoServiceUuid[16] = {
 #define TFT_BGR        true             // 红蓝对调时改 false
 
 // RGB565 主题色（与网页仿真 tftSim.ts 保持一致：中性灰去蓝味，card/bars 中区纯白，dash 纯黑底）
+// 2.3.5：数据页 18 个颜色运行期可变——由推送 JSON 的 colors 字段按布局覆盖（见 UI_COLOR_KEYS），
+// 缺省/非法/旧桥不发时保持下述默认值
 #define COL565(r, g, b) ((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3))
-const uint16_t COL_BG     = COL565(12, 12, 12);       // 中性近黑底
-const uint16_t COL_HEADBG = COL565(28, 84, 187);      // 顶栏蓝
-const uint16_t COL_FOOTBG = COL565(46, 46, 46);       // 页脚中性深灰
-const uint16_t COL_WHITE  = COL565(255, 255, 255);    // 纯白（card/bars 中区底色与亮白文字）
-const uint16_t COL_GREY   = COL565(148, 148, 148);    // 分隔线/机器人轮廓中性灰
-const uint16_t COL_CPU    = COL565(28, 152, 84);     // CPU 绿（中区白底上用深绿保证对比）
-const uint16_t COL_MEM    = COL565(230, 120, 30);    // 内存橙（白底上同样加深）
-const uint16_t COL_LABEL  = COL565(102, 104, 108);   // 白底上的标签中性深灰
-const uint16_t COL_DIV    = COL565(216, 216, 216);   // 白底上的中缝分隔线
+uint16_t COL_BG     = COL565(12, 12, 12);       // 中性近黑底
+uint16_t COL_HEADBG = COL565(28, 84, 187);      // 顶栏蓝
+uint16_t COL_FOOTBG = COL565(46, 46, 46);       // 页脚中性深灰
+uint16_t COL_WHITE  = COL565(255, 255, 255);    // 纯白（card/bars 中区底色与亮白文字）
+uint16_t COL_GREY   = COL565(148, 148, 148);    // 分隔线/机器人轮廓中性灰
+uint16_t COL_CPU    = COL565(28, 152, 84);     // CPU 绿（中区白底上用深绿保证对比）
+uint16_t COL_MEM    = COL565(230, 120, 30);    // 内存橙（白底上同样加深）
+uint16_t COL_LABEL  = COL565(102, 104, 108);   // 白底上的标签中性深灰
+uint16_t COL_DIV    = COL565(216, 216, 216);   // 白底上的中缝分隔线
 const uint16_t COL_EYE    = COL565(92, 216, 232);     // 机器人眼睛青
 const uint16_t COL_LAMP   = COL565(255, 84, 84);      // 天线灯红
 // bars 布局专用色
-const uint16_t COL_TRACK    = COL565(222, 222, 222);  // 白底上的中性浅灰进度条轨道
-const uint16_t COL_MEM_BAR  = COL565(15, 108, 189);   // bars 内存进度条蓝
-const uint16_t COL_DARKTXT  = COL565(48, 48, 48);     // bars 温度数值深色
+uint16_t COL_TRACK    = COL565(222, 222, 222);  // 白底上的中性浅灰进度条轨道
+uint16_t COL_MEM_BAR  = COL565(15, 108, 189);   // bars 内存进度条蓝
+uint16_t COL_DARKTXT  = COL565(48, 48, 48);     // bars 温度数值深色
 // dash 布局专用色
-const uint16_t COL_DASH_BG  = COL565(0, 0, 0);        // 纯黑底
-const uint16_t COL_DASH_ACC = COL565(79, 140, 255);   // 点缀蓝（进度条/百分比/IP）
-const uint16_t COL_DASH_SUB = COL565(158, 160, 164);  // 标签与网速中性浅灰
-const uint16_t COL_DASH_TIM = COL565(140, 142, 148);  // 时钟中性灰
-const uint16_t COL_DASH_BARBG = COL565(44, 46, 50);   // dash 进度条轨道（纯黑底上的中性深灰）
+uint16_t COL_DASH_BG  = COL565(0, 0, 0);        // 纯黑底
+uint16_t COL_DASH_ACC = COL565(79, 140, 255);   // 点缀蓝（进度条/百分比/IP）
+uint16_t COL_DASH_TIM = COL565(140, 142, 148);  // 时钟中性灰
+uint16_t COL_DASH_BARBG = COL565(44, 46, 50);   // dash 进度条轨道（纯黑底上的中性深灰）
 
 struct InkBox { int left, top, w, h, right; };        // 相对光标/基线的精确墨迹框（right = left + w - 1）
-const uint16_t COL_DASH_WHT = COL565(250, 250, 250);  // 设备名中性亮白
+uint16_t COL_DASH_WHT = COL565(250, 250, 250);  // 设备名中性亮白
+// 2.3.6 card 专用（2.3.5 的 card.text 拆分解耦）：中区底色与顶栏/页脚文字各自独立成
+// 配色槽位（「中间」「顶栏页脚文字」），互不影响
+uint16_t COL_CARD_TXT = COL565(255, 255, 255);  // card 顶栏 IP / 页脚文字
+uint16_t COL_CARD_MID = COL565(255, 255, 255);  // card 中区底色（中间色块）
+// 2.3.7 bars 专用：与 card 同思路解耦——中区底色/顶栏页脚文字/上下行数值各自独立槽位
+uint16_t COL_BARS_TXT = COL565(255, 255, 255);  // bars 顶栏 IP / 页脚文字
+uint16_t COL_BARS_MID = COL565(255, 255, 255);  // bars 中区底色（中间色块）
+uint16_t COL_BARS_NET = COL565(102, 104, 108);  // bars 上传下载（箭头 + 上下行数值）
+// 2.3.8 dash 专用：百分比数值 / CPU内存文字 / 上传下载 各自独立槽位（原共用 accent/sub）
+uint16_t COL_DASH_VAL = COL565(79, 140, 255);   // dash CPU/内存值（百分比数值）
+uint16_t COL_DASH_LBL = COL565(158, 160, 164);  // dash CPU/内存文字（标签）
+uint16_t COL_DASH_NET = COL565(158, 160, 164);  // dash 上传/下载（箭头 + 上下行数值）
+
+// ---- 数据界面 DIY 配色（2.3.5）----
+// (布局, 键) → 颜色变量 + 默认值。与官网 tftSim.ts 的 UI_COLOR_DEFAULTS 同构，
+// 由 source_data_app/fpk/tools/check_ui_colors.py 校验一致。同一变量被多布局共享
+// （如 COL_BG），每帧 JSON 只携带当前 uiType 的键，不会互相踩踏。
+struct UiColorKey { const char* layout; const char* key; uint16_t* var; uint16_t def; };
+static UiColorKey UI_COLOR_KEYS[] = {
+  {"default", "bg",   &COL_BG,     COL565(12, 12, 12)},
+  {"default", "text", &COL_WHITE,  COL565(255, 255, 255)},
+  {"default", "line", &COL_GREY,   COL565(148, 148, 148)},
+  {"card", "head",  &COL_HEADBG, COL565(28, 84, 187)},
+  {"card", "foot",  &COL_FOOTBG, COL565(46, 46, 46)},
+  {"card", "text",  &COL_CARD_TXT, COL565(255, 255, 255)},
+  {"card", "mid",   &COL_CARD_MID, COL565(255, 255, 255)},
+  {"card", "div",   &COL_DIV,    COL565(216, 216, 216)},
+  {"card", "label", &COL_LABEL,  COL565(102, 104, 108)},
+  {"card", "cpu",   &COL_CPU,    COL565(28, 152, 84)},
+  {"card", "mem",   &COL_MEM,    COL565(230, 120, 30)},
+  {"bars", "head",   &COL_HEADBG,  COL565(28, 84, 187)},
+  {"bars", "foot",   &COL_FOOTBG,  COL565(46, 46, 46)},
+  {"bars", "text",   &COL_BARS_TXT, COL565(255, 255, 255)},
+  {"bars", "mid",    &COL_BARS_MID, COL565(255, 255, 255)},
+  {"bars", "track",  &COL_TRACK,   COL565(222, 222, 222)},
+  {"bars", "label",  &COL_LABEL,   COL565(102, 104, 108)},
+  {"bars", "cpu",    &COL_CPU,     COL565(28, 152, 84)},
+  {"bars", "membar", &COL_MEM_BAR, COL565(15, 108, 189)},
+  {"bars", "temp",   &COL_DARKTXT, COL565(48, 48, 48)},
+  {"bars", "net",    &COL_BARS_NET, COL565(102, 104, 108)},
+  {"dash", "bg",     &COL_DASH_BG,   COL565(0, 0, 0)},
+  {"dash", "accent", &COL_DASH_ACC,  COL565(79, 140, 255)},
+  {"dash", "value",  &COL_DASH_VAL,  COL565(79, 140, 255)},
+  {"dash", "label",  &COL_DASH_LBL,  COL565(158, 160, 164)},
+  {"dash", "net",    &COL_DASH_NET,  COL565(158, 160, 164)},
+  {"dash", "time",   &COL_DASH_TIM,  COL565(140, 142, 148)},
+  {"dash", "name",   &COL_DASH_WHT,  COL565(250, 250, 250)},
+  {"dash", "track",  &COL_DASH_BARBG,COL565(44, 46, 50)},
+};
+
+// 待机页顶栏固定蓝：不参与 DIY 配色（保持 2.3.4 及以前待机页观感不变）
+const uint16_t COL_IDLE_HEAD = COL565(28, 84, 187);
+
+// 严格解析 "#RRGGBB"（长度 7 + 6 位 hex），失败返回 false
+static bool parseHexColor(const char* s, uint16_t* out) {
+  if (!s || strlen(s) != 7 || s[0] != '#') return false;
+  uint32_t v = 0;
+  for (int i = 1; i <= 6; i++) {
+    char c = s[i]; uint8_t d;
+    if (c >= '0' && c <= '9') d = c - '0';
+    else if (c >= 'a' && c <= 'f') d = c - 'a' + 10;
+    else if (c >= 'A' && c <= 'F') d = c - 'A' + 10;
+    else return false;
+    v = (v << 4) | d;
+  }
+  *out = COL565((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF);
+  return true;
+}
+
+// 每帧先全量恢复默认，再叠加当前布局的 colors 覆盖；返回生效键数。
+// 语义：桥端重置=清空存储后不再携带 colors → 恒默认；旧桥不发 colors → 恒默认。
+static uint8_t applyUiColors(JsonDocument& doc, const char* layout) {
+  const size_t n = sizeof(UI_COLOR_KEYS) / sizeof(UI_COLOR_KEYS[0]);
+  for (size_t i = 0; i < n; i++) *UI_COLOR_KEYS[i].var = UI_COLOR_KEYS[i].def;
+  JsonObjectConst colors = doc["colors"].as<JsonObjectConst>();
+  if (colors.isNull()) return 0;
+  uint8_t applied = 0;
+  for (JsonPairConst kv : colors) {
+    uint16_t v;
+    if (!parseHexColor(kv.value().as<const char*>(), &v)) continue;
+    for (size_t i = 0; i < n; i++) {
+      if (strcmp(UI_COLOR_KEYS[i].layout, layout) == 0
+          && strcmp(UI_COLOR_KEYS[i].key, kv.key().c_str()) == 0) {
+        *UI_COLOR_KEYS[i].var = v;
+        applied++;
+        break;
+      }
+    }
+  }
+  return applied;
+}
 
 // 「等待NAS数据」待机页专用色：还原早期配色，不随数据页去蓝/纯白/纯黑调整
 const uint16_t COL_IDLE_BG   = COL565(10, 12, 20);
@@ -166,6 +270,7 @@ bool online = false;
 unsigned long lastRx = 0;                     // 上次收到数据的时刻
 const unsigned long OFFLINE_MS = 3000;        // 超时判定阈值（毫秒）
 uint8_t lastAnimState = 0xFF;                 // 上次绘制的动画状态键（按需重绘：键不变不刷屏）
+uint8_t colorsApplied = 0;                    // 2.3.5：当前帧生效的配色覆盖键数（诊断用）
 
 // ---- 双通道数据优先级：串口(0) > 蓝牙(1) ----
 // 高优先级通道 3 秒内有数据 = "活跃"，期间忽略低优先级通道的数据；
@@ -376,6 +481,7 @@ void applyJson(JsonDocument& doc, uint8_t channel) {
 
   uiType = doc["uiType"] | "card";            // 数据界面样式；缺失/非法值回退卡片布局
   if (uiType != "default" && uiType != "bars" && uiType != "dash") uiType = "card";
+  colorsApplied = applyUiColors(doc, uiType.c_str());   // DIY 配色：先恢复默认再叠加本帧 colors
   devName = doc["name"] | "--";               // 设备名称（推送 name 字段）；旧版桥无此字段时保持 --
 
   ip   = doc["ip"].as<String>();
@@ -413,6 +519,7 @@ void parseLine(String line) {
     st["last_rx_ms"] = lastRx ? millis() - lastRx : 0;
     st["last_serial_rx_ms"] = lastRxSerial ? millis() - lastRxSerial : 0;
     st["last_ble_rx_ms"] = lastRxBle ? millis() - lastRxBle : 0;
+    st["colors_set"] = colorsApplied;      // 2.3.5：生效的非默认配色键数
     serializeJson(st, Serial);
     Serial.println();
     return;
@@ -560,9 +667,9 @@ void drawCardData() {
   canvas->fillScreen(COL_BG);
   canvas->fillRect(0, 0, 160, 24, COL_HEADBG);
   canvas->setFont(u8g2_font_10x20_tf);
-  printInkCenter(ip, 0, 160, 0, 24, COL_WHITE);
+  printInkCenter(ip, 0, 160, 0, 24, COL_CARD_TXT);
 
-  canvas->fillRect(0, 24, 160, 35, COL_WHITE);
+  canvas->fillRect(0, 24, 160, 35, COL_CARD_MID);
   canvas->drawFastVLine(80, 29, 25, COL_DIV);
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
   printInkLeft("CPU", 8, 24, 35, COL_LABEL);
@@ -573,7 +680,7 @@ void drawCardData() {
 
   canvas->fillRect(0, 59, 160, 21, COL_FOOTBG);
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
-  drawFooterSplit(devName, upStr, 60, 15, 6, 153, COL_WHITE);
+  drawFooterSplit(devName, upStr, 60, 15, 6, 153, COL_CARD_TXT);
 }
 
 // uiType=default：经典三段式（顶行 CPU 居左 / 内存居右，对齐 x=6..153 / 分隔线 + 大号居中 IP + 分隔线 / 页脚）
@@ -601,10 +708,10 @@ void drawBarsData() {
   // 顶栏收窄为 16px（0..15），IP 墨迹居中
   canvas->fillRect(0, 0, 160, 16, COL_HEADBG);
   canvas->setFont(u8g2_font_9x15B_tf);
-  printInkCenter(ip, 0, 160, 0, 16, COL_WHITE);
+  printInkCenter(ip, 0, 160, 0, 16, COL_BARS_TXT);
 
   // 中区白底加高到 49px（16..64）：三行分配 16 / 16 / 17px
-  canvas->fillRect(0, 16, 160, 49, COL_WHITE);
+  canvas->fillRect(0, 16, 160, 49, COL_BARS_MID);
 
   canvas->setFont(u8g2_font_wqy12_t_gb2312a);
   printInkLeft("CPU", 4, 16, 16, COL_LABEL);
@@ -633,18 +740,18 @@ void drawBarsData() {
   const int gA = 3, gB = 5, gC = 3;            // 箭头→下行 3px、下行→箭头 5px、箭头→上行 3px 净空隙
   int totalW = 5 + gA + rxB.w + gB + 5 + gC + txB.w;
   int x = 155 - totalW + 1;                    // 整组右墨迹对齐到 155
-  drawArrow(x, 52, true, COL_LABEL);
+  drawArrow(x, 52, true, COL_BARS_NET);
   x += 5 + gA;
-  printInkLeft(rxS, x, 48, 17, COL_LABEL);
+  printInkLeft(rxS, x, 48, 17, COL_BARS_NET);
   x += rxB.w + gB;
-  drawArrow(x, 52, false, COL_LABEL);
+  drawArrow(x, 52, false, COL_BARS_NET);
   x += 5 + gC;
-  printInkLeft(txS, x, 48, 17, COL_LABEL);
+  printInkLeft(txS, x, 48, 17, COL_BARS_NET);
 
   // 页脚色块收窄为 15px（65..79），文字墨迹居中于可见带
   canvas->fillRect(0, 65, 160, 15, COL_FOOTBG);
   canvas->setFont(u8g2_font_wqy12_t_gb2312a);
-  drawFooterSplit(devName, upStr, 65, 13, 6, 153, COL_WHITE);
+  drawFooterSplit(devName, upStr, 65, 13, 6, 153, COL_BARS_TXT);
 }
 
 // uiType=dash：深色仪表盘——顶行左设备名 devName（无圆点）右时钟、无顶行分割线；
@@ -672,18 +779,18 @@ void drawDashData() {
 
   // CPU：文字行带 y0=17, h=14（17..30），进度条 y=32..37（高 6px）
   canvas->setFont(u8g2_font_wqy12_t_gb2312a);
-  printInkLeft("CPU", 4, 17, 14, COL_DASH_SUB);
+  printInkLeft("CPU", 4, 17, 14, COL_DASH_LBL);
   canvas->setFont(u8g2_font_7x13B_tf);
-  printInkRight(cpuS, 155, 17, 14, COL_DASH_ACC);
+  printInkRight(cpuS, 155, 17, 14, COL_DASH_VAL);
   canvas->fillRect(4, 32, 152, 6, COL_DASH_BARBG);
   int w = constrain((int)(152.0f * cpuVal / 100.0f + 0.5f), 0, 152);
   if (w > 0) canvas->fillRect(4, 32, w, 6, COL_DASH_ACC);
 
   // 内存：文字行带 y0=41, h=14（41..54），进度条 y=56..61（高 6px）
   canvas->setFont(u8g2_font_wqy12_t_gb2312a);
-  printInkLeft("内存", 4, 41, 14, COL_DASH_SUB);
+  printInkLeft("内存", 4, 41, 14, COL_DASH_LBL);
   canvas->setFont(u8g2_font_7x13B_tf);
-  printInkRight(memS, 155, 41, 14, COL_DASH_ACC);
+  printInkRight(memS, 155, 41, 14, COL_DASH_VAL);
   canvas->fillRect(4, 56, 152, 6, COL_DASH_BARBG);
   w = constrain((int)(152.0f * memVal / 100.0f + 0.5f), 0, 152);
   if (w > 0) canvas->fillRect(4, 56, w, 6, COL_DASH_ACC);
@@ -702,16 +809,16 @@ void drawDashData() {
     ipB = measureInk(ip);
     ipLeftInk = 155 - ipB.w + 1;
   }
-  canvas->setTextColor(COL_DASH_SUB);
+  canvas->setTextColor(COL_DASH_NET);
   int x = 4;
-  drawArrow(x, 66, true, COL_DASH_SUB);
+  drawArrow(x, 66, true, COL_DASH_NET);
   x += 5 + gA;
   canvas->setFont(u8g2_font_6x13B_tf);
-  printInkLeft(rxS, x, 64, 12, COL_DASH_SUB);
+  printInkLeft(rxS, x, 64, 12, COL_DASH_NET);
   x += rxB.w + gB;
-  drawArrow(x, 66, false, COL_DASH_SUB);
+  drawArrow(x, 66, false, COL_DASH_NET);
   x += 5 + gC;
-  printInkLeft(txS, x, 64, 12, COL_DASH_SUB);
+  printInkLeft(txS, x, 64, 12, COL_DASH_NET);
   canvas->setFont(ipFont);
   printInkRight(ip, 155, 64, 12, COL_DASH_WHT);
 }
@@ -743,7 +850,7 @@ void drawIdleForState() {
     // 蓝牙服务就绪：顶栏显示唯一广播名（FNFO_+MAC 末 4 位），方便对照主机扫描到的设备；
     // 底部信息条按连接状态换文案——主机 GATT 连上即提示已连接
     canvas->fillScreen(COL_IDLE_BG);
-    canvas->fillRect(0, 0, 160, 16, COL_HEADBG);
+    canvas->fillRect(0, 0, 160, 16, COL_IDLE_HEAD);
     canvas->setFont(u8g2_font_wqy14_t_gb2312a);
     printInkCenter(fnfoBleName, 0, 160, 0, 16, COL_IDLE_TEXT);
     drawIdleBody(millis(), bleConnected ? "蓝牙已连接" : "等待NAS数据");

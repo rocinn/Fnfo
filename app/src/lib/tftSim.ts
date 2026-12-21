@@ -23,28 +23,88 @@ const H = 80
 export const col565 = (r: number, g: number, b: number) =>
   ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
 
-const COL_BG = col565(12, 12, 12)
-const COL_HEADBG = col565(28, 84, 187)
-const COL_FOOTBG = col565(46, 46, 46)
-const COL_WHITE = col565(255, 255, 255)
-const COL_GREY = col565(148, 148, 148)
-const COL_CPU = col565(28, 152, 84)
-const COL_MEM = col565(230, 120, 30)
-const COL_LABEL = col565(102, 104, 108)
-const COL_DIV = col565(216, 216, 216)
-const COL_TRACK = col565(222, 222, 222)
-const COL_MEM_BAR = col565(15, 108, 189)
-const COL_DARKTXT = col565(48, 48, 48)
-const COL_DASH_BG = col565(0, 0, 0)
-const COL_DASH_ACC = col565(79, 140, 255)
-const COL_DASH_SUB = col565(158, 160, 164)
-const COL_DASH_TIM = col565(140, 142, 148)
-const COL_DASH_WHT = col565(250, 250, 250)
-const COL_DASH_BARBG = col565(44, 46, 50)
+// 2.3.5 起数据页颜色可被 DIY 配色覆盖：const → let，每帧由 applyPalette 先写默认值再叠加覆盖
+let COL_BG = col565(12, 12, 12)
+let COL_HEADBG = col565(28, 84, 187)
+let COL_FOOTBG = col565(46, 46, 46)
+let COL_WHITE = col565(255, 255, 255)
+let COL_GREY = col565(148, 148, 148)
+let COL_CPU = col565(28, 152, 84)
+let COL_MEM = col565(230, 120, 30)
+let COL_LABEL = col565(102, 104, 108)
+let COL_DIV = col565(216, 216, 216)
+let COL_TRACK = col565(222, 222, 222)
+let COL_MEM_BAR = col565(15, 108, 189)
+let COL_DARKTXT = col565(48, 48, 48)
+let COL_DASH_BG = col565(0, 0, 0)
+let COL_DASH_ACC = col565(79, 140, 255)
+let COL_DASH_TIM = col565(140, 142, 148)
+let COL_DASH_WHT = col565(250, 250, 250)
+// 2.3.6 card 专用：中区底色（中间）与顶栏/页脚文字各自独立槽位，互不影响
+let COL_CARD_TXT = col565(255, 255, 255)
+let COL_CARD_MID = col565(255, 255, 255)
+// 2.3.7 bars 专用：中区底色 / 顶栏页脚文字 / 上传下载 各自独立槽位
+let COL_BARS_TXT = col565(255, 255, 255)
+let COL_BARS_MID = col565(255, 255, 255)
+let COL_BARS_NET = col565(102, 104, 108)
+// 2.3.8 dash 专用：百分比数值 / CPU内存文字 / 上传下载 各自独立槽位
+let COL_DASH_VAL = col565(79, 140, 255)
+let COL_DASH_LBL = col565(158, 160, 164)
+let COL_DASH_NET = col565(158, 160, 164)
+let COL_DASH_BARBG = col565(44, 46, 50)
 
-function hexTo565(hex: string): number {
-  const v = parseInt(hex.replace('#', ''), 16)
-  if (Number.isNaN(v)) return COL_DASH_ACC
+/** 每布局配色默认表（唯一事实源；与固件 fnfo20.ino 的 UI_COLOR_KEYS 同构，
+ * 由 source_data_app/fpk/tools/check_ui_colors.py 校验防漂移） */
+export const UI_COLOR_DEFAULTS: Record<string, Record<string, string>> = {
+  default: { bg: '#0C0C0C', text: '#FFFFFF', line: '#949494' },
+  card: { head: '#1C54BB', foot: '#2E2E2E', text: '#FFFFFF', mid: '#FFFFFF', div: '#D8D8D8', label: '#66686C', cpu: '#1C9854', mem: '#E6781E' },
+  bars: { head: '#1C54BB', foot: '#2E2E2E', text: '#FFFFFF', mid: '#FFFFFF', track: '#DEDEDE', label: '#66686C', cpu: '#1C9854', membar: '#0F6CBD', temp: '#303030', net: '#66686C' },
+  dash: { bg: '#000000', accent: '#4F8CFF', value: '#4F8CFF', label: '#9EA0A4', net: '#9EA0A4', time: '#8C8E94', name: '#FAFAFA', track: '#2C2E32' },
+}
+
+export type TftColorsOverride = Record<string, string>
+
+// 布局键名 → 模块颜色变量赋值器（与固件 UI_COLOR_KEYS 同构）
+const PALETTE_APPLIERS: Record<string, Record<string, (v: number) => void>> = {
+  default: { bg: v => { COL_BG = v }, text: v => { COL_WHITE = v }, line: v => { COL_GREY = v } },
+  card: {
+    head: v => { COL_HEADBG = v }, foot: v => { COL_FOOTBG = v },
+    text: v => { COL_CARD_TXT = v }, mid: v => { COL_CARD_MID = v },
+    div: v => { COL_DIV = v }, label: v => { COL_LABEL = v },
+    cpu: v => { COL_CPU = v }, mem: v => { COL_MEM = v },
+  },
+  bars: {
+    head: v => { COL_HEADBG = v }, foot: v => { COL_FOOTBG = v },
+    text: v => { COL_BARS_TXT = v }, mid: v => { COL_BARS_MID = v },
+    track: v => { COL_TRACK = v }, label: v => { COL_LABEL = v },
+    cpu: v => { COL_CPU = v }, membar: v => { COL_MEM_BAR = v },
+    temp: v => { COL_DARKTXT = v }, net: v => { COL_BARS_NET = v },
+  },
+  dash: {
+    bg: v => { COL_DASH_BG = v }, accent: v => { COL_DASH_ACC = v },
+    value: v => { COL_DASH_VAL = v }, label: v => { COL_DASH_LBL = v }, net: v => { COL_DASH_NET = v },
+    time: v => { COL_DASH_TIM = v }, name: v => { COL_DASH_WHT = v }, track: v => { COL_DASH_BARBG = v },
+  },
+}
+
+// 每帧把当前布局的全部槽位写成 默认 ← colorsOverride（dash 的 accent 还接受旧 accentOverride），
+// 未覆盖槽位天然回默认——与固件「先恢复默认再叠加」语义一致
+function applyPalette(uiType: string, accentOverride?: string, colorsOverride?: TftColorsOverride): void {
+  const defs = UI_COLOR_DEFAULTS[uiType]
+  const appliers = PALETTE_APPLIERS[uiType]
+  for (const key of Object.keys(appliers)) {
+    let hex = defs[key]
+    const override = colorsOverride?.[key]
+    if (override !== undefined) hex = override
+    else if (uiType === 'dash' && key === 'accent' && accentOverride) hex = accentOverride
+    const v = hexTo565orNull(hex)
+    if (v !== null) appliers[key](v)
+  }
+}
+
+function hexTo565orNull(hex: string): number | null {
+  if (!/^#[0-9A-Fa-f]{6}$/.test(hex)) return null
+  const v = parseInt(hex.slice(1), 16)
   return col565((v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff)
 }
 
@@ -507,9 +567,9 @@ function drawCardData(c: TftCanvas, st: SimState): void {
   c.fillScreen(COL_BG)
   c.fillRect(0, 0, 160, 24, COL_HEADBG)
   c.setFont('u8g2_font_10x20_tf')
-  printInkCenter(c, st.ip, 0, 160, 0, 24, COL_WHITE)
+  printInkCenter(c, st.ip, 0, 160, 0, 24, COL_CARD_TXT)
 
-  c.fillRect(0, 24, 160, 35, COL_WHITE)
+  c.fillRect(0, 24, 160, 35, COL_CARD_MID)
   c.drawFastVLine(80, 29, 25, COL_DIV)
   c.setFont('u8g2_font_wqy14_t_gb2312a')
   printInkLeft(c, 'CPU', 8, 24, 35, COL_LABEL)
@@ -520,7 +580,7 @@ function drawCardData(c: TftCanvas, st: SimState): void {
 
   c.fillRect(0, 59, 160, 21, COL_FOOTBG)
   c.setFont('u8g2_font_wqy14_t_gb2312a')
-  drawFooterSplit(c, st.devName, st.upStr, 60, 15, 6, 153, COL_WHITE)
+  drawFooterSplit(c, st.devName, st.upStr, 60, 15, 6, 153, COL_CARD_TXT)
 }
 
 function drawClassicData(c: TftCanvas, st: SimState): void {
@@ -545,9 +605,9 @@ function drawBarsData(c: TftCanvas, st: SimState): void {
 
   c.fillRect(0, 0, 160, 16, COL_HEADBG)
   c.setFont('u8g2_font_9x15B_tf')
-  printInkCenter(c, st.ip, 0, 160, 0, 16, COL_WHITE)
+  printInkCenter(c, st.ip, 0, 160, 0, 16, COL_BARS_TXT)
 
-  c.fillRect(0, 16, 160, 49, COL_WHITE)
+  c.fillRect(0, 16, 160, 49, COL_BARS_MID)
 
   c.setFont('u8g2_font_wqy12_t_gb2312a')
   printInkLeft(c, 'CPU', 4, 16, 16, COL_LABEL)
@@ -581,20 +641,20 @@ function drawBarsData(c: TftCanvas, st: SimState): void {
   const gC = 3
   const totalW = 5 + gA + rxB.w + gB + 5 + gC + txB.w
   let x = 155 - totalW + 1
-  drawArrow(c, x, 52, true, COL_LABEL)
+  drawArrow(c, x, 52, true, COL_BARS_NET)
   x += 5 + gA
-  printInkLeft(c, rxS, x, 48, 17, COL_LABEL)
+  printInkLeft(c, rxS, x, 48, 17, COL_BARS_NET)
   x += rxB.w + gB
-  drawArrow(c, x, 52, false, COL_LABEL)
+  drawArrow(c, x, 52, false, COL_BARS_NET)
   x += 5 + gC
-  printInkLeft(c, txS, x, 48, 17, COL_LABEL)
+  printInkLeft(c, txS, x, 48, 17, COL_BARS_NET)
 
   c.fillRect(0, 65, 160, 15, COL_FOOTBG)
   c.setFont('u8g2_font_wqy12_t_gb2312a')
-  drawFooterSplit(c, st.devName, st.upStr, 65, 13, 6, 153, COL_WHITE)
+  drawFooterSplit(c, st.devName, st.upStr, 65, 13, 6, 153, COL_BARS_TXT)
 }
 
-function drawDashData(c: TftCanvas, st: SimState, accColor: number): void {
+function drawDashData(c: TftCanvas, st: SimState): void {
   c.fillScreen(COL_DASH_BG)
   let timeStr = ''
   if (st.tsSec > 0) {
@@ -612,20 +672,20 @@ function drawDashData(c: TftCanvas, st: SimState, accColor: number): void {
   if (timeStr) printInkRight(c, timeStr, 155, 0, 14, COL_DASH_TIM)
 
   c.setFont('u8g2_font_wqy12_t_gb2312a')
-  printInkLeft(c, 'CPU', 4, 17, 14, COL_DASH_SUB)
+  printInkLeft(c, 'CPU', 4, 17, 14, COL_DASH_LBL)
   c.setFont('u8g2_font_7x13B_tf')
-  printInkRight(c, st.cpuS, 155, 17, 14, accColor)
+  printInkRight(c, st.cpuS, 155, 17, 14, COL_DASH_VAL)
   c.fillRect(4, 32, 152, 6, COL_DASH_BARBG)
   let w = Math.max(0, Math.min(152, Math.trunc((152 * st.cpuVal) / 100 + 0.5)))
-  if (w > 0) c.fillRect(4, 32, w, 6, accColor)
+  if (w > 0) c.fillRect(4, 32, w, 6, COL_DASH_ACC)
 
   c.setFont('u8g2_font_wqy12_t_gb2312a')
-  printInkLeft(c, '内存', 4, 41, 14, COL_DASH_SUB)
+  printInkLeft(c, '内存', 4, 41, 14, COL_DASH_LBL)
   c.setFont('u8g2_font_7x13B_tf')
-  printInkRight(c, st.memS, 155, 41, 14, accColor)
+  printInkRight(c, st.memS, 155, 41, 14, COL_DASH_VAL)
   c.fillRect(4, 56, 152, 6, COL_DASH_BARBG)
   w = Math.max(0, Math.min(152, Math.trunc((152 * st.memVal) / 100 + 0.5)))
-  if (w > 0) c.fillRect(4, 56, w, 6, accColor)
+  if (w > 0) c.fillRect(4, 56, w, 6, COL_DASH_ACC)
 
   c.setFont('u8g2_font_6x13B_tf')
   const rxS = fmtRate(st.rxBps)
@@ -645,30 +705,31 @@ function drawDashData(c: TftCanvas, st: SimState, accColor: number): void {
     ipB = measureInk(c, st.ip)
     ipLeftInk = 155 - ipB.w + 1
   }
-  c.setTextColor(COL_DASH_SUB)
+  c.setTextColor(COL_DASH_NET)
   let x = 4
-  drawArrow(c, x, 66, true, COL_DASH_SUB)
+  drawArrow(c, x, 66, true, COL_DASH_NET)
   x += 5 + gA
   c.setFont('u8g2_font_6x13B_tf')
-  printInkLeft(c, rxS, x, 64, 12, COL_DASH_SUB)
+  printInkLeft(c, rxS, x, 64, 12, COL_DASH_NET)
   x += rxB.w + gB
-  drawArrow(c, x, 66, false, COL_DASH_SUB)
+  drawArrow(c, x, 66, false, COL_DASH_NET)
   x += 5 + gC
-  printInkLeft(c, txS, x, 64, 12, COL_DASH_SUB)
+  printInkLeft(c, txS, x, 64, 12, COL_DASH_NET)
   c.setFont(ipFont)
   printInkRight(c, st.ip, 155, 64, 12, COL_DASH_WHT)
 }
 
 /** 计算当前输入在真机上应显示的 160×80 RGB565 像素帧 */
-export function renderTftFrame(input: TftInput, accentOverride?: string): Uint16Array {
+export function renderTftFrame(input: TftInput, accentOverride?: string, colorsOverride?: TftColorsOverride): Uint16Array {
   preloadTftFonts()
   const st = buildState(input)
   const c = new TftCanvas()
   const u = input.uiType
   const uiType = u === 'default' || u === 'bars' || u === 'dash' ? u : 'card'
+  applyPalette(uiType, accentOverride, colorsOverride)
   if (uiType === 'default') drawClassicData(c, st)
   else if (uiType === 'bars') drawBarsData(c, st)
-  else if (uiType === 'dash') drawDashData(c, st, accentOverride ? hexTo565(accentOverride) : COL_DASH_ACC)
+  else if (uiType === 'dash') drawDashData(c, st)
   else drawCardData(c, st)
   return c.buf
 }
@@ -678,7 +739,7 @@ let offscreenCtx: CanvasRenderingContext2D | null = null
 let offscreenImg: ImageData | null = null
 
 /** 将像素帧画到目标 canvas（最近邻无插值放大，浏览器显示的就是这 160×80 像素本身） */
-export function drawTftFrameToCanvas(target: HTMLCanvasElement, input: TftInput, accentOverride?: string): void {
+export function drawTftFrameToCanvas(target: HTMLCanvasElement, input: TftInput, accentOverride?: string, colorsOverride?: TftColorsOverride): void {
   if (!offscreenCanvas || !offscreenCtx || !offscreenImg) {
     offscreenCanvas = document.createElement('canvas')
     offscreenCanvas.width = W
@@ -687,7 +748,7 @@ export function drawTftFrameToCanvas(target: HTMLCanvasElement, input: TftInput,
     offscreenImg = new ImageData(W, H)
   }
   if (!offscreenCtx || !offscreenImg || !offscreenCanvas) return
-  const buf = renderTftFrame(input, accentOverride)
+  const buf = renderTftFrame(input, accentOverride, colorsOverride)
   const data = offscreenImg.data
   for (let i = 0; i < buf.length; i++) {
     const v = buf[i]
