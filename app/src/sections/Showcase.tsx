@@ -11,11 +11,11 @@ const PHOTOS: LightboxPhoto[] = [
 ]
 
 const VARIANTS: { key: CaseVariantKey; name: string; desc: string; img: string }[] = [
-  { key: 'A', name: '极简框架', desc: '只保留框架与前面板，结构最简', img: '/images/variant_A.webp' },
-  { key: 'B', name: '全包', desc: '四周完整包覆的一体外观', img: '/images/variant_B.webp' },
-  { key: 'C', name: '复古', desc: '复古造型，致敬经典家用电脑', img: '/images/variant_C.webp' },
-  { key: 'D1', name: '内嵌小电视', desc: 'D1 内嵌天线与圆角饰圈浮雕，外廓沿用 A', img: '/images/variant_D1.webp' },
-  { key: 'D2', name: '外伸小电视', desc: 'D2 顶边外伸短粗 V 天线，剪影更鲜明', img: '/images/variant_D2.webp' },
+  { key: 'A', name: '极简框架', desc: '纯平圆角前面板 + 四角沉孔，干净利落', img: '/images/variant_A.webp' },
+  { key: 'B', name: '全包', desc: '下沉式圆角屏框 + 浅雕 Fnfo，正面更有层次', img: '/images/variant_B.webp' },
+  { key: 'C', name: '复古', desc: '凸起复古屏框 + 7 道前置格栅，家电感强', img: '/images/variant_C.webp' },
+  { key: 'D1', name: '内嵌小电视', desc: '内嵌 V 天线 + 圆角电视饰圈，保持 A 外廓', img: '/images/variant_D1.webp' },
+  { key: 'D2', name: '外伸小电视', desc: '顶边外伸短粗 V 天线，小电视剪影最鲜明', img: '/images/variant_D2.webp' },
 ]
 
 export default function Showcase() {
@@ -87,12 +87,12 @@ export default function Showcase() {
                       : 'border-border hover:shadow-fluent-card'
                   }`}
                 >
-                  <span className="relative block bg-[#f7f8fa] p-3">
+                  <span className="relative block aspect-square bg-[#f7f8fa] p-2 sm:p-3">
                     <img
                       src={v.img}
                       alt={`${v.name}外壳正面渲染图`}
                       loading="lazy"
-                      className="mx-auto h-36 object-contain transition-transform duration-300 group-hover:scale-[1.04]"
+                      className="mx-auto h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
                     />
                     <span
                       className={`absolute left-2 top-2 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold ${
