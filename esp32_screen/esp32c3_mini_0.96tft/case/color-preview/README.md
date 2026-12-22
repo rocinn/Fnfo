@@ -19,3 +19,15 @@ python build_data.py
 ```
 
 脚本按装配关系把三个 STL 变换到同一坐标系、量化内嵌进 `index.html`,无需再手动改页面。
+
+> 说明：上面的 `index.html` 是早期 `case/stl/` 三件套基础配色页。官网 A/B/C/D1/D2 五款外壳使用下面的按款式独立分包数据。
+
+## 更新官网五款变体几何
+
+官网款式切换使用 `variants/A_shape_only`、`B_full`、`C_retro`、`D1_tv`、`D2_tv` 的 STL。修改模型或重新导出后，在本目录运行：
+
+```
+python build_variants_data.py
+```
+
+脚本会生成 `app/src/lib/caseVariantsData.ts` 加载器和 `app/src/lib/caseVariants/{A,B,C,D1,D2}.ts` 独立数据文件。D1/D2 的 `stl/` 仍只包含三件打印件；分色预览使用的饰圈辅助层取自各版 `render/display_shim_trim.stl`（由 `python ../variants/build_d_variants.py` 生成），不会混作第四件打印件。

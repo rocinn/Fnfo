@@ -3,6 +3,7 @@ outer_l = 40;
 base_w = 45;
 box_h = 42;
 base_t = 6.3;
+top_t = 3.15;   // 顶板厚度（stl-v1.1.0 起减半，原 6.3；左右前上螺丝坑由角部加厚块承载，坑位不变）
 floor_z = base_t;
 
 shrink_y = 1;
@@ -112,8 +113,12 @@ difference() {
                 cube([boss_w, boss_d, boss_h]);
             translate([outer_l - boss_w, front_y - boss_d, boss_z0])
                 cube([boss_w, boss_d, boss_h]);
-            translate([0, 0, box_h - base_t])
-                cube([outer_l, front_y, base_t]);
+            translate([0, 0, box_h - top_t])
+                cube([outer_l, front_y, top_t]);
+            // 前上角加厚块（保留原顶板厚度）：顶板减薄后仍完整包络左右前上螺丝坑
+            for (x = [pit_edge, outer_l - pit_edge])
+                translate([x - 3, front_y - 5, box_h - base_t])
+                    cube([6, 5, base_t]);
         }
         end_chamfer_clip();
     }
@@ -128,13 +133,13 @@ difference() {
             cylinder(h = bpit_depth + 0.01, d = bpit_dia);
 
     // 内侧顶面防伪凹刻：自内表面向上刻入，拆开从内仰视可读
-    translate([outer_l / 2, front_y / 2, box_h - base_t - 0.01])
+    translate([outer_l / 2, front_y / 2, box_h - top_t - 0.01])
         linear_extrude(sign_depth + 0.02)
             mirror([1, 0, 0])
                 text(sign_text, size = sign_size, halign = "center", valign = "center");
 
     // 版本内刻：内侧顶面，混盘打印时可区分 A/B/C 零件
-    translate([outer_l / 2 + 12, front_y / 2, box_h - base_t - 0.01])
+    translate([outer_l / 2 + 12, front_y / 2, box_h - top_t - 0.01])
         linear_extrude(sign_depth + 0.02)
             mirror([1, 0, 0])
                 text("B", size = sign_size, halign = "center", valign = "center");

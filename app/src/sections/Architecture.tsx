@@ -39,7 +39,7 @@ export default function Architecture() {
 
   return (
     <section aria-label="工作原理" className="border-t border-border bg-card/50">
-      <div ref={ref} className="reveal mx-auto max-w-6xl px-4 py-14 sm:px-6">
+      <div ref={ref} className="reveal mx-auto max-w-6xl px-4 py-7 sm:px-6">
         <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">一条数据线的事</h2>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
           从系统状态到屏幕像素只有两级：数据源每秒推送一行 JSON，ESP32 解析后上屏。

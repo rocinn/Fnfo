@@ -8,7 +8,7 @@ export default function Hero() {
   const rightRef = useReveal<HTMLDivElement>()
 
   return (
-    <section id="top" className="relative overflow-hidden pt-14">
+    <section id="top" className="relative overflow-hidden pt-7">
       {/* 背景：Fluent 蓝柔光 + 细网格 */}
       <div
         aria-hidden
@@ -29,7 +29,7 @@ export default function Hero() {
         }}
       />
 
-      <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-14 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:pb-28 lg:pt-24">
+      <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-10 pt-7 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:pb-14 lg:pt-12">
         <div ref={leftRef} className="reveal min-w-0">
           <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-fluent-card">
             <span className="inline-block h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />

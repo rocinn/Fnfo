@@ -1,0 +1,8 @@
+{
+  "name": "fnfo-d-tv-concept-preview",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "node serve.mjs"
+  }
+}

@@ -38,7 +38,7 @@ export default function Protocol() {
 
   return (
     <section id="protocol" className="scroll-mt-14">
-      <div ref={ref} className="reveal mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
+      <div ref={ref} className="reveal mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
         <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
           加密与开放协议
         </h2>

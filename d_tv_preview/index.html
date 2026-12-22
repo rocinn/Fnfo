@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="FNFO 外壳 D 版小电视前面板设计预研：基于 A 版底座与上盖的三维、正视工程图与打印可行性对照。">
+  <title>D 版小电视前面板 · 设计预研</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">
+    {"imports":{"three":"./vendor/three.module.min.js"}}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#overview" aria-label="回到 D 版小电视预研总览">
+        <svg class="brand-icon" viewBox="0 0 40 40" aria-hidden="true">
+          <path d="M14 12L10 4M26 12l4-8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+          <rect x="4" y="11" width="32" height="25" rx="8" fill="#23ADE5"/>
+          <rect x="8" y="15" width="24" height="17" rx="5" fill="#F7FCFF"/>
+          <rect x="13" y="19" width="3" height="6" rx="1.5" fill="#172A40"/>
+          <rect x="24" y="19" width="3" height="6" rx="1.5" fill="#172A40"/>
+          <circle cx="11" cy="26" r="2" fill="#FB7299"/><circle cx="29" cy="26" r="2" fill="#FB7299"/>
+        </svg>
+        <span><strong>FNFO</strong><small>FORM LAB / D</small></span>
+      </a>
+      <nav class="topnav" aria-label="页面导航">
+        <a href="#overview">3D 预研</a>
+        <a href="#blueprint">正视工程图</a>
+        <a href="#engineering">结构与打印</a>
+      </nav>
+      <div class="pre-tag"><span class="status-dot"></span>D1 / D2 已正式收录</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap" id="overview">
+      <div class="hero-copy">
+        <p class="eyebrow">CASE VARIANT D · FRONT PANEL RESEARCH</p>
+        <h1>基于 A，做一台<br><span class="hero-accent">有表情的小电视。</span></h1>
+        <p class="hero-lead">底座与上盖沿用 A，屏幕阶梯窗和全部安装坐标不动。把改动集中在 3.2 mm 前面板：圆润电视框、V 形天线、短脚浮雕，以及一层不用 AMS 也能完成的分色顶面。</p>
+      </div>
+      <div class="hero-metrics" aria-label="关键设计指标">
+        <div><strong>40 × 42</strong><span>核心贴合面 mm</span></div>
+        <div><strong>1.60 mm</strong><span>最大正面浮雕</span></div>
+        <div><strong>0 改动</strong><span>A 底座 / 上盖</span></div>
+      </div>
+    </section>
+
+    <section class="wrap workbench-section" aria-label="三维方案工作台">
+      <div class="mode-tabs" role="group" aria-label="外壳方案切换">
+        <button type="button" class="mode-tab" data-mode="a" aria-pressed="false">
+          <span class="mode-letter">A</span>
+          <span><strong>A · 原版基准</strong><small>对照组 · 哑光黑平板</small></span>
+        </button>
+        <button type="button" class="mode-tab is-active" data-mode="relief" aria-pressed="true">
+          <span class="mode-letter">D1</span>
+          <span><strong>D1 · 内嵌小电视</strong><small>推荐首打 · 外廓保持 40×42</small></span>
+          <em>推荐</em>
+        </button>
+        <button type="button" class="mode-tab" data-mode="ears" aria-pressed="false">
+          <span class="mode-letter">D2</span>
+          <span><strong>D2 · 外伸天线</strong><small>轮廓更鲜明 · 顶边 +4 mm</small></span>
+        </button>
+      </div>
+
+      <div class="workbench">
+        <div class="stage-panel">
+          <div class="stage-hud stage-hud-top">
+            <div>
+              <span class="stage-kicker" id="stageKicker">D1 · RELIEF TV</span>
+              <strong id="stageTitle">内嵌小电视</strong>
+            </div>
+            <div class="stage-badges"><span>OpenSCAD 实网格</span><span>拖拽旋转 · 滚轮缩放</span></div>
+          </div>
+
+          <div class="canvas-host" id="canvasHost">
+            <div class="axis-gizmo" aria-hidden="true">
+              <span class="axis-z">Z</span><span class="axis-y">Y</span><span class="axis-x">X</span>
+            </div>
+            <div class="stage-loading" id="stageLoading"><span class="spinner"></span><p>正在装配 A 底座与 D 预研面板…</p></div>
+            <div class="stage-fallback" id="stageFallback" hidden>
+              <img id="fallbackImage" src="./assets/fallback-d1.png" alt="当前方案的三维后备渲染">
+              <p>当前浏览器未启用 WebGL，已切换静态渲染图；正视工程图仍可交互。</p>
+            </div>
+            <div class="stage-dims" id="stageDims">
+              <span class="dim-chip" id="dimChipW">宽 40.0 mm</span>
+              <span class="dim-chip" id="dimChipScreen">视窗 25.5 × 14.1</span>
+              <span class="dim-chip" id="dimChipH">核心高 42.0 mm</span>
+            </div>
+          </div>
+
+          <div class="stage-toolbar" aria-label="三维视角与显示控制">
+            <div class="view-presets" role="group" aria-label="视角预设">
+              <button type="button" class="is-active" data-view="iso" aria-pressed="true">透视</button>
+              <button type="button" data-view="front" aria-pressed="false">正视</button>
+              <button type="button" data-view="side" aria-pressed="false">侧视</button>
+              <button type="button" data-view="back" aria-pressed="false">背面</button>
+              <button type="button" id="resetView">重置</button>
+            </div>
+            <div class="stage-toggles">
+              <label class="check-pill"><input type="checkbox" id="explodeToggle"><span>分解</span></label>
+              <label class="check-pill"><input type="checkbox" id="stageDimsToggle" checked><span>标签</span></label>
+              <label class="check-pill"><input type="checkbox" id="autoRotateToggle"><span>旋转</span></label>
+            </div>
+          </div>
+          <div class="stage-footnote"><span id="envelopeText">含浮雕包络 40 × 49.6 × 42 mm</span><span id="meshStats">STL 网格加载中</span></div>
+        </div>
+
+        <aside class="control-rail" aria-label="外观与结构参数">
+          <section class="control-block">
+            <div class="control-heading"><h2>配色预演</h2><span id="schemeHint">一体打印 · 顶面换色</span></div>
+            <div class="scheme-grid" role="group" aria-label="配色预设">
+              <button type="button" class="scheme-btn is-active" data-scheme="cyan" aria-pressed="true">
+                <span class="swatch-trio" style="--s1:#23ADE5;--s2:#F7FBFF;--s3:#FB7299"></span><span>经典蓝青</span>
+              </button>
+              <button type="button" class="scheme-btn" data-scheme="pink" aria-pressed="false">
+                <span class="swatch-trio" style="--s1:#FB7299;--s2:#FFF8FA;--s3:#23ADE5"></span><span>品牌粉</span>
+              </button>
+              <button type="button" class="scheme-btn" data-scheme="night" aria-pressed="false">
+                <span class="swatch-trio" style="--s1:#202632;--s2:#FB7299;--s3:#23ADE5"></span><span>暗夜霓虹</span>
+              </button>
+              <button type="button" class="scheme-btn" data-scheme="cream" aria-pressed="false">
+                <span class="swatch-trio" style="--s1:#F3EFE6;--s2:#E76F51;--s3:#DED5C4"></span><span>奶油复古</span>
+              </button>
+            </div>
+            <p class="control-note" id="schemeNote">白机身 + 蓝青电视面 + 白色饰圈顶面，最接近经典小电视识别色。</p>
+            <div class="custom-colors">
+              <label><input type="color" id="colorCase" value="#ECE9E2" aria-label="机身颜色"><span>机身</span><code id="colorCaseHex">#ECE9E2</code></label>
+              <label><input type="color" id="colorBody" value="#23ADE5" aria-label="面板颜色"><span>面板</span><code id="colorBodyHex">#23ADE5</code></label>
+              <label><input type="color" id="colorTrim" value="#F7FBFF" aria-label="饰圈颜色"><span>饰圈</span><code id="colorTrimHex">#F7FBFF</code></label>
+            </div>
+            <div class="mini-segment" role="group" aria-label="分色显示方式">
+              <button type="button" class="is-active" data-color-mode="multi" aria-pressed="true">分色效果</button>
+              <button type="button" data-color-mode="mono" aria-pressed="false">单色一体</button>
+            </div>
+          </section>
+
+          <section class="control-block">
+            <div class="control-heading"><h2>屏幕预览</h2><span>160 × 80 逻辑比例</span></div>
+            <div class="screen-control-row">
+              <canvas id="miniScreen" width="320" height="177" aria-label="屏幕画面预览"></canvas>
+              <div class="screen-buttons" role="group" aria-label="屏幕内容切换">
+                <button type="button" class="is-active" data-screen="face" aria-pressed="true">小电视表情</button>
+                <button type="button" data-screen="system" aria-pressed="false">fnOS 状态</button>
+                <button type="button" data-screen="danmaku" aria-pressed="false">弹幕氛围</button>
+              </div>
+            </div>
+            <button type="button" class="subtle-button blink-button" id="blinkButton">让它眨眼一次</button>
+          </section>
+
+          <section class="control-block">
+            <div class="control-heading"><h2>结构检查</h2><span id="structureTag">D1 参数组</span></div>
+            <label class="switch-row">
+              <span><strong>正面螺丝沉孔</strong><small>⌀4.0 × 1.2 mm · 仅外观验证，默认关</small></span>
+              <input type="checkbox" id="cboreToggle" role="switch">
+            </label>
+            <label class="switch-row">
+              <span><strong>半透机身看内腔</strong><small>观察上盖/底座与浮雕、孔位关系</small></span>
+              <input type="checkbox" id="xrayToggle" role="switch">
+            </label>
+            <div class="live-specs" id="liveSpecs">
+              <div><span>贴合外廓</span><strong id="specOutline">40 × 42 mm</strong></div>
+              <div><span>锁孔形态</span><strong id="specHoles">4 × ⌀2.3 直孔</strong></div>
+              <div><span>天线处理</span><strong id="specAntenna">内嵌浮雕 · 不越界</strong></div>
+              <div><span>底座 / 上盖</span><strong>A 原件直接沿用</strong></div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <section class="wrap compare-section" aria-labelledby="compareTitle">
+      <div class="section-heading compact">
+        <div><p class="eyebrow">THREE WAYS TO READ THE FACE</p><h2 id="compareTitle">三种前面板，一眼对照</h2></div>
+        <p>A 是结构基准；D1 把识别符号留在板内；D2 牺牲一点顶部包络换更强的天线轮廓。</p>
+      </div>
+      <div class="compare-grid">
+        <article class="compare-card" data-compare-card="a">
+          <div class="mini-front" data-mini-front="a"></div>
+          <div class="compare-body">
+            <div class="compare-title"><h3>A · 原版基准</h3><span>40 × 48 × 42</span></div>
+            <p>40 × 42 R4 平板 + 居中偏上的横向屏幕窗。中性百搭，但角色感弱。</p>
+            <button type="button" class="text-button" data-jump-mode="a">载入上方 3D 对照 <span aria-hidden="true">→</span></button>
+          </div>
+        </article>
+        <article class="compare-card is-current" data-compare-card="relief">
+          <div class="mini-front" data-mini-front="relief"></div>
+          <div class="compare-body">
+            <div class="compare-title"><h3>D1 · 内嵌小电视</h3><span>推荐首打</span></div>
+            <p>V 天线收在 42 mm 顶边内；外框、脚垫与饰圈形成小电视正面，不改 A 盒体。</p>
+            <button type="button" class="text-button" data-jump-mode="relief">载入上方 3D 对照 <span aria-hidden="true">→</span></button>
+          </div>
+        </article>
+        <article class="compare-card" data-compare-card="ears">
+          <div class="mini-front" data-mini-front="ears"></div>
+          <div class="compare-body">
+            <div class="compare-title"><h3>D2 · 外伸天线</h3><span>顶边 +4.0</span></div>
+            <p>短粗 V 天线越过顶边 4 mm，剪影一眼是电视；总高变 46 mm，需接受“小耳朵”。</p>
+            <button type="button" class="text-button" data-jump-mode="ears">载入上方 3D 对照 <span aria-hidden="true">→</span></button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="blueprint-section" id="blueprint">
+      <div class="wrap">
+        <div class="section-heading">
+          <div><p class="eyebrow">ORTHOGRAPHIC FRONT · LOCAL XY</p><h2>正视工程图与孔位避让</h2></div>
+          <div class="blueprint-actions">
+            <button type="button" class="outline-button is-active" id="blueDimToggle" aria-pressed="true">尺寸线</button>
+            <button type="button" class="outline-button is-active" id="zoneToggle" aria-pressed="true">孔位 / 禁区</button>
+            <button type="button" class="primary-button" id="downloadSvg">下载当前正视 SVG</button>
+          </div>
+        </div>
+        <div class="blueprint-layout">
+          <div class="drawing-card">
+            <div class="drawing-topbar"><span id="drawingCode">FNFO-D1-FP · REV P0</span><span>单位：mm · 正视（X 向右，Y 局部向上）</span></div>
+            <div id="blueprintMount" class="blueprint-mount"></div>
+            <div class="drawing-legend">
+              <span><i class="legend-swatch legend-body"></i>面板本体</span>
+              <span><i class="legend-swatch legend-trim"></i>顶面分色层</span>
+              <span><i class="legend-swatch legend-zone"></i>螺丝/背部坑位参考区</span>
+              <span>点击图中部件或右侧条目查看说明</span>
+            </div>
+          </div>
+          <div class="inspector-panel">
+            <p class="eyebrow">FEATURE INSPECTOR</p>
+            <div id="featureButtons" class="feature-list" role="group" aria-label="前面板特征选择">
+              <button type="button" class="is-active" data-feature="frame" aria-pressed="true"><span>1</span>小电视圆角框</button>
+              <button type="button" data-feature="antenna" aria-pressed="false"><span>2</span>V 形天线</button>
+              <button type="button" data-feature="chin" aria-pressed="false"><span>3</span>下巴细节与短脚</button>
+              <button type="button" data-feature="screen" aria-pressed="false"><span>4</span>屏幕阶梯窗</button>
+              <button type="button" data-feature="screw" aria-pressed="false"><span>5</span>四角合壳锁孔</button>
+            </div>
+            <div class="feature-detail" aria-live="polite">
+              <span class="feature-tag" id="featureTag">外观主特征</span>
+              <h3 id="featureTitle">小电视圆角框</h3>
+              <p id="featureDesc"></p>
+              <dl id="featureSpecs" class="spec-dl"></dl>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap engineering-section" id="engineering">
+      <div class="section-heading">
+        <div><p class="eyebrow">MANUFACTURING & ASSEMBLY NOTES</p><h2>基于 A 的结构边界，与打样前要看的事</h2></div>
+        <span class="research-pill">预研判断 · 未经实物试打</span>
+      </div>
+
+      <div class="engineering-top">
+        <article class="section-diagram-card">
+          <div class="card-heading"><h3>为什么保留 40 × 42 背板，而不是直接把方板四角切掉？</h3><span>Y–Z 剖面示意</span></div>
+          <svg class="section-svg" viewBox="0 0 680 320" role="img" aria-label="前面板厚度与浮雕方向剖面示意图">
+            <defs>
+              <pattern id="gridSmall" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#DCE2EA" stroke-width="1"/></pattern>
+            </defs>
+            <rect width="680" height="320" fill="url(#gridSmall)"/>
+            <!-- 底座与上盖在剖面方向的包络 -->
+            <rect x="92" y="42" width="356" height="25" rx="4" fill="#DDE3EC" stroke="#64748B"/>
+            <rect x="92" y="252" width="362" height="34" rx="3" fill="#DDE3EC" stroke="#64748B"/>
+            <text x="112" y="59" class="svg-note">A 上盖顶板（前缘到 Y=44.8）</text>
+            <text x="112" y="274" class="svg-note">A 底座（前端到 Y=45.0）</text>
+            <!-- 前面板本体 -->
+            <rect x="448" y="42" width="25.6" height="244" fill="#D8F2FA" stroke="#177A98" stroke-width="2"/>
+            <!-- 屏幕开口与屏幕 -->
+            <rect x="443" y="111" width="40" height="90" fill="#F7FAFC"/>
+            <rect x="459" y="116" width="10" height="80" fill="#172A40"/>
+            <text x="482" y="153" class="svg-note">屏幕视窗贯通</text>
+            <!-- 正面浮雕 -->
+            <rect id="sectionReliefRect" x="473.6" y="82" width="12.8" height="22" fill="#FB7299" opacity="0.92"/>
+            <rect id="sectionReliefRect2" x="473.6" y="208" width="12.8" height="22" fill="#FB7299" opacity="0.92"/>
+            <!-- 外伸天线在顶边上方的示意位置 -->
+            <rect id="sectionEarBlock" x="448" y="12" width="25.6" height="30" rx="5" fill="#23ADE5" opacity="0.28" stroke="#23ADE5" stroke-dasharray="4 3" style="display:none"/>
+            <g id="sectionEarLabel" style="display:none"><text x="492" y="23" class="svg-callout-text">D2 天线升至 Z=46</text><path d="M490 25L472 25" stroke="#147A96"/></g>
+            <!-- 基准线 -->
+            <line x1="448" y1="28" x2="448" y2="298" stroke="#177A98" stroke-dasharray="5 4"/>
+            <line x1="486" y1="28" x2="486" y2="298" stroke="#FB7299" stroke-dasharray="5 4"/>
+            <text x="435" y="312" class="svg-dim-text">Y=48.0</text>
+            <text x="474" y="312" class="svg-dim-text">含浮雕</text>
+            <text x="82" y="26" class="svg-dim-text">背面 Y=0</text>
+            <text x="40" y="158" class="svg-dim-text">上</text>
+            <path d="M48 176V92M43 102l5-10 5 10" stroke="#475569" fill="none"/>
+            <!-- 内部背坑 -->
+            <rect x="434" y="91" width="14.4" height="12" fill="#FFF3D6" stroke="#D99418"/>
+            <text x="306" y="99" class="svg-note">背部元件坑 1.8 深</text>
+          </svg>
+          <div class="section-conclusion">
+            <p><strong>前面板与 A 壳体的关系：</strong>本体仍是 3.2 mm 厚，背面贴 Y=44.8、外表面在 Y=48.0；浮雕只向前（+Y）长到 Y=49.6。若直接切掉板角，A 上盖前缘和四角螺丝受力路径都会裸露。</p>
+            <p><strong>更彻底的“整机就是小电视”路线：</strong>需要下一步同步改上盖与底座的前上角轮廓。本轮遵循“主要集中在前面板”，先验证 D1/D2 的识别度。</p>
+          </div>
+        </article>
+
+        <article class="print-card">
+          <div class="card-heading"><h3>单喷头也能做的两层分色</h3><span>0.2 mm 层高示例</span></div>
+          <div class="layer-stack" aria-label="打印高度分层示意">
+            <div class="layer accent-layer"><strong>第 23–24 层 · 换强调色</strong><span>打印高度 4.40 → 4.80 mm · 厚 0.40 mm</span></div>
+            <div class="layer body-layer"><strong>第 21–22 层 · 面板色</strong><span>小电视机身浮雕 + 主体天线到 4.40 mm</span></div>
+            <div class="layer core-layer"><strong>第 1–20 层 · 面板色</strong><span>3.2 mm 背板与 A 原孔位 · 背面外框贴床</span></div>
+          </div>
+          <ol class="print-steps">
+            <li><strong>朝向：</strong>在切片软件中旋转，使背面外框贴床、正面浮雕朝上。所有天线与短脚都在 XY 平面生长，无需支撑。</li>
+            <li><strong>换色：</strong>首层与层高均 0.2 mm 时，在第 23 层开始前暂停换色（Z≈4.4 mm）。饰圈顶面与两根天线的浅色帽会同层变色。</li>
+            <li><strong>预览差异：</strong>网页把整圈饰圈按强调色显示；实体换色只染最上面 0.4 mm，侧面下半圈仍是面板色，正面视角几乎看不出差别。</li>
+          </ol>
+          <div class="download-row">
+            <a class="primary-button download-link" href="./stl/D_print_relief_concept.stl" download>下载 D1 一体预研 STL</a>
+            <a class="outline-button download-link" href="./concept/D_display_shim_concept.scad" download>下载参数化 SCAD</a>
+          </div>
+          <p class="tiny-warning">仅供外观与首层装配试打；文件位于独立预研目录，不是正式发行版 STL。</p>
+        </article>
+      </div>
+
+      <div class="risk-table-wrap">
+        <table class="risk-table">
+          <thead><tr><th>检查项</th><th>当前预研设计</th><th>风险判断</th><th>首打验证方法</th></tr></thead>
+          <tbody>
+            <tr><td data-th="检查项"><strong>天线强度</strong></td><td data-th="当前设计">D1 杆宽 1.9 mm；D2 杆宽 2.16 mm，外伸全板厚并与面板一体成形</td><td data-th="风险判断"><span class="risk low">D1 低</span> <span class="risk mid">D2 中低</span></td><td data-th="首打验证">PETG 或 PLA、3 层壁；D2 不做细长针，拿取机身时避免捏天线。</td></tr>
+            <tr><td data-th="检查项"><strong>螺丝沉孔副作用</strong></td><td data-th="当前设计">可选 ⌀4.0 × 1.2；孔心仍为 (3/37, 4.15/37.85)，通孔 ⌀2.3 不变</td><td data-th="风险判断"><span class="risk mid">需复核</span></td><td data-th="首打验证">沉孔让 M2×8 螺丝座向腔内移 1.2 mm，尾端也更深入内腔；确认不碰屏幕线/板边。因此默认关闭。</td></tr>
+            <tr><td data-th="检查项"><strong>背部元件坑避让</strong></td><td data-th="当前设计">A 的 18.9 × 5 × 1.8 背坑、4 × ⌀1.8×深1 屏幕圆坑原样保留</td><td data-th="风险判断"><span class="risk low">已建模避让</span></td><td data-th="首打验证">天线根部在厚度方向与背坑仍有完整实体连接；装屏后用原 4 颗 M2×3 固定。</td></tr>
+            <tr><td data-th="检查项"><strong>小底座重心</strong></td><td data-th="当前设计">两只脚垫只做正面浮雕，不延伸到局部 y&lt;0（整机 Z&lt;0）</td><td data-th="风险判断"><span class="risk low">低</span></td><td data-th="首打验证">支承 footprint 完全沿用 A；D2 只增加顶部高度，不把支承点挪出底板。</td></tr>
+            <tr><td data-th="检查项"><strong>外观与标识边界</strong></td><td data-th="当前设计">“小电视 + V 天线”造型语言，不在面板上额外浮雕官方字标</td><td data-th="风险判断"><span class="risk mid">概念性质</span></td><td data-th="首打验证">这是内部造型预研、非官方联名产品；若后续公开量产或售卖，需另行评估外观与商标授权。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="next-step-banner">
+        <div><span class="next-badge">建议首打顺序</span><strong>先打 D1 · 内嵌天线 · 无沉孔 · 一体换色版</strong><p>一块面板即可验证：A 壳体合拢、原屏幕孔位、1.6 mm 浮雕手感、第 23 层换色，以及屏幕小电视表情的实际观感。确认后再决定是否值得试 D2 外伸天线。</p></div>
+        <button type="button" class="primary-button" id="applyRecommended">应用推荐预研组合</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p>尺寸依据：仓库 <code>A_shape_only</code> 的 <code>display_shim.scad</code>、<code>assembly.scad</code> 与 <code>case/README.md</code>。所有 D 概念网格均由本目录内独立 SCAD 生成。</p>
+      <p>D1/D2 已正式收录于 <code>case/variants/D1_tv</code> 与 <code>D2_tv</code>（版本线 stl-v1.2.0）；本页保留为参数与换色预研工具。与 bilibili 官方无关联，3D 引擎使用 Three.js（MIT）。</p>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

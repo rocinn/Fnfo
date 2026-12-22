@@ -50,7 +50,7 @@ export default function Faq() {
 
   return (
     <section id="faq" className="scroll-mt-14">
-      <div ref={ref} className="reveal mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
+      <div ref={ref} className="reveal mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
         <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">常见问题</h2>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
           烧录、接线、排障的完整说明在仓库 README，这里收录最高频的几条。

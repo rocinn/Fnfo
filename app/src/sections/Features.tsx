@@ -49,7 +49,7 @@ const FEATURES = [
   {
     icon: Printer,
     title: '3D 打印外壳',
-    desc: 'OpenSCAD 参数化三件套（盖子 / 底板 / 前面板），STL 直接打印，附 360° 配色预览。',
+    desc: 'OpenSCAD 参数化三件套（盖子 / 底板 / 前面板），STL 直接打印，附 360° 配色预览。装配螺丝：屏幕 M2×3 沉头（头径 4）×4、外壳 M2×8 自攻 ×6。',
   },
 ]
 
@@ -58,7 +58,7 @@ export default function Features() {
 
   return (
     <section id="features" className="scroll-mt-14">
-      <div ref={ref} className="reveal mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
+      <div ref={ref} className="reveal mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
         <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
           小屏幕，全套工程
         </h2>

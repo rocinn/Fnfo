@@ -14,6 +14,8 @@ const VARIANTS: { key: CaseVariantKey; name: string; desc: string; img: string }
   { key: 'A', name: '极简框架', desc: '只保留框架与前面板，结构最简', img: '/images/variant_A.webp' },
   { key: 'B', name: '全包', desc: '四周完整包覆的一体外观', img: '/images/variant_B.webp' },
   { key: 'C', name: '复古', desc: '复古造型，致敬经典家用电脑', img: '/images/variant_C.webp' },
+  { key: 'D1', name: '内嵌小电视', desc: 'D1 内嵌天线与圆角饰圈浮雕，外廓沿用 A', img: '/images/variant_D1.webp' },
+  { key: 'D2', name: '外伸小电视', desc: 'D2 顶边外伸短粗 V 天线，剪影更鲜明', img: '/images/variant_D2.webp' },
 ]
 
 export default function Showcase() {
@@ -24,7 +26,7 @@ export default function Showcase() {
 
   return (
     <section id="showcase" className="scroll-mt-14 bg-card/50">
-      <div ref={ref} className="reveal mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
+      <div ref={ref} className="reveal mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
         <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">实物与外壳</h2>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
           巴掌大的开发板加一块拇指大的彩屏，装进打印外壳就是桌面常驻的状态仪表。
@@ -68,9 +70,9 @@ export default function Showcase() {
           onIndexChange={setLightboxIndex}
         />
 
-        {/* 款式选择：A/B/C 变体卡片，选中后下方 360° 预览同步切换 */}
+        {/* 款式选择：A/B/C/D1/D2 变体卡片，选中后下方 360° 预览同步切换 */}
         <div className="mt-4 overflow-hidden rounded-xl border border-border bg-card shadow-fluent-card">
-          <div className="grid gap-3 p-4 sm:grid-cols-3" role="group" aria-label="外壳款式">
+          <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-5" role="group" aria-label="外壳款式">
             {VARIANTS.map((v) => {
               const active = v.key === variant
               return (
@@ -93,7 +95,7 @@ export default function Showcase() {
                       className="mx-auto h-36 object-contain transition-transform duration-300 group-hover:scale-[1.04]"
                     />
                     <span
-                      className={`absolute left-2 top-2 flex h-5 w-5 items-center justify-center rounded-full text-xs font-semibold ${
+                      className={`absolute left-2 top-2 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold ${
                         active ? 'bg-primary text-primary-foreground' : 'bg-black/50 text-white'
                       }`}
                       aria-hidden

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useUiType } from '@/lib/screenLayout'
 import { Loader2, RotateCcw, RotateCw } from 'lucide-react'
 import { CASE_DATA } from '@/lib/caseData'
 import type { CaseVariantKey } from '@/lib/caseVariantsData'
@@ -6,19 +7,25 @@ import type { CaseVariantKey } from '@/lib/caseVariantsData'
 /** 配色方案（复刻 case/color-preview）：盖子 / 垫板·前面板 / 底面板 + 屏幕点缀色 */
 const SCHEMES = [
   { name: '熊猫白', tag: '白壳 + 黑面板，经典熊猫配色，屏幕视觉最聚焦',
-    cover: ['云朵白', '#ECE9E2'], face: ['哑光黑', '#26262A'], base: ['云朵白', '#ECE9E2'], accent: '#4F8CFF' },
+    cover: ['云朵白', '#ECE9E2'], face: ['哑光黑', '#26262A'], base: ['云朵白', '#ECE9E2'], accent: '#4F8CFF', trim: '#ECE9E2' },
   { name: '暗夜黑', tag: '全黑一体，沉稳低调，和桌面设备放一起最不显眼',
-    cover: ['石墨黑', '#2B2B30'], face: ['纯黑', '#1B1B1F'], base: ['炭灰', '#3A3A41'], accent: '#37C8EC' },
+    cover: ['石墨黑', '#2B2B30'], face: ['纯黑', '#1B1B1F'], base: ['炭灰', '#3A3A41'], accent: '#37C8EC', trim: '#37C8EC' },
   { name: '复古主机', tag: '米黄壳 + 橙面板，致敬 80 年代家用电脑的桌搭复古味',
-    cover: ['米黄', '#D8C9A8'], face: ['暖橙', '#E86A28'], base: ['深咖', '#57493B'], accent: '#FFB03A' },
+    cover: ['米黄', '#D8C9A8'], face: ['暖橙', '#E86A28'], base: ['深咖', '#57493B'], accent: '#FFB03A', trim: '#FFB03A' },
   { name: '石墨橙', tag: '灰色主体 + 橙色底座点缀，工业实用风',
-    cover: ['石墨灰', '#494D54'], face: ['浅云灰', '#C9CCD1'], base: ['活力橙', '#F26B21'], accent: '#FF7A2F' },
+    cover: ['石墨灰', '#494D54'], face: ['浅云灰', '#C9CCD1'], base: ['活力橙', '#F26B21'], accent: '#FF7A2F', trim: '#FF7A2F' },
   { name: '薄荷白', tag: '白 + 薄荷绿，清爽的桌面小清新',
-    cover: ['珍珠白', '#F1F2EF'], face: ['薄荷绿', '#6FC7A4'], base: ['墨绿', '#27423C'], accent: '#4AD8A4' },
+    cover: ['珍珠白', '#F1F2EF'], face: ['薄荷绿', '#6FC7A4'], base: ['墨绿', '#27423C'], accent: '#4AD8A4', trim: '#4AD8A4' },
   { name: '雾蓝白', tag: '蓝白同色系渐层，冷静科技感',
-    cover: ['雾蓝', '#5F7E9E'], face: ['珍珠白', '#EFEFEA'], base: ['藏蓝', '#2E3F52'], accent: '#6FA8FF' },
+    cover: ['雾蓝', '#5F7E9E'], face: ['珍珠白', '#EFEFEA'], base: ['藏蓝', '#2E3F52'], accent: '#6FA8FF', trim: '#6FA8FF' },
+  { name: '小电视蓝', tag: '经典蓝青面板 + 白色饰圈顶面，D1/D2 小电视推荐配色',
+    cover: ['云朵白', '#ECE9E2'], face: ['小电视蓝', '#23ADE5'], base: ['云朵白', '#ECE9E2'], accent: '#23ADE5', trim: '#F7FBFF' },
+  { name: '小电视粉', tag: '品牌粉面板 + 白色饰圈顶面，D1/D2 小电视推荐配色',
+    cover: ['柔白', '#F1EFEA'], face: ['小电视粉', '#FB7299'], base: ['柔白', '#F1EFEA'], accent: '#FB7299', trim: '#FFF8FA' },
 ]
 const CUSTOM_INDEX = SCHEMES.length
+const TV_D1_SCHEME = SCHEMES.findIndex((s) => s.name === '小电视蓝')
+const TV_D2_SCHEME = SCHEMES.findIndex((s) => s.name === '小电视粉')
 const PART_LABELS = ['盖子', '垫板·前面板', '底面板'] as const
 
 /** 分解视图偏移（设备系：Z 向上，+Y 正面） */
@@ -49,7 +56,7 @@ async function loadTftSim(): Promise<TftSimModule> {
   return tftSimMod
 }
 
-/** 3D 屏幕贴图：与真机 dash 布局同一份像素渲染（160×80 像素缓冲最近邻放大，accent 联动外壳点缀色） */
+/** 3D 屏幕贴图：与真机同一份像素渲染（160×80 像素缓冲最近邻放大，accent 联动外壳点缀色；布局随 Hero 1/2/3/4 切换） */
 const CASE_DEMO_SCREEN = {
   ip: '192.168.1.6',
   name: 'fnos',
@@ -64,13 +71,13 @@ const CASE_DEMO_SCREEN = {
   online: true,
 }
 
-function drawScreen(c: CanvasRenderingContext2D, accent: string) {
+function drawScreen(c: CanvasRenderingContext2D, accent: string, uiType: import('@/lib/screenLayout').UiType) {
   if (!tftSimMod) {
     c.fillStyle = '#000000'
     c.fillRect(0, 0, c.canvas.width, c.canvas.height)
     return
   }
-  tftSimMod.drawTftFrameToCanvas(c.canvas as HTMLCanvasElement, CASE_DEMO_SCREEN, accent)
+  tftSimMod.drawTftFrameToCanvas(c.canvas as HTMLCanvasElement, { ...CASE_DEMO_SCREEN, uiType }, accent)
 }
 
 type Status = 'idle' | 'loading' | 'ready' | 'fallback'
@@ -84,6 +91,8 @@ type ThreeBundle = {
   groups: Record<PartKey, import('three').Group>
   meshes: Record<PartKey, import('three').Mesh>
   mats: Record<PartKey, import('three').MeshLambertMaterial>
+  trimMesh: import('three').Mesh
+  trimMat: import('three').MeshLambertMaterial
   scrCtx: CanvasRenderingContext2D
   scrTex: import('three').CanvasTexture
   glow: import('three').PointLight
@@ -103,8 +112,11 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [status, setStatus] = useState<Status>('idle')
   const [scheme, setScheme] = useState(2)
-  const [custom, setCustom] = useState({ cover: '#ECE9E2', face: '#26262A', base: '#ECE9E2', accent: '#4F8CFF' })
+  const [custom, setCustom] = useState({ cover: '#ECE9E2', face: '#26262A', base: '#ECE9E2', accent: '#4F8CFF', trim: '#F7FBFF' })
   const [explode, setExplode] = useState(false)
+  const uiType = useUiType()
+  const uiTypeRef = useRef(uiType)
+  uiTypeRef.current = uiType
   const [autoRotate, setAutoRotate] = useState(
     () => typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
   )
@@ -123,6 +135,8 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
   const variantRef = useRef<CaseVariantKey>(variant)
   const appliedVariantRef = useRef<CaseVariantKey | null>(null)
   const swapTokenRef = useRef(0)
+  const prevVariantRef = useRef<CaseVariantKey>(variant)
+  const nonTvSchemeRef = useRef(2)
 
   schemeRef.current = scheme
   customRef.current = custom
@@ -137,9 +151,10 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
     appliedVariantRef.current = key
     try {
       const mod = await import('@/lib/caseVariantsData')
+      const variantMod = await mod.loadCaseVariant(key)
       const t = threeRef.current
       if (!t || token !== swapTokenRef.current) return
-      const data = mod.CASE_VARIANTS[key]
+      const data = variantMod.DATA
       for (const k of PART_KEYS) {
         const geo = new t.THREE.BufferGeometry()
         geo.setAttribute('position', new t.THREE.BufferAttribute(decodeGeom(data[k]), 3))
@@ -147,6 +162,18 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
         t.meshes[k].geometry.dispose()
         t.meshes[k].geometry = geo
         t.disposables.push(geo)
+      }
+      const trimB64 = data['trim']
+      if (trimB64) {
+        const trimGeo = new t.THREE.BufferGeometry()
+        trimGeo.setAttribute('position', new t.THREE.BufferAttribute(decodeGeom(trimB64), 3))
+        trimGeo.computeVertexNormals()
+        t.trimMesh.geometry.dispose()
+        t.trimMesh.geometry = trimGeo
+        t.trimMesh.visible = true
+        t.disposables.push(trimGeo)
+      } else {
+        t.trimMesh.visible = false
       }
       apiRef.current?.wake(400)
     } catch {
@@ -279,6 +306,14 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
           scene.add(g)
         }
 
+        // D1/D2 顶面饰圈预览辅助层（不是独立打印件；A/B/C 时隐藏）
+        const trimGeo = new THREE.BufferGeometry()
+        const trimMat = new THREE.MeshLambertMaterial({ color: 0xf7fbff })
+        const trimMesh = new THREE.Mesh(trimGeo, trimMat)
+        trimMesh.visible = false
+        groups.shim.add(trimMesh)
+        disposables.push(trimGeo, trimMat)
+
         // 模拟屏幕：垫板窗口后的 TFT 画面贴图 + 深色背板 + 屏幕辉光
         // （位置与尺寸复刻 case/color-preview：设备系窗口 X 8.2..31.8, Z 15.7..28.3, Y≈45.3）
         await loadTftSim()
@@ -287,7 +322,7 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
         scrCanvas.width = 480
         scrCanvas.height = 256
         const scrCtx = scrCanvas.getContext('2d')
-        if (scrCtx) drawScreen(scrCtx, customRef.current.accent)
+        if (scrCtx) drawScreen(scrCtx, customRef.current.accent, uiTypeRef.current)
         const scrTex = new THREE.CanvasTexture(scrCanvas)
         scrTex.colorSpace = THREE.SRGBColorSpace
         scrTex.anisotropy = 4
@@ -326,7 +361,7 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
 
         threeRef.current = {
           THREE,
-          renderer, scene, camera, controls, groups, meshes, mats,
+          renderer, scene, camera, controls, groups, meshes, mats, trimMesh, trimMat,
           scrCtx: scrCtx as CanvasRenderingContext2D,
           scrTex, glow,
           zAxis: new THREE.Vector3(0, 0, 1),
@@ -449,35 +484,58 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
     apiRef.current?.wake(1500)
   }, [explode])
 
+  /** Hero 布局切换联动：重绘 3D 屏贴图（与首屏 1/2/3/4 同步） */
+  useEffect(() => {
+    uiTypeRef.current = uiType
+    const t = threeRef.current
+    if (!t) return
+    drawScreen(t.scrCtx, customRef.current.accent, uiType)
+    t.scrTex.needsUpdate = true
+    apiRef.current?.wake(400)
+  }, [uiType])
+
   /** 应用配色方案（0-5 预设 / 6 自定义）：换色 + 重绘屏幕 + 辉光，全部即时生效 */
   const applyScheme = (idx: number) => {
     const t = threeRef.current
     setScheme(idx)
     if (!t) return
 
-    let colors: { cover: string; face: string; base: string; accent: string }
+    let colors: { cover: string; face: string; base: string; accent: string; trim: string }
     if (idx === CUSTOM_INDEX) {
       if (!customDirtyRef.current && schemeRef.current !== CUSTOM_INDEX && SCHEMES[schemeRef.current]) {
         const ps = SCHEMES[schemeRef.current]
-        customRef.current = { cover: ps.cover[1], face: ps.face[1], base: ps.base[1], accent: ps.accent }
+        customRef.current = { cover: ps.cover[1], face: ps.face[1], base: ps.base[1], accent: ps.accent, trim: ps.trim }
         setCustom(customRef.current)
       }
       colors = customRef.current
     } else {
       const s = SCHEMES[idx]
-      colors = { cover: s.cover[1], face: s.face[1], base: s.base[1], accent: s.accent }
+      colors = { cover: s.cover[1], face: s.face[1], base: s.base[1], accent: s.accent, trim: s.trim }
     }
 
     t.mats.cover.color.set(colors.cover)
     t.mats.shim.color.set(colors.face)
     t.mats.base.color.set(colors.base)
-    drawScreen(t.scrCtx, colors.accent)
+    t.trimMat.color.set(colors.trim)
+    drawScreen(t.scrCtx, colors.accent, uiTypeRef.current)
     t.scrTex.needsUpdate = true
     t.glow.color.set(colors.accent)
     apiRef.current?.wake(400)
   }
 
-  const onCustomPart = (part: 'cover' | 'face' | 'base' | 'accent', value: string) => {
+  // 选中 D1/D2 时自动落到各自推荐配色；回到 A/B/C 时恢复进入小电视前的配色
+  useEffect(() => {
+    const prev = prevVariantRef.current
+    prevVariantRef.current = variant
+    const prevTv = prev === 'D1' || prev === 'D2'
+    const nextTv = variant === 'D1' || variant === 'D2'
+    if (!prevTv && nextTv) nonTvSchemeRef.current = schemeRef.current
+    if (variant === 'D1') applyScheme(TV_D1_SCHEME)
+    else if (variant === 'D2') applyScheme(TV_D2_SCHEME)
+    else if (prevTv) applyScheme(nonTvSchemeRef.current)
+  }, [variant])
+
+  const onCustomPart = (part: 'cover' | 'face' | 'base' | 'accent' | 'trim', value: string) => {
     customDirtyRef.current = true
     const next = { ...customRef.current, [part]: value }
     customRef.current = next
@@ -488,8 +546,9 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
         if (part === 'cover') t.mats.cover.color.set(value)
         else if (part === 'face') t.mats.shim.color.set(value)
         else if (part === 'base') t.mats.base.color.set(value)
+        else if (part === 'trim') t.trimMat.color.set(value)
         else {
-          drawScreen(t.scrCtx, value)
+          drawScreen(t.scrCtx, value, uiTypeRef.current)
           t.scrTex.needsUpdate = true
           t.glow.color.set(value)
         }
@@ -604,6 +663,18 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
                 />
               </label>
             ))}
+            {(variant === 'D1' || variant === 'D2') && (
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                饰圈顶面
+                <input
+                  type="color"
+                  value={custom.trim}
+                  onChange={(e) => onCustomPart('trim', e.target.value)}
+                  className="h-6 w-7 cursor-pointer rounded border border-border bg-card p-0.5"
+                  aria-label="饰圈顶面颜色"
+                />
+              </label>
+            )}
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
               屏幕点缀
               <input
@@ -629,6 +700,12 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
                   <code className="font-mono-num text-[11px]">{c[1]}</code>
                 </span>
               ))}
+              {(variant === 'D1' || variant === 'D2') && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-3.5 w-3.5 rounded border border-black/10" style={{ backgroundColor: activeScheme.trim }} aria-hidden />
+                  饰圈顶面 <code className="font-mono-num text-[11px]">{activeScheme.trim}</code>
+                </span>
+              )}
             </span>
           )
         )}

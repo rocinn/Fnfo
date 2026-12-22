@@ -1,6 +1,6 @@
-import { Package, MonitorDown, CircuitBoard, Tag, FileTerminal, FlaskConical, ArrowUpRight, Printer } from 'lucide-react'
+import { Package, MonitorDown, CircuitBoard, Tag, FileTerminal, FlaskConical, ArrowUpRight, Printer, Palette } from 'lucide-react'
 import { useReveal } from '@/hooks/useReveal'
-import { APP_VERSION, FW_VERSION, STL_VERSION, RELEASES_URL, STL_RELEASES_URL, REPO_URL } from '@/config'
+import { APP_VERSION, FW_VERSION, STL_VERSION, RELEASES_URL, STL_RELEASES_URL, REPO_URL, MAKERWORLD_URL } from '@/config'
 
 const ARTIFACTS = [
   {
@@ -32,16 +32,22 @@ const ARTIFACTS = [
   },
   {
     icon: Printer,
-    name: '外壳 STL（A/B/C 三版）',
+    name: '外壳 STL（A/B/C/D1/D2）',
     version: `v${STL_VERSION}`,
     tag: 'stl-v' + STL_VERSION,
-    desc: '3D 打印三件套（底板 / 盖子 / 前面板），含隐藏式定位凸台与凹槽；推送标签仅作版本标记，无需 CI。',
+    desc: '五种外观三件套（底板 / 盖子 / 前面板）：A/B/C + 小电视 D1 内嵌天线、D2 外伸天线；含隐藏式定位凸台与凹槽。',
     href: STL_RELEASES_URL,
     primary: true,
   },
 ]
 
 const EXTRAS = [
+  {
+    icon: Palette,
+    name: 'MakerWorld 一键打印',
+    desc: '外壳已上架 MakerWorld：AMS 多色 / 单色打印配置开箱即打，免手动组装 STL。',
+    href: MAKERWORLD_URL,
+  },
   {
     icon: FileTerminal,
     name: 'systemd 独立桥接',
@@ -61,7 +67,7 @@ export default function Download() {
 
   return (
     <section id="download" className="scroll-mt-14 bg-card/50">
-      <div ref={ref} className="reveal mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
+      <div ref={ref} className="reveal mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
         <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">下载与部署</h2>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
           推送标签即自动构建并发布到 GitHub Release，无需任何额外配置。

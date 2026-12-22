@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { setUiType, useUiType, type UiType } from '@/lib/screenLayout'
 
 /** 模拟设备状态：随机游走，贴近真实 NAS 负载曲线 */
 interface SimState {
@@ -12,8 +13,6 @@ interface SimState {
   tx: number
   ts: number
 }
-
-type UiType = 'bars' | 'dash' | 'card' | 'default'
 
 type TftSimModule = typeof import('@/lib/tftSim')
 
@@ -56,7 +55,7 @@ export default function MiniScreen() {
     tx: 52400,
     ts: Math.floor(Date.now() / 1000),
   }))
-  const [uiType, setUiType] = useState<UiType>('bars')
+  const uiType = useUiType()
   const [simReady, setSimReady] = useState(false)
   const [lines, setLines] = useState<string[]>([])
   const feedRef = useRef<HTMLDivElement | null>(null)
