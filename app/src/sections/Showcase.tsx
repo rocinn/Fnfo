@@ -7,7 +7,6 @@ import type { CaseVariantKey } from '@/lib/caseVariantsData'
 const PHOTOS: LightboxPhoto[] = [
   { src: '/images/board.webp', alt: 'ESP32-C3 Super Mini 开发板', caption: 'ESP32-C3 Super Mini · 原生 USB + BLE' },
   { src: '/images/screen.webp', alt: '0.96 寸 ST7735S 彩色 TFT 屏幕', caption: '0.96″ ST7735S 彩屏 · 160×80 · SPI' },
-  { src: '/images/assembly_front.png', alt: '外壳三件套装配正面渲染图', caption: '外壳三件套 · OpenSCAD 参数化设计（正面装配）' },
 ]
 
 const VARIANTS: { key: CaseVariantKey; name: string; desc: string; img: string }[] = [
@@ -32,7 +31,7 @@ export default function Showcase() {
           巴掌大的开发板加一块拇指大的彩屏，装进打印外壳就是桌面常驻的状态仪表。
         </p>
 
-        <div className="mt-10 grid gap-4 sm:grid-cols-3">
+        <div className="mt-10 grid gap-4 sm:grid-cols-2">
           {PHOTOS.map((p, i) => (
             <figure
               key={p.src}
