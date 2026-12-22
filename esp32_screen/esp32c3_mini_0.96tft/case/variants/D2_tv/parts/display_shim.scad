@@ -51,6 +51,8 @@ hole_cy_bot = groove_cy - groove_w / 2 - hole_gap_y - hole_r;
 screw_dia = 2.3;
 screw_edge = 3;
 screw_y = 4.15;
+front_cbore_dia = 3.5;  // 与 B/C 一致：正面合壳螺丝沉孔
+front_cbore_depth = 1.2;
 
 // 小电视比例：围绕原屏幕中心 (20, 22)，屏幕穿透口不动
 body_l = 34.6;
@@ -203,9 +205,12 @@ module shim_cutouts() {
         translate([c[0], c[1], outer_h - hole_depth])
             cylinder(h = hole_depth + 0.01, r = hole_r);
 
-    // 四角合壳锁孔：保持 A 的 ⌀2.3 与中心 (3/37, 4.15/37.85)，不加沉孔
-    for (x = [screw_edge, outer_l - screw_edge], y = [screw_y, outer_w - screw_y])
+    // 四角合壳锁孔：中心 (3/37, 4.15/37.85) 不动，通孔 ⌀2.3 + 正面 ⌀3.5×深1.2 沉孔（与 B/C 一致）
+    for (x = [screw_edge, outer_l - screw_edge], y = [screw_y, outer_w - screw_y]) {
         translate([x, y, -2]) cylinder(h = outer_h + 2.02, d = screw_dia);
+        translate([x, y, -0.01])
+            cylinder(h = front_cbore_depth + 0.02, d = front_cbore_dia);
+    }
 
     // 下巴浅装饰槽 + 非贯通状态点，不打通屏幕背部空间
     capsule_cut_y = 11.3;

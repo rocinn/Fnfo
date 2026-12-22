@@ -323,7 +323,7 @@ runner 自带，无需自建）。
 - 五版外观方案位于 `case/variants/`：`A_shape_only`（只改 R4 圆角与端面倒角）、`B_full`（下沉屏幕框、胶囊通风槽、齐平螺丝与 fnOS 凹刻）、`C_retro`（参考 [TinyTV 2](https://tinytv.us/About/) 的复古圆角框与前置格栅）、`D1_tv`（小电视内嵌天线浮雕，外廓保持 40×42）、`D2_tv`（小电视外伸短粗 V 天线，顶边 +4 mm）；每版均含独立 OpenSCAD、三件打印 STL 与装配预览，五版并排图见 `case/variants/comparison.png`
 - 五版均已带**隐藏式定位结构**：盖子左右侧壁底边各一个朝下半圆凸台（r2 × 厚 1.5，靠屏幕侧），底板顶面对应半圆凹槽（r2.2 × 深 2.2，单边间隙 0.2）；槽外侧不开通，组装后外面看不到，扣合后不拧螺丝也不晃
 - 外壳独立版本线：当前 `stl-v1.2.0`，发布说明与版本策略见 [case/RELEASES.md](case/RELEASES.md)
-- B/C 前面板沉孔为 ⌀3.5×深 1.2，按 **M2×3 头径 4 沉头螺丝**预留（屏幕固定 ×4）；外壳合拢用 **M2×8 自攻螺丝**（×6，BOM 与装配步骤见 case/README.md）
+- 五版（A/B/C/D1/D2）前面板**四角合壳孔**均为 ⌀2.3 通孔 + 正面 ⌀3.5×深 1.2 沉孔（与 B/C 对齐）；屏幕固定孔是背面 4×⌀1.8×深 1 圆坑（M2×3），两组孔位不同。合壳统一用 **M2×8 自攻螺丝**（×6，BOM 与装配步骤见 case/README.md）
 - 配色与款式预览：官网外壳展示区可直接切换 A/B/C/D1/D2、360° 旋转、分解和换色（D1/D2 自动推荐蓝青/粉色 + 白色顶面饰圈）；`case/color-preview/index.html` 为早期 `case/stl/` 三件套装配预览
 - 改模型后：A/B/C 用 OpenSCAD 导出二进制 STL；D1/D2 可运行 `python case/variants/build_d_variants.py`。随后在 `case/color-preview/` 运行 `python build_variants_data.py` 刷新官网五款独立分包几何（旧 `case/stl/` 三件套预览仍用 `build_data.py`）
 

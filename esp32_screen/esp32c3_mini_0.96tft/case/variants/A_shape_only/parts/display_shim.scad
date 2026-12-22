@@ -1,4 +1,4 @@
-// A 版前面板：仅优化外轮廓，屏幕开口、元件坑和全部孔位保持原样
+// A 版前面板：优化外轮廓；四角合壳孔对齐 B/C 的 ⌀3.5×深1.2 正面沉孔，其余屏幕/背坑参数保持原样
 outer_l = 40;
 outer_w = 42;
 outer_h = 3.2;
@@ -40,6 +40,8 @@ hole_cy_bot = groove_cy - groove_w / 2 - hole_gap_y - hole_r;
 screw_dia = 2.3;
 screw_edge = 3;
 screw_y = 4.15;
+front_cbore_dia = 3.5;  // 与 B/C 一致：正面合壳螺丝沉孔
+front_cbore_depth = 1.2;
 
 corner_r = 4;
 edge_chamfer = 0.6;
@@ -95,9 +97,12 @@ difference() {
         translate([c[0], c[1], outer_h - hole_depth])
             cylinder(h = hole_depth + 0.01, r = hole_r);
 
-    for (x = [screw_edge, outer_l - screw_edge], y = [screw_y, outer_w - screw_y])
+    for (x = [screw_edge, outer_l - screw_edge], y = [screw_y, outer_w - screw_y]) {
         translate([x, y, -0.01])
             cylinder(h = outer_h + 0.02, d = screw_dia);
+        translate([x, y, -0.01])
+            cylinder(h = front_cbore_depth + 0.02, d = front_cbore_dia);
+    }
 
     // 背面（内侧）防伪凹刻：装配后藏于腔体内，从内侧正视可读
     translate([outer_l / 2, 4, outer_h - sign_depth - 0.01])
