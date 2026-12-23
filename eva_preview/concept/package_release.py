@@ -43,6 +43,13 @@ README_TEXT = """E · 紫绿撞色纯配色外壳 概念包（基于 A_shape_onl
   压环精确在 z=0 平面（0.75mm 宽）。若螺丝头径大于 3.5mm，可在 SCAD 把 front_cbore_dia 改为实测头径 + 0.2mm 后重导。
 - 屏幕固定：背面 4×⌀1.8×深 1.0mm 圆坑，用 4 颗 M2×3 自攻。25.5×14.1 视窗、背坑与右侧阶梯位置与 A 完全一致。
 
+三补充、现成多色 3MF 工程（zip 内 3mf/ 目录，Bambu Studio 原生引擎生成并实切片验证）
+- 3mf/E_eva_front_4color.3mf：仅四色前面板（1 紫 / 2 翠绿 / 3 浅灰 / 4 暖橙，4 槽，最推荐首打）。
+- 3mf/E_eva_fullset_4slot.3mf：三件套同盘单 4 槽版（底座上盖与侧条合并用 4 号炭黑槽，单台 4 槽 AMS 直接打）。
+- 3mf/E_eva_fullset_5color.3mf：三件套同盘五色完整版（1 紫 / 2 翠绿 / 3 浅灰 / 4 暖橙 / 5 炭黑，需 ≥5 槽或手动映射）。
+- 打开方式：Bambu Studio 选“打开项目”并选“加载项目配置”（不要选“仅导入模型几何”）。默认 P1S 0.4 + PLA + 0.2mm 层高 + 擦拭塔。
+  详细槽位、切片克数与注意事项见包内 3mf/README_3MF_打印说明.md 及 eva_preview/downloads/3mf/README_3MF_打印说明.md。
+
 四、界面配色与布局参考（仅一套，未在真机刷写）
 - 已删除旧版 P1（初号机面甲）、P2（使徒警报）及眨眼/暴走/内部电源倒计时控件；屏幕文字也去掉了 EVA / 01，只写 fnOS / SYS。
 - 只保留一套 160×80 战术数据屏配色参考：紫罗兰顶栏 + 白字 fnOS/SYS/时钟 + 翠绿 CPU 分段条 + 暖橙内存分段条 + IP 与 SYNC OK。
@@ -79,6 +86,8 @@ def main() -> None:
     for name in ("assembly.scad", "build_eva_concept.py", "verify_eva.py", "export_slices.py", "generate_screen_assets.py", "package_release.py"):
         files.append((ROOT / "concept" / name, f"concept/{name}"))
     files.append((ROOT / "firmware" / "ui_eva01_reference.h", "firmware/ui_eva01_reference.h"))
+    for name in ("E_eva_front_4color.3mf", "E_eva_fullset_4slot.3mf", "E_eva_fullset_5color.3mf", "plate_layout_preview.png", "README_3MF_打印说明.md"):
+        files.append((ROOT / "downloads" / "3mf" / name, f"3mf/{name}"))
 
     with zipfile.ZipFile(OUT, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         zf.writestr("README_打印说明.txt", README_TEXT)

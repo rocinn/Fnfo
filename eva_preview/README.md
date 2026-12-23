@@ -30,6 +30,7 @@ E 是仓库正式型号第 6 款（另有第 7 款 F 光之色带，互不影响
 - `stl/`：严格三件打印 STL（`esp32c3_base.stl`、`esp32c3_cover.stl`、`display_shim.stl`）。
 - `ams_parts/`：`body`（紫）、`trim`（翠绿）、`core`（浅灰）、`signal`（暖橙）四色 AMS 分件。
 - `render/`：`display_shim_trim.stl`、`display_shim_core.stl`、`display_shim_signal.stl` 三个分色预览辅助层（供官网查看器与 `assembly.scad` 使用，**不是额外打印件**）。
+- `3mf/`（正式目录 `E_eva/3mf/`，本工作台镜像在 `downloads/3mf/`）：三份经 Bambu Studio 原生引擎（02.09.02.65）生成回写并经 CLI 实切片验证（零警告）的多色工程——`E_eva_front_4color.3mf`（仅四色前面板，1 紫 / 2 翠绿 / 3 浅灰 / 4 暖橙）、`E_eva_fullset_4slot.3mf`（三件套单 4 槽版，侧条并入炭黑）、`E_eva_fullset_5color.3mf`（三件套五色完整版）。工作台页面下载区与 `downloads/E01_concept_pack.zip` 均已收录。
 
 ## 预览运行
 

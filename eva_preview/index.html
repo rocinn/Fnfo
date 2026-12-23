@@ -308,7 +308,7 @@
               <div class="ams-part" style="--part-c:#F59216"><strong>signal.stl</strong><span>暖橙小三角 ×2</span><code id="volSignal">—</code></div>
             </div>
             <ol class="print-steps">
-              <li><strong>普通 4 槽 AMS 正好够用：</strong>把 <code>variants/E_eva/ams_parts/</code>（或本包 <code>stl/parts/</code>）下 <code>body</code>、<code>trim</code>、<code>core</code>、<code>signal</code> 四个 STL 作为<strong>同一对象的多个零件</strong>一起导入并保持坐标（不要各自自动落床），依次指定<strong>紫罗兰、翠绿、浅灰、暖橙</strong>四槽。</li>
+              <li><strong>普通 4 槽 AMS 正好够用：</strong>可直接用下方现成的 <code>E_eva_front_4color.3mf</code> 多色工程（已绑定 1 紫 / 2 翠绿 / 3 浅灰 / 4 暖橙四槽与贴床姿态，Bambu Studio 里选<strong>“加载项目配置”</strong>打开，已过实切片验证）；手动导入则用 <code>ams_parts/</code> 下四个 STL 作为<strong>同一对象的多个零件</strong>一起导入并保持坐标（不要各自自动落床）。</li>
               <li><strong>体积互不重叠、顶面同高：</strong>四个分件体积相加与一体 <code>display_shim.stl</code> 的差为 <code id="volDeltaText">0.00000%</code>。所有色块顶面与紫面齐平在局部 z=-0.4（打印高度 Z=3.6mm），嵌件底部直接坐在背板实体上，无悬空换色层。</li>
               <li><strong>底座上盖与二选一原则：</strong>底座和上盖用炭黑/黑色料打印对应外壳黑框（也可直接沿用现有 A 白壳）。<code>stl/display_shim.stl</code> 是一体打印件，<strong>不要与 ams_parts 四件叠在一起打印</strong>。</li>
             </ol>
@@ -320,8 +320,13 @@
           </div>
 
           <div class="download-grid">
+            <a class="btn btn-primary" href="./downloads/3mf/E_eva_front_4color.3mf" download>下载多色 3MF（四色前面板 4 槽）</a>
             <a class="btn btn-primary" href="./stl/display_shim.stl" download>下载 E 一体前面板 STL</a>
-            <a class="btn btn-outline" href="./downloads/E01_concept_pack.zip" download>下载三件套 + AMS 分件包</a>
+            <a class="btn btn-outline" href="./downloads/E01_concept_pack.zip" download>下载三件套 + AMS + 3MF 包</a>
+            <a class="file-chip" href="./downloads/3mf/E_eva_fullset_4slot.3mf" download>整套 3MF · 单 4 槽黑壳版</a>
+            <a class="file-chip" href="./downloads/3mf/E_eva_fullset_5color.3mf" download>整套 3MF · 五色完整版</a>
+            <a class="file-chip" href="./downloads/3mf/README_3MF_打印说明.md" download>3MF 使用说明</a>
+            <a class="file-chip" href="./downloads/3mf/plate_layout_preview.png" target="_blank" rel="noopener">3MF 排布预览图</a>
             <a class="file-chip" href="./stl/esp32c3_base.stl" download>底座 STL（A 外部结构）</a>
             <a class="file-chip" href="./stl/esp32c3_cover.stl" download>上盖 STL（A 外部结构）</a>
             <a class="file-chip" href="./concept/parts/display_shim.scad" download>参数化 SCAD 源文件</a>

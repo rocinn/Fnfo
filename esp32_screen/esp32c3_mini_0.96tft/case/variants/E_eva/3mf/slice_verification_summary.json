@@ -1,0 +1,213 @@
+{
+  "bambu_cli_version": "02.09.02.65",
+  "printer_preset": "Bambu Lab P1S 0.4 nozzle",
+  "process_preset": "0.20mm Standard @BBL X1C (0.2mm 层高, PLA, 开启擦拭塔)",
+  "design": "E 纯配色平板 stl-v1.4.1（几何保持现状，未改动 STL）",
+  "configs": {
+    "front_4color": {
+      "filename": "E_eva_front_4color.3mf",
+      "size_kb": 147.7,
+      "palette": [
+        "#9659E3",
+        "#18C96B",
+        "#D2D5D8",
+        "#F59216"
+      ],
+      "objects_in_slice": 1,
+      "object_bboxes": [
+        {
+          "depth": 42.0,
+          "height": 3.5999999046325684,
+          "width": 40.0,
+          "x": 108.0,
+          "y": 107.0,
+          "z": -2.3162842754942403e-09
+        }
+      ],
+      "filaments": [
+        {
+          "filament_id": "GFA00",
+          "id": 1,
+          "main_used_g": 3.732722282409668,
+          "total_used_g": 5.383990287780762
+        },
+        {
+          "filament_id": "GFA00",
+          "id": 2,
+          "main_used_g": 0.029959026724100113,
+          "total_used_g": 0.8256037831306458
+        },
+        {
+          "filament_id": "GFA00",
+          "id": 3,
+          "main_used_g": 0.02942041866481304,
+          "total_used_g": 0.6902452111244202
+        },
+        {
+          "filament_id": "GFA00",
+          "id": 4,
+          "main_used_g": 0.003360329894348979,
+          "total_used_g": 0.40118271112442017
+        }
+      ],
+      "filament_changes": 6,
+      "warnings": "",
+      "gcode_filament_colour": [
+        "#9659E3",
+        "#18C96B",
+        "#D2D5D8",
+        "#F59216"
+      ]
+    },
+    "fullset_4slot": {
+      "filename": "E_eva_fullset_4slot.3mf",
+      "size_kb": 286.0,
+      "palette": [
+        "#9659E3",
+        "#18C96B",
+        "#F59216",
+        "#222226"
+      ],
+      "objects_in_slice": 3,
+      "object_bboxes": [
+        {
+          "depth": 45.0,
+          "height": 6.299990177154541,
+          "width": 40.0,
+          "x": 48.0,
+          "y": 152.5,
+          "z": 1.4227294897750653e-09
+        },
+        {
+          "depth": 44.80000305175781,
+          "height": 37.70000076293945,
+          "width": 40.0,
+          "x": 168.0,
+          "y": 152.6999969482422,
+          "z": 1.8530272427597083e-08
+        },
+        {
+          "depth": 42.0,
+          "height": 3.5999999046325684,
+          "width": 40.0,
+          "x": 108.0,
+          "y": 61.0,
+          "z": -2.3162842754942403e-09
+        }
+      ],
+      "filaments": [
+        {
+          "filament_id": "GFA00",
+          "id": 1,
+          "main_used_g": 3.637559652328491,
+          "total_used_g": 8.458439826965332
+        },
+        {
+          "filament_id": "GFA00",
+          "id": 2,
+          "main_used_g": 0.029959026724100113,
+          "total_used_g": 0.8256037831306458
+        },
+        {
+          "filament_id": "GFA00",
+          "id": 3,
+          "main_used_g": 0.003360329894348979,
+          "total_used_g": 0.40118271112442017
+        },
+        {
+          "filament_id": "GFA00",
+          "id": 4,
+          "main_used_g": 18.912235260009766,
+          "total_used_g": 22.640071868896484
+        }
+      ],
+      "filament_changes": 22,
+      "warnings": "",
+      "gcode_filament_colour": [
+        "#9659E3",
+        "#18C96B",
+        "#F59216",
+        "#222226"
+      ]
+    },
+    "fullset_5color": {
+      "filename": "E_eva_fullset_5color.3mf",
+      "size_kb": 286.1,
+      "palette": [
+        "#9659E3",
+        "#18C96B",
+        "#D2D5D8",
+        "#F59216",
+        "#222226"
+      ],
+      "objects_in_slice": 3,
+      "object_bboxes": [
+        {
+          "depth": 45.0,
+          "height": 6.299990177154541,
+          "width": 40.0,
+          "x": 48.0,
+          "y": 152.5,
+          "z": 1.4227294897750653e-09
+        },
+        {
+          "depth": 44.80000305175781,
+          "height": 37.70000076293945,
+          "width": 40.0,
+          "x": 168.0,
+          "y": 152.6999969482422,
+          "z": 1.8530272427597083e-08
+        },
+        {
+          "depth": 42.0,
+          "height": 3.5999999046325684,
+          "width": 40.0,
+          "x": 108.0,
+          "y": 61.0,
+          "z": -2.3162842754942403e-09
+        }
+      ],
+      "filaments": [
+        {
+          "filament_id": "GFA00",
+          "id": 1,
+          "main_used_g": 3.637559175491333,
+          "total_used_g": 8.705305099487305
+        },
+        {
+          "filament_id": "GFA00",
+          "id": 2,
+          "main_used_g": 0.029959026724100113,
+          "total_used_g": 0.8304970860481262
+        },
+        {
+          "filament_id": "GFA00",
+          "id": 3,
+          "main_used_g": 0.02942041866481304,
+          "total_used_g": 0.8299584984779358
+        },
+        {
+          "filament_id": "GFA00",
+          "id": 4,
+          "main_used_g": 0.003360329894348979,
+          "total_used_g": 0.4036293625831604
+        },
+        {
+          "filament_id": "GFA00",
+          "id": 5,
+          "main_used_g": 18.882814407348633,
+          "total_used_g": 22.700637817382812
+        }
+      ],
+      "filament_changes": 24,
+      "warnings": "",
+      "gcode_filament_colour": [
+        "#9659E3",
+        "#18C96B",
+        "#D2D5D8",
+        "#F59216",
+        "#222226"
+      ]
+    }
+  }
+}

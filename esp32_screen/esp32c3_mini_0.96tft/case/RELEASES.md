@@ -28,6 +28,7 @@ esp32_screen/esp32c3_mini_0.96tft/case/variants/
 - **AMS 四色或单色补色**：`ams_parts/` 为 `body`（紫）/ `trim`（翠绿）/ `core`（浅灰侧条）/ `signal`（暖橙）四个互不重叠分件（体积和与一体件差 `0.00000%`），普通 **4 槽 AMS** 正好直出、所有色块同高顶面免支撑且无需 Z 暂停；无 AMS 用户只打一体 `stl/display_shim.stl` 单色成形，也可顺 0.4 mm 沟槽框线笔涂补色。`render/` 下 `trim/core/signal` 三个辅助层仅供分色预览，不单独打印。
 - **界面只留一套配色参考，去掉 EVA/01 字样**：`eva_preview` 中 P1/P2 界面与眨眼/暴走/倒计时控件全部删除；`firmware/ui_eva01_reference.h` 为单一 `fnfo_eva_ui::drawEvaData(canvas, pal, data)`（紫罗兰顶栏白字 `fnOS`/`SYS`/时钟 + 翠绿 CPU 条 + 暖橙内存条 + IP 与 `SYNC OK`），仅作后续固件界面配色与布局参考。**正式固件逻辑与现有 160×80 界面布局未改动，未在真机刷写。**
 - **官网与查看器**：E 卡片改为「E · 紫绿撞色」（描述「紫罗兰面板 + 翠绿块、浅灰侧条与对角橙点（A 纯平平板）」）；`variant_E.webp`、E 三张预览图与 `variants/comparison.png` 的 E 槽及标签（改为 `E - EVA color scheme`）已重渲，其余六槽像素原样保留。查看器 E 使用 `trim`（翠绿角块）、`core`（浅灰侧条）、`signal`（点缀橙）三个预览层与对应取色器；F 的 `red/purple/dot` 与 `tiga_preview` 完全未动。
+- **配套多色 3MF 工程**：`E_eva/3mf/` 提供三份 Bambu Studio 原生引擎生成回写并经 CLI 实切片验证（零警告）的工程（几何与当前 `stl/`/`ams_parts/` 完全一致）：`E_eva_front_4color.3mf`（四色前面板，1 紫 / 2 翠绿 / 3 浅灰 / 4 暖橙四槽）、`E_eva_fullset_4slot.3mf`（三件套同盘单 4 槽版，侧条并入炭黑槽）、`E_eva_fullset_5color.3mf`（三件套五色完整版，侧条浅灰与黑壳各自独立槽位）。`eva_preview` 页面与概念 ZIP 同步提供下载。
 - **验证与边界**：`build_e_variant.py` 自检 `stl/` 严格三件、AMS 四件体积守恒（实测差 `0.00000%`）；`verify_eva.py` **18 项**几何与 A 一致性检查全部通过（含五个 STL 封闭流形、正面纯平零造型高度证明、色块数量与紫面板单连通体、背坑前壁厚 1.40 mm、视窗零遮挡、与 A 背板一致性）；参考头文件交叉编译 `-Werror` 通过，文本与 `tftSim` 像素比对 297 组 0 差异、排版矩阵 192 组零重叠；`ray_check.py` 七版全部通过。**尚未实物试打**，MakerWorld 在线打印配置未同步。本设计为纯色彩组合与几何色块排布演绎，非官方联名或授权商品，公开发售或量产前请自行评估知识产权风险。
 
 ## stl-v1.4.0（2026-12-23）
