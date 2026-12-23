@@ -15,6 +15,7 @@ const VARIANTS: { key: CaseVariantKey; name: string; desc: string; img: string }
   { key: 'C', name: '复古', desc: '凸起复古屏框 + 7 道前置格栅，家电感强', img: '/images/variant_C.webp' },
   { key: 'D1', name: '内嵌小电视', desc: '内嵌 V 天线 + 圆角电视饰圈，保持 A 外廓', img: '/images/variant_D1.webp' },
   { key: 'D2', name: '外伸小电视', desc: '顶边外伸短粗 V 天线，小电视剪影最鲜明', img: '/images/variant_D2.webp' },
+  { key: 'E', name: '初号机装甲', desc: '独角怒眉 + 紫绿拘束肩甲，四色浮雕收在 A 外廓', img: '/images/variant_E.webp' },
 ]
 
 export default function Showcase() {
@@ -69,9 +70,9 @@ export default function Showcase() {
           onIndexChange={setLightboxIndex}
         />
 
-        {/* 款式选择：A/B/C/D1/D2 变体卡片，选中后下方 360° 预览同步切换 */}
+        {/* 款式选择：A/B/C/D1/D2/E 变体卡片，选中后下方 360° 预览同步切换 */}
         <div className="mt-4 overflow-hidden rounded-xl border border-border bg-card shadow-fluent-card">
-          <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-5" role="group" aria-label="外壳款式">
+          <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3" role="group" aria-label="外壳款式">
             {VARIANTS.map((v) => {
               const active = v.key === variant
               return (

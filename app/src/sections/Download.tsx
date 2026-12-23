@@ -32,10 +32,10 @@ const ARTIFACTS = [
   },
   {
     icon: Printer,
-    name: '外壳 STL（A/B/C/D1/D2）',
+    name: '外壳 STL（A/B/C/D1/D2/E）',
     version: `v${STL_VERSION}`,
     tag: 'stl-v' + STL_VERSION,
-    desc: '五种外观三件套（底板 / 盖子 / 前面板）：A/B/C + 小电视 D1 内嵌天线、D2 外伸天线；含隐藏式定位凸台与凹槽。',
+    desc: '六种外观三件套（底板 / 盖子 / 前面板）：A/B/C + 小电视 D1/D2 + 初号机装甲 E；含隐藏式定位凸台与凹槽。',
     href: STL_RELEASES_URL,
     primary: true,
   },

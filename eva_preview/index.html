@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="基于 FNFO A 版外壳的 EVA 初号机拘束装甲概念设计：三维实网格预览、前面板分色结构、160×80 像素级战术屏主题与打印工程图。">
+  <meta name="theme-color" content="#17121f">
+  <title>E-01 初号机拘束装甲 · 基于 A 的外壳概念设计</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">
+    {"imports":{"three":"./vendor/three.module.min.js"}}
+  </script>
+</head>
+<body>
+  <div class="top-hazard" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#overview" aria-label="回到 E-01 初号机概念总览">
+        <svg class="brand-mark" viewBox="0 0 44 44" aria-hidden="true">
+          <path d="M20 3h4l3 17-5 4-5-4z" fill="currentColor" class="mark-horn"/>
+          <path d="M8 24l11-4v7l-9 6zM36 24l-11-4v7l9 6z" class="mark-lime"/>
+          <path d="M14 31h16l-8 10z" fill="currentColor" class="mark-body"/>
+        </svg>
+        <span class="brand-text"><strong>FNFO</strong><small>FORM LAB / E-01</small></span>
+      </a>
+      <nav class="topnav" aria-label="页面导航">
+        <a href="#workbench">3D 装甲台</a>
+        <a href="#blueprint">前面板工程图</a>
+        <a href="#screen-lab">TFT 战术屏</a>
+        <a href="#manufacture">打印与验证</a>
+      </nav>
+      <div class="top-status"><span class="pulse-dot" aria-hidden="true"></span>E 已收录 · 待试打</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap" id="overview">
+      <div class="hero-copy">
+        <p class="kicker">BASED ON A_SHAPE_ONLY · TEST TYPE ARMOR</p>
+        <h1>把 A 方盒，做成<br><span class="accent-lime">初号机拘束装甲。</span></h1>
+        <p class="hero-lead">屏幕变成下压怒眉的战术目镜，中央独角与双肩拘束器向上立起，绿色面颊收住两侧，橙色进气口与红色核心守在下巴下方。底座、上盖外部结构、屏幕视窗与全部锁孔沿用 A 原样——装甲全部长在原背板正面。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#workbench">进入 3D 装甲台
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+          <a class="btn btn-outline" href="./downloads/E01_concept_pack.zip" download>下载完整概念包 ZIP</a>
+          <a class="ref-link" href="https://www.goodsmile.com/en/product/59101" target="_blank" rel="noopener noreferrer">造型参考：GSC MODEROID 官图
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11L11 5M6 5h5v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+      </div>
+
+      <aside class="hero-dossier" aria-label="方案核心指标">
+        <div class="dossier-head">
+          <span class="dossier-code">EVA-01 / TEST TYPE</span>
+          <span class="verify-badge" id="heroVerifyBadge">几何校验读取中</span>
+        </div>
+        <div class="dossier-silhouette" id="heroMiniFront" aria-hidden="true"></div>
+        <div class="metric-grid">
+          <div><strong>0 改动</strong><span>A 底座 / 上盖外部</span></div>
+          <div><strong>40 × 42</strong><span>核心外廓 mm</span></div>
+          <div><strong>1.6 mm</strong><span>最大正面浮雕</span></div>
+        </div>
+        <p class="dossier-foot">含浮雕总包络 40 × 49.6 × 42 mm（与 D1 相同），独角与肩鳍不越过 A 顶边。</p>
+      </aside>
+    </section>
+
+    <section class="wrap workbench-section" id="workbench" aria-label="三维方案工作台">
+      <div class="mode-tabs" role="group" aria-label="外壳方案切换">
+        <button type="button" class="mode-tab is-active" data-variant="eva" aria-pressed="true">
+          <span class="mode-badge badge-eva">E-01</span>
+          <span><strong>E · 初号机拘束装甲</strong><small>正式型号 E（E_eva）· 本页含四色/AMS 与界面参考</small></span>
+        </button>
+        <button type="button" class="mode-tab" data-variant="a" aria-pressed="false">
+          <span class="mode-badge badge-a">A</span>
+          <span><strong>A · 原版基准</strong><small>对照组 · 哑光黑平板 + 原厂 fnOS 数据屏</small></span>
+        </button>
+      </div>
+
+      <div class="workbench">
+        <div class="stage-panel">
+          <div class="stage-hud">
+            <div>
+              <span class="stage-kicker" id="stageKicker">E-01 · TEST TYPE-01</span>
+              <strong id="stageTitle">初号机拘束装甲</strong>
+            </div>
+            <div class="stage-tags"><span>OpenSCAD 实网格</span><span>拖拽旋转 · 滚轮缩放</span></div>
+          </div>
+
+          <div class="canvas-host" id="canvasHost" tabindex="0" role="application" aria-label="可拖拽旋转的三维外壳预览，方向键旋转视角，加减号缩放">
+            <div class="stage-loading" id="stageLoading"><span class="spinner" aria-hidden="true"></span><p>正在装配 A 底座、上盖与 E-01 装甲网格…</p></div>
+            <div class="stage-fallback" id="stageFallback" hidden>
+              <img id="fallbackImage" src="./assets/fallback-e01.png" alt="E-01 初号机外壳三维静态渲染图">
+              <p>当前浏览器未启用 WebGL，已显示静态渲染图；下方工程蓝图仍可完整交互。</p>
+            </div>
+            <div class="stage-dims" id="stageDims">
+              <span class="dim-chip">核心 40 × 42 mm</span>
+              <span class="dim-chip">视窗 25.5 × 14.1</span>
+              <span class="dim-chip" id="dimReliefChip">浮雕 ≤ 1.6 mm</span>
+            </div>
+            <div class="stage-corner-note" aria-hidden="true">A 底座 + A 上盖 + E-01 前面板</div>
+          </div>
+
+          <div class="stage-toolbar" aria-label="三维视角与显示控制">
+            <div class="seg-group view-presets" role="group" aria-label="视角预设">
+              <button type="button" class="is-active" data-view="iso" aria-pressed="true">透视</button>
+              <button type="button" data-view="front" aria-pressed="false">正视</button>
+              <button type="button" data-view="side" aria-pressed="false">侧视</button>
+              <button type="button" data-view="back" aria-pressed="false">背面</button>
+              <button type="button" data-view="top" aria-pressed="false">顶视</button>
+            </div>
+            <div class="stage-toggles">
+              <label class="switch-pill"><input type="checkbox" id="autoRotateToggle"><span>旋转</span></label>
+              <label class="switch-pill"><input type="checkbox" id="dimsToggle" checked><span>标签</span></label>
+              <label class="switch-pill"><input type="checkbox" id="xrayToggle"><span>透视壳</span></label>
+              <button type="button" class="ghost-btn" id="resetViewBtn">重置视角</button>
+            </div>
+          </div>
+
+          <div class="explode-row">
+            <label for="explodeRange">分解距离</label>
+            <input type="range" id="explodeRange" min="0" max="30" step="1" value="0">
+            <output id="explodeVal" for="explodeRange">0 mm</output>
+            <button type="button" class="ghost-btn" id="explodeBtn" aria-pressed="false">一键分解</button>
+          </div>
+          <div class="stage-footnote"><span id="envelopeText">含浮雕包络 40 × 49.6 × 42 mm</span><span id="meshStats">STL 网格加载中</span></div>
+        </div>
+
+        <aside class="control-rail" aria-label="配色与屏幕控制">
+          <section class="control-block">
+            <div class="control-heading"><h2>配色与打印方式</h2><span id="schemeHint">AMS 四色预览</span></div>
+            <div class="mini-segment" role="group" aria-label="配色显示模式">
+              <button type="button" class="is-active" data-color-mode="ams" aria-pressed="true">AMS 四色</button>
+              <button type="button" data-color-mode="duo" aria-pressed="false">单喷头双色</button>
+              <button type="button" data-color-mode="mono" aria-pressed="false">单色浮雕</button>
+            </div>
+            <div class="scheme-grid" role="group" aria-label="配色预设">
+              <button type="button" class="scheme-btn is-active" data-scheme="classic" aria-pressed="true">
+                <span class="swatch-strip"><i style="background:#5E2D96"></i><i style="background:#A6E322"></i><i style="background:#F28A1E"></i><i style="background:#D9362B"></i></span><span>初号机经典</span>
+              </button>
+              <button type="button" class="scheme-btn" data-scheme="berserk" aria-pressed="false">
+                <span class="swatch-strip"><i style="background:#2B2138"></i><i style="background:#4A2273"></i><i style="background:#C6FF2E"></i><i style="background:#FF3B30"></i></span><span>暴走觉醒</span>
+              </button>
+              <button type="button" class="scheme-btn" data-scheme="metallic" aria-pressed="false">
+                <span class="swatch-strip"><i style="background:#242732"></i><i style="background:#7C4DCC"></i><i style="background:#B7F53D"></i><i style="background:#E8A33D"></i></span><span>金属电镀</span>
+              </button>
+              <button type="button" class="scheme-btn" data-scheme="whiteShell" aria-pressed="false">
+                <span class="swatch-strip"><i style="background:#ECE9E2"></i><i style="background:#5E2D96"></i><i style="background:#A6E322"></i><i style="background:#D9362B"></i></span><span>沿用 A 白壳</span>
+              </button>
+            </div>
+            <p class="control-note" id="schemeNote">紫甲 + 荧光绿顶甲 + 橙进气口 + 红核心，外壳打深炭黑作为拘束外框。</p>
+            <div class="custom-colors">
+              <label><input type="color" id="colorCase" value="#262330" aria-label="外壳拘束架颜色"><span>外壳</span><code id="hexCase">#262330</code></label>
+              <label><input type="color" id="colorBody" value="#5E2D96" aria-label="主装甲紫颜色"><span>主甲</span><code id="hexBody">#5E2D96</code></label>
+              <label><input type="color" id="colorTrim" value="#A6E322" aria-label="荧光绿顶甲颜色"><span>绿甲</span><code id="hexTrim">#A6E322</code></label>
+              <label><input type="color" id="colorSignal" value="#F28A1E" aria-label="橙色进气口颜色"><span>进气</span><code id="hexSignal">#F28A1E</code></label>
+              <label><input type="color" id="colorCore" value="#D9362B" aria-label="核心颜色"><span>核心</span><code id="hexCore">#D9362B</code></label>
+            </div>
+          </section>
+
+          <section class="control-block">
+            <div class="control-heading"><h2>屏幕实时联动</h2><span>160 × 80 真点阵</span></div>
+            <div class="mini-screen-frame">
+              <canvas id="miniScreen" width="480" height="240" aria-label="当前 TFT 屏幕画面预览"></canvas>
+            </div>
+            <div class="screen-mode-btns" role="group" aria-label="屏幕主题切换">
+              <button type="button" class="is-active" data-screen-page="0" aria-pressed="true">战术数据</button>
+              <button type="button" data-screen-page="1" aria-pressed="false">初号机面甲</button>
+              <button type="button" data-screen-page="2" aria-pressed="false">使徒警报</button>
+            </div>
+            <div class="action-pair">
+              <button type="button" class="btn btn-small btn-outline" id="blinkBtn">让它眨眼</button>
+              <button type="button" class="btn btn-small btn-berserk" id="berserkBtn" aria-pressed="false">触发暴走</button>
+            </div>
+            <div class="timer-row">
+              <span class="timer-label">内部电源</span>
+              <strong class="timer-readout" id="timerReadout">04:59</strong>
+              <button type="button" class="chip-btn" id="timerToggleBtn" aria-pressed="false">启动倒计时</button>
+              <button type="button" class="chip-btn" id="timerResetBtn" aria-label="重置内部电源计时">重置</button>
+            </div>
+            <label class="switch-row">
+              <span><strong>自动动画相位</strong><small>沿用固件 2.4s 眨眼 / 0.9s 灯闪节奏</small></span>
+              <input type="checkbox" id="simLiveToggle" role="switch" checked>
+            </label>
+            <button type="button" class="text-button" id="downloadScreenPng">下载当前屏幕像素 PNG（4 倍最近邻）</button>
+          </section>
+
+          <section class="control-block spec-block">
+            <div class="control-heading"><h2>继承边界</h2><span>A 原参数</span></div>
+            <dl class="spec-dl compact-dl">
+              <div><dt>底座 / 上盖外部</dt><dd>0 改动（仅内刻 A→E）</dd></div>
+              <div><dt>屏幕视窗</dt><dd>25.5 × 14.1 mm 贯通</dd></div>
+              <div><dt>四角合壳锁孔</dt><dd>⌀2.3 + ⌀3.5×深1.2</dd></div>
+              <div><dt>背部屏幕孔 / 背坑</dt><dd>4×⌀1.8 盲孔 · 18.9×5 背坑</dd></div>
+            </dl>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <section class="blueprint-section" id="blueprint" aria-labelledby="blueprintTitle">
+      <div class="wrap">
+        <div class="section-heading">
+          <div>
+            <p class="kicker">STL SLICE ORTHOGRAPHIC · PHYSICAL FRONT VIEW</p>
+            <h2 id="blueprintTitle">前面板工程图：轮廓取自 STL 切片</h2>
+            <p class="section-lead">下方紫甲、绿甲、橙件与核心轮廓直接由导出的 STL 平面截交生成，不是手绘示意图。点选图中热区或右侧特征条目查看尺寸。</p>
+          </div>
+          <div class="blueprint-actions">
+            <button type="button" class="btn btn-small btn-outline is-on" id="blueDimsBtn" aria-pressed="true">尺寸标注</button>
+            <button type="button" class="btn btn-small btn-outline is-on" id="blueZonesBtn" aria-pressed="true">孔位 / 背坑投影</button>
+            <button type="button" class="btn btn-small btn-outline" id="blueWireBtn" aria-pressed="false">单色线稿</button>
+            <button type="button" class="btn btn-small btn-primary" id="downloadBlueprintBtn">下载正视 SVG</button>
+          </div>
+        </div>
+
+        <div class="blueprint-layout">
+          <div class="drawing-card">
+            <div class="drawing-topbar"><span id="drawingCode">FNFO-E01-FP · REV P0.1</span><span>单位 mm · 物理正视（正对设备屏幕的左右视角）</span></div>
+            <div id="blueprintMount" class="blueprint-mount"></div>
+            <div class="drawing-legend" id="blueLegend">
+              <span><i class="lg-body"></i>紫甲主浮雕 1.2 mm</span>
+              <span><i class="lg-trim"></i>绿甲顶面 1.6 mm</span>
+              <span><i class="lg-signal"></i>橙进气口（齐平）</span>
+              <span><i class="lg-core"></i>红核心 ⌀2.9</span>
+              <span id="legendZoneItem"><i class="lg-zone"></i>沉孔禁布 / 背坑投影</span>
+            </div>
+            <p class="drawing-note" id="drawingNote">坐标说明：你正对面板时，模型局部 x 轴指向你的左侧（右手装配系）；全部装甲特征关于中线 x=20 对称。正面底部 0.45mm 浅刻警示纹与「EVA-01」字样按实际阅读方向标注。</p>
+          </div>
+
+          <aside class="inspector-panel">
+            <p class="inspector-kicker">FEATURE INSPECTOR</p>
+            <div id="featureButtons" class="feature-list" role="group" aria-label="前面板特征选择"></div>
+            <div class="feature-detail" aria-live="polite">
+              <span class="feature-tag" id="featureTag"></span>
+              <h3 id="featureTitle"></h3>
+              <p id="featureDesc"></p>
+              <dl class="spec-dl" id="featureSpecs"></dl>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap screen-section" id="screen-lab" aria-labelledby="screenLabTitle">
+      <div class="section-heading">
+        <div>
+          <p class="kicker">160 × 80 RGB565 · SHARED FIRMWARE SCENES</p>
+          <h2 id="screenLabTitle">一套外壳，三块灵魂屏幕</h2>
+          <p class="section-lead">全部文字点阵来自仓库固件同源 U8g2 字库，场景绘制函数直接由可下载的 C++ 参考头文件机械生成；配色随上方外壳方案联动。</p>
+        </div>
+        <div class="screen-proof">
+          <span class="proof-pill">540 组文本与 tftSim 像素 0 差异</span>
+          <span class="proof-pill">交叉编译 -Werror 通过</span>
+          <a class="btn btn-small btn-outline" href="./firmware/ui_eva01_reference.h" download>下载 C++ 头文件</a>
+        </div>
+      </div>
+
+      <div class="screen-cards">
+        <article class="screen-card">
+          <div class="screen-card-top"><span class="screen-num">P0</span><h3>战术数据 · SYNC</h3><span class="screen-tag">实用主力</span></div>
+          <canvas class="lab-screen" data-lab-screen="0" width="480" height="240" aria-label="战术数据屏幕预览"></canvas>
+          <p>保留 FNFO 最有用的 CPU、内存、IP 与时钟，换成紫黑底、分段能量条和「A.T. / SYNC OK」战术读数；15 位超长 IP 自动降为 5×8 字库防挤占。</p>
+          <button type="button" class="text-button" data-load-page="0">载入到 3D 与主屏 <span aria-hidden="true">→</span></button>
+        </article>
+        <article class="screen-card">
+          <div class="screen-card-top"><span class="screen-num">P1</span><h3>初号机面甲 · IDLE</h3><span class="screen-tag">待机互动</span></div>
+          <canvas class="lab-screen" data-lab-screen="1" width="480" height="240" aria-label="初号机面甲屏幕预览"></canvas>
+          <p>独角、怒眉、黄绿斜眼与四眼细节的点阵面甲：每 2.4 秒闭眼 160ms，底部呼吸灯每 0.9 秒闪烁，相位与固件现有 <code>drawIdle</code> 完全一致。</p>
+          <button type="button" class="text-button" data-load-page="1">载入到 3D 与主屏 <span aria-hidden="true">→</span></button>
+        </article>
+        <article class="screen-card">
+          <div class="screen-card-top"><span class="screen-num">P2</span><h3>使徒警报 · ALERT</h3><span class="screen-tag">5 分钟压迫感</span></div>
+          <canvas class="lab-screen" data-lab-screen="2" width="480" height="240" aria-label="使徒警报屏幕预览"></canvas>
+          <p>警示斜纹、「使徒警报 / BLUE」横幅、A.T. FIELD 六边形脉动力场，配合「内部电源 04:59」倒计时与电池柱；电量耗尽会自动触发暴走态。</p>
+          <button type="button" class="text-button" data-load-page="2">载入到 3D 与主屏 <span aria-hidden="true">→</span></button>
+        </article>
+      </div>
+      <p class="firmware-note"><strong>保留定位：</strong>外壳已正式收录为 E 型号（<code>case/variants/E_eva</code>，版本线 <code>stl-v1.3.0</code>）。按当前约定本 HTML 页面继续保留作为四色/AMS 设计工作台，这三套界面布局与下方参考头文件留作<strong>后续固件界面布局改造参考</strong>。<br><strong>集成说明：</strong>参考头文件已通过 ESP32-C3 的 <code>riscv32-esp-elf-g++ -std=gnu++17 -Wall -Wextra -Werror</code> 语法检查，但尚未在真机刷写验证；集成进 <code>fnfo20.ino</code> 时仍需按当前数据刷新逻辑接入并实测 TFT 色彩偏移。Berserk / 警报样式为视觉概念，不改动现有 BLE 协议与业务数据结构。</p>
+    </section>
+
+    <section class="wrap manufacture-section" id="manufacture" aria-labelledby="manufactureTitle">
+      <div class="section-heading">
+        <div>
+          <p class="kicker">PRINTABILITY · VERIFIED GEOMETRY · RISKS</p>
+          <h2 id="manufactureTitle">怎么打出来，以及已经验证了什么</h2>
+          <p class="section-lead">模型层面已完成封闭流形、尺寸、避让、承托与 A 兼容性数值验证；尚未做实物 FDM 试打与装机试装。</p>
+        </div>
+        <span class="concept-pill">预研结论 · 待首打复核</span>
+      </div>
+
+      <div class="manufacture-grid">
+        <article class="print-card">
+          <div class="card-head">
+            <h3>分色打印路线</h3>
+            <div class="mini-segment" role="group" aria-label="分色打印方案切换">
+              <button type="button" class="is-active" data-print-tab="duo" aria-pressed="true">单喷头双色</button>
+              <button type="button" data-print-tab="ams" aria-pressed="false">AMS 四色</button>
+            </div>
+          </div>
+
+          <div id="duoPrintPanel" class="print-panel">
+            <div class="layer-stack" aria-label="打印高度分层示意">
+              <div class="layer l-top"><div><strong>第 23–24 层 · 换荧光绿</strong><span>打印高度 Z 4.40 → 4.80 mm · 顶甲厚 0.40 mm</span></div><em>换色</em></div>
+              <div class="layer l-body"><div><strong>第 17–22 层 · 主色（推荐 EVA 紫）</strong><span>Z 3.20 → 4.40 mm · 紫甲、橙进气口、红核心同层成形</span></div><em>1.2mm</em></div>
+              <div class="layer l-base"><div><strong>第 1–16 层 · 主色背板贴床</strong><span>Z 0 → 3.20 mm · 局部 z=3.2 背面贴床，正面朝上</span></div><em>3.2mm</em></div>
+            </div>
+            <ol class="print-steps">
+              <li><strong>朝向：</strong>切片软件中使背面外框贴床（局部 z=3.2 面贴床），正面浮雕朝上。独角与肩鳍最高只到局部 y=41.25，仍在背板平面内，靠 1.2mm 浮雕 + 3.2mm 背板整体 4.4mm 厚成形，不是悬空细针。</li>
+              <li><strong>暂停换色：</strong>首层与层高均 0.2 mm 时，在第 23 层开始前（Z=4.40 mm）暂停换荧光绿。第 23–24 层只有绿甲顶面，其他特征已全部到顶，不会串色。</li>
+              <li><strong>首打双色即完整：</strong>一体 STL（<code>part="all"</code>）中橙进气口与红核心和紫甲顶面齐平（1.2mm），双色打印时自动并入主色，靠 0.45 mm 宽工艺沟槽勾边；想补橙/红时用丙烯笔或珐琅漆点涂后擦掉平面余漆即可。</li>
+              <li><strong>背面短桥提示：</strong>背坑（宽 5.0mm）、屏幕阶梯（宽 4.75mm）与 4 个 ⌀1.8 盲孔开口朝床，封闭层桥跨约 1.8–5.0 mm；正面 0.45mm 浅刻字槽在 Z 2.75–3.2mm 层段成形，首打留意底层桥接清洁度。</li>
+            </ol>
+          </div>
+
+          <div id="amsPrintPanel" class="print-panel" hidden>
+            <div class="ams-parts-grid" aria-label="AMS 四个分件">
+              <div class="ams-part" style="--part-c:#6838A8"><strong>body.stl</strong><span>背板 + 紫甲</span><code id="volBody">—</code></div>
+              <div class="ams-part" style="--part-c:#A6E322"><strong>trim.stl</strong><span>荧光绿顶甲</span><code id="volTrim">—</code></div>
+              <div class="ams-part" style="--part-c:#F28A1E"><strong>signal.stl</strong><span>橙进气口</span><code id="volSignal">—</code></div>
+              <div class="ams-part" style="--part-c:#D9362B"><strong>core.stl</strong><span>红核心</span><code id="volCore">—</code></div>
+            </div>
+            <ol class="print-steps">
+              <li><strong>同对象多零件导入：</strong>把 <code>stl/parts/</code> 下四个 STL 一起拖入切片软件，选择「作为一个对象的多个零件导入」，保持坐标对齐，<strong>不要</strong>让它们各自自动落床排列。</li>
+              <li><strong>无重叠设计：</strong>四个分件体积互不重叠，相加与 <code>display_shim.stl</code> 一体件体积差为 <code id="volDeltaText">0.00000%</code>。在对象零件列表中逐个指定紫、绿、橙、红四色耗材即可，同层无跨色污染。</li>
+              <li><strong>底座与上盖：</strong>打印 <code>stl/esp32c3_base.stl</code> 与 <code>stl/esp32c3_cover.stl</code>（深炭黑或所选外壳色，内侧刻字为 E）；如果手边已有 A 白壳，直接用 A 的底座和上盖也完全兼容，只需换打前面板。</li>
+              <li><strong>不要打印的误区：</strong><code>part="all"</code> 的 <code>display_shim.stl</code> 是完整单片打印件；它与四个分件二选一，<strong>不要把一体件和分件再叠打一遍</strong>。</li>
+            </ol>
+          </div>
+
+          <div class="print-cta-row">
+            <button type="button" class="btn btn-small btn-outline" id="previewPrintModeBtn">在 3D 中预览当前打印配色</button>
+            <span class="material-note" id="materialEstimate">前面板用料估算中…</span>
+          </div>
+
+          <div class="download-grid">
+            <a class="btn btn-primary" href="./stl/display_shim.stl" download>下载 E-01 一体前面板 STL</a>
+            <a class="btn btn-outline" href="./downloads/E01_concept_pack.zip" download>下载三件套 + 分件 + SCAD 包</a>
+            <a class="file-chip" href="./stl/esp32c3_base.stl" download>底座 STL（A 外部结构）</a>
+            <a class="file-chip" href="./stl/esp32c3_cover.stl" download>上盖 STL（A 外部结构）</a>
+            <a class="file-chip" href="./concept/parts/display_shim.scad" download>前面板参数化 SCAD</a>
+            <a class="file-chip" href="./concept/assembly.scad" download>装配 assembly.scad</a>
+          </div>
+        </article>
+
+        <aside class="verify-card" aria-label="几何校验报告">
+          <div class="verify-head">
+            <div>
+              <h3>实测 STL 校验报告</h3>
+              <p>由 <code>concept/verify_eva.py</code> 直接读取二进制 STL 计算</p>
+            </div>
+            <span class="big-pass" id="bigPassBadge">—</span>
+          </div>
+          <div class="verify-kpis">
+            <div><strong id="kpiVolDelta">—</strong><span>四件体积和误差</span></div>
+            <div><strong id="kpiWall">—</strong><span>背坑前最小壁厚</span></div>
+            <div><strong id="kpiTrim">—</strong><span>绿甲悬空三角面</span></div>
+          </div>
+          <details class="verify-details">
+            <summary>展开全部校验明细与网格统计</summary>
+            <ul class="check-list" id="checkList"></ul>
+            <div class="mesh-table-wrap">
+              <table class="mesh-table">
+                <thead><tr><th>网格</th><th>三角面</th><th>体积 cm³</th></tr></thead>
+                <tbody id="meshTableBody"></tbody>
+              </table>
+            </div>
+          </details>
+          <div class="section-diagram-card">
+            <div class="card-head compact-head">
+              <h4>真实纵剖面（STL 截切）</h4>
+              <div class="mini-segment" role="group" aria-label="剖面位置切换">
+                <button type="button" class="is-active" data-section="center" aria-pressed="true">中央剖（过角/核心/背坑）</button>
+                <button type="button" data-section="side" aria-pressed="false">侧部剖（过绿顶甲）</button>
+              </div>
+            </div>
+            <div id="sectionMount" class="section-mount"></div>
+            <p class="section-caption" id="sectionCaption">左为正面浮雕侧（局部 z&lt;0），右为背面贴合面（z=3.2）；洋红虚线为单喷头双色换色平面 Z=4.4mm。</p>
+          </div>
+        </aside>
+      </div>
+
+      <div class="risk-table-wrap">
+        <table class="risk-table">
+          <thead><tr><th>检查项</th><th>当前 E-01 设计</th><th>风险判断</th><th>首打验证方法</th></tr></thead>
+          <tbody>
+            <tr><td data-th="检查项"><strong>螺丝头兼容</strong></td><td data-th="当前设计">沿用 A 的 ⌀2.3 通孔 + ⌀3.5×深 1.2 沉孔，沉孔外留 R2.5 禁布环带</td><td data-th="风险判断"><span class="risk mid">与 A 同级</span></td><td data-th="首打验证">若所用 M2×8 螺丝头径 &gt;3.5mm 会露边；先用实物螺丝试插沉孔，需全藏头时在 SCAD 把 <code>front_cbore_dia</code> 改为实测头径 +0.2mm。</td></tr>
+            <tr><td data-th="检查项"><strong>独角 / 肩鳍强度</strong></td><td data-th="当前设计">最高 y=41.25 / 41.15，不越 42mm 顶边；凿刃平尖宽 1.56mm，全厚 4.4mm 立在背板上</td><td data-th="风险判断"><span class="risk low">结构稳健</span></td><td data-th="首打验证">用 PETG 或 PLA、3 层壁、0.2mm 层高；不做细长针尖，但拿取时仍建议捏壳体两侧。</td></tr>
+            <tr><td data-th="检查项"><strong>绿甲换色精度</strong></td><td data-th="当前设计">绿甲顶面厚 0.4mm（2 层），全部裁切在紫甲承托轮廓内并避开分件沟槽</td><td data-th="风险判断"><span class="risk low">数值已验</span></td><td data-th="首打验证">106/106 个贴合面三角面下方均有连续实体；切片后逐层预览 Z=4.4→4.8mm 两层，确认只有绿甲区域有挤出。</td></tr>
+            <tr><td data-th="检查项"><strong>背部散热与装配</strong></td><td data-th="当前设计">底座/上盖通风窗、定位凸台、螺丝坑不动；背坑前最小壁厚 2.60mm（A 原板 1.40mm）</td><td data-th="风险判断"><span class="risk low">几何一致</span></td><td data-th="首打验证">装屏仍用 4 颗 M2×3 自背面固定；背板加厚处不压屏幕排线（屏幕窗唇口与 A 完全一致），首次合壳检查螺丝尾端不碰线材。</td></tr>
+            <tr><td data-th="检查项"><strong>IP 与使用边界</strong></td><td data-th="当前设计">提取「独角、怒眉、紫绿、拘束器」造型语言的原创装甲化演绎，不浮雕 NERV 官方徽标</td><td data-th="风险判断"><span class="risk mid">同人概念</span></td><td data-th="首打验证">与 khara / GAINAX / 版权方无关联，非官方联名或授权商品；个人桌面自用之外，公开售卖或量产前需自行评估外观与商标授权。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div>
+        <strong>FNFO · E-01 初号机拘束装甲（概念预研）</strong>
+        <p>E 已正式收录于 <code>case/variants/E_eva</code>（<code>stl-v1.3.0</code>），正式三件套请使用 <code>variants/E_eva/stl/</code>。本目录按约定保留为四色/AMS 与后续界面布局参考工作台；正式固件源码本轮未改动。</p>
+      </div>
+      <div class="footer-links">
+        <a href="https://www.goodsmile.com/en/product/59101" target="_blank" rel="noopener noreferrer">GSC MODEROID 初号机参考</a>
+        <a href="https://wiki.evageeks.org/Evangelion_Unit-01" target="_blank" rel="noopener noreferrer">EvaWiki 初号机资料</a>
+        <a href="https://threejs.org/" target="_blank" rel="noopener noreferrer">Three.js (MIT)</a>
+      </div>
+    </div>
+    <div class="wrap footer-ip">参考图版权归 ©カラー / GOOD SMILE COMPANY 等原权利方所有；本页不内嵌第三方照片，所有 3D 网格、工程图与像素界面均为本目录原创生成。EVA 与新世纪福音战士相关权利归原权利方所有。</div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

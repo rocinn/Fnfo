@@ -5,7 +5,29 @@ import { CASE_DATA } from '@/lib/caseData'
 import type { CaseVariantKey } from '@/lib/caseVariantsData'
 
 /** 配色方案（复刻 case/color-preview）：盖子 / 垫板·前面板 / 底面板 + 屏幕点缀色 */
-const SCHEMES = [
+type RawScheme = {
+  name: string
+  tag: string
+  cover: readonly [string, string]
+  face: readonly [string, string]
+  base: readonly [string, string]
+  accent: string
+  trim: string
+  signal?: string
+  core?: string
+}
+
+interface SchemeColorSet {
+  cover: string
+  face: string
+  base: string
+  accent: string
+  trim: string
+  signal: string
+  core: string
+}
+
+const SCHEMES: RawScheme[] = [
   { name: '熊猫白', tag: '白壳 + 黑面板，经典熊猫配色，屏幕视觉最聚焦',
     cover: ['云朵白', '#ECE9E2'], face: ['哑光黑', '#26262A'], base: ['云朵白', '#ECE9E2'], accent: '#4F8CFF', trim: '#ECE9E2' },
   { name: '暗夜黑', tag: '全黑一体，沉稳低调，和桌面设备放一起最不显眼',
@@ -22,10 +44,21 @@ const SCHEMES = [
     cover: ['云朵白', '#ECE9E2'], face: ['小电视蓝', '#23ADE5'], base: ['云朵白', '#ECE9E2'], accent: '#23ADE5', trim: '#F7FBFF' },
   { name: '小电视粉', tag: '品牌粉面板 + 白色饰圈顶面，D1/D2 小电视推荐配色',
     cover: ['柔白', '#F1EFEA'], face: ['小电视粉', '#FB7299'], base: ['柔白', '#F1EFEA'], accent: '#FB7299', trim: '#FFF8FA' },
+  { name: '初号机紫绿', tag: '初号机 E 推荐：深炭黑拘束外框 + 紫甲荧光绿顶甲，橙进气与红核心点题',
+    cover: ['石墨黑', '#262330'], face: ['初号机紫', '#5E2D96'], base: ['石墨黑', '#262330'], accent: '#A6E322', trim: '#A6E322', signal: '#F28A1E', core: '#D9362B' },
+  { name: '初号机白壳', tag: '直接沿用 A 云朵白底座/上盖，只换一块紫绿前面板即可',
+    cover: ['云朵白', '#ECE9E2'], face: ['初号机紫', '#5E2D96'], base: ['云朵白', '#ECE9E2'], accent: '#A6E322', trim: '#A6E322', signal: '#F28A1E', core: '#D9362B' },
 ]
 const CUSTOM_INDEX = SCHEMES.length
 const TV_D1_SCHEME = SCHEMES.findIndex((s) => s.name === '小电视蓝')
 const TV_D2_SCHEME = SCHEMES.findIndex((s) => s.name === '小电视粉')
+const EVA_SCHEME = SCHEMES.findIndex((s) => s.name === '初号机紫绿')
+const THEME_SCHEME: Partial<Record<CaseVariantKey, number>> = { D1: TV_D1_SCHEME, D2: TV_D2_SCHEME, E: EVA_SCHEME }
+const OVERLAY_DEFAULTS = { signal: '#F28A1E', core: '#D9362B' }
+
+function resolveSchemeColors(s: RawScheme): SchemeColorSet {
+  return { cover: s.cover[1], face: s.face[1], base: s.base[1], accent: s.accent, trim: s.trim, signal: s.signal ?? OVERLAY_DEFAULTS.signal, core: s.core ?? OVERLAY_DEFAULTS.core }
+}
 const PART_LABELS = ['盖子', '垫板·前面板', '底面板'] as const
 
 /** 分解视图偏移（设备系：Z 向上，+Y 正面） */
@@ -93,6 +126,10 @@ type ThreeBundle = {
   mats: Record<PartKey, import('three').MeshLambertMaterial>
   trimMesh: import('three').Mesh
   trimMat: import('three').MeshLambertMaterial
+  signalMesh: import('three').Mesh
+  signalMat: import('three').MeshLambertMaterial
+  coreMesh: import('three').Mesh
+  coreMat: import('three').MeshLambertMaterial
   scrCtx: CanvasRenderingContext2D
   scrTex: import('three').CanvasTexture
   glow: import('three').PointLight
@@ -112,7 +149,7 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [status, setStatus] = useState<Status>('idle')
   const [scheme, setScheme] = useState(2)
-  const [custom, setCustom] = useState({ cover: '#ECE9E2', face: '#26262A', base: '#ECE9E2', accent: '#4F8CFF', trim: '#F7FBFF' })
+  const [custom, setCustom] = useState({ cover: '#ECE9E2', face: '#26262A', base: '#ECE9E2', accent: '#4F8CFF', trim: '#F7FBFF', signal: '#F28A1E', core: '#D9362B' })
   const [explode, setExplode] = useState(false)
   const uiType = useUiType()
   const uiTypeRef = useRef(uiType)
@@ -163,17 +200,24 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
         t.meshes[k].geometry = geo
         t.disposables.push(geo)
       }
-      const trimB64 = data['trim']
-      if (trimB64) {
-        const trimGeo = new t.THREE.BufferGeometry()
-        trimGeo.setAttribute('position', new t.THREE.BufferAttribute(decodeGeom(trimB64), 3))
-        trimGeo.computeVertexNormals()
-        t.trimMesh.geometry.dispose()
-        t.trimMesh.geometry = trimGeo
-        t.trimMesh.visible = true
-        t.disposables.push(trimGeo)
-      } else {
-        t.trimMesh.visible = false
+      const overlays = [
+        ['trim', t.trimMesh],
+        ['signal', t.signalMesh],
+        ['core', t.coreMesh],
+      ] as const
+      for (const [field, mesh] of overlays) {
+        const b64 = data[field]
+        if (b64) {
+          const geo = new t.THREE.BufferGeometry()
+          geo.setAttribute('position', new t.THREE.BufferAttribute(decodeGeom(b64), 3))
+          geo.computeVertexNormals()
+          mesh.geometry.dispose()
+          mesh.geometry = geo
+          mesh.visible = true
+          t.disposables.push(geo)
+        } else {
+          mesh.visible = false
+        }
       }
       apiRef.current?.wake(400)
     } catch {
@@ -306,13 +350,25 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
           scene.add(g)
         }
 
-        // D1/D2 顶面饰圈预览辅助层（不是独立打印件；A/B/C 时隐藏）
+        // D1/D2/E 顶面分色预览辅助层（不是独立打印件；无辅助层的款式隐藏）
         const trimGeo = new THREE.BufferGeometry()
-        const trimMat = new THREE.MeshLambertMaterial({ color: 0xf7fbff })
+        const trimMat = new THREE.MeshLambertMaterial({ color: 0xf7fbff, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 })
         const trimMesh = new THREE.Mesh(trimGeo, trimMat)
         trimMesh.visible = false
         groups.shim.add(trimMesh)
-        disposables.push(trimGeo, trimMat)
+
+        const signalGeo = new THREE.BufferGeometry()
+        const signalMat = new THREE.MeshLambertMaterial({ color: 0xf28a1e, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 })
+        const signalMesh = new THREE.Mesh(signalGeo, signalMat)
+        signalMesh.visible = false
+        groups.shim.add(signalMesh)
+
+        const coreGeo = new THREE.BufferGeometry()
+        const coreMat = new THREE.MeshLambertMaterial({ color: 0xd9362b, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 })
+        const coreMesh = new THREE.Mesh(coreGeo, coreMat)
+        coreMesh.visible = false
+        groups.shim.add(coreMesh)
+        disposables.push(trimGeo, trimMat, signalGeo, signalMat, coreGeo, coreMat)
 
         // 模拟屏幕：垫板窗口后的 TFT 画面贴图 + 深色背板 + 屏幕辉光
         // （位置与尺寸复刻 case/color-preview：设备系窗口 X 8.2..31.8, Z 15.7..28.3, Y≈45.3）
@@ -334,7 +390,7 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
         )
         screen.rotateX(-Math.PI / 2)
         screen.rotateZ(Math.PI)
-        screen.position.set(0, 21.3, 1)
+        screen.position.set(0, 22.4, 1)
         groups.shim.add(screen)
 
         const backingGeo = new THREE.PlaneGeometry(28, 17)
@@ -343,7 +399,7 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
           new THREE.MeshBasicMaterial({ color: 0x05070d, toneMapped: false })
         )
         backing.rotateX(-Math.PI / 2)
-        backing.position.set(0, 21.0, 1)
+        backing.position.set(0, 22.0, 1)
         groups.shim.add(backing)
 
         const glow = new THREE.PointLight(0x4f8cff, 0.45, 42, 2)
@@ -361,7 +417,7 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
 
         threeRef.current = {
           THREE,
-          renderer, scene, camera, controls, groups, meshes, mats, trimMesh, trimMat,
+          renderer, scene, camera, controls, groups, meshes, mats, trimMesh, trimMat, signalMesh, signalMat, coreMesh, coreMat,
           scrCtx: scrCtx as CanvasRenderingContext2D,
           scrTex, glow,
           zAxis: new THREE.Vector3(0, 0, 1),
@@ -500,42 +556,41 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
     setScheme(idx)
     if (!t) return
 
-    let colors: { cover: string; face: string; base: string; accent: string; trim: string }
+    let colors: SchemeColorSet
     if (idx === CUSTOM_INDEX) {
       if (!customDirtyRef.current && schemeRef.current !== CUSTOM_INDEX && SCHEMES[schemeRef.current]) {
-        const ps = SCHEMES[schemeRef.current]
-        customRef.current = { cover: ps.cover[1], face: ps.face[1], base: ps.base[1], accent: ps.accent, trim: ps.trim }
+        customRef.current = resolveSchemeColors(SCHEMES[schemeRef.current])
         setCustom(customRef.current)
       }
       colors = customRef.current
     } else {
-      const s = SCHEMES[idx]
-      colors = { cover: s.cover[1], face: s.face[1], base: s.base[1], accent: s.accent, trim: s.trim }
+      colors = resolveSchemeColors(SCHEMES[idx])
     }
 
     t.mats.cover.color.set(colors.cover)
     t.mats.shim.color.set(colors.face)
     t.mats.base.color.set(colors.base)
     t.trimMat.color.set(colors.trim)
+    t.signalMat.color.set(colors.signal)
+    t.coreMat.color.set(colors.core)
     drawScreen(t.scrCtx, colors.accent, uiTypeRef.current)
     t.scrTex.needsUpdate = true
     t.glow.color.set(colors.accent)
     apiRef.current?.wake(400)
   }
 
-  // 选中 D1/D2 时自动落到各自推荐配色；回到 A/B/C 时恢复进入小电视前的配色
+  // 选中带主题配色的款式（D1/D2/E）时自动落到推荐配色；回到非主题款时恢复之前的配色
   useEffect(() => {
     const prev = prevVariantRef.current
     prevVariantRef.current = variant
-    const prevTv = prev === 'D1' || prev === 'D2'
-    const nextTv = variant === 'D1' || variant === 'D2'
-    if (!prevTv && nextTv) nonTvSchemeRef.current = schemeRef.current
-    if (variant === 'D1') applyScheme(TV_D1_SCHEME)
-    else if (variant === 'D2') applyScheme(TV_D2_SCHEME)
-    else if (prevTv) applyScheme(nonTvSchemeRef.current)
+    const prevThemed = THEME_SCHEME[prev] !== undefined
+    const nextScheme = THEME_SCHEME[variant]
+    if (!prevThemed && nextScheme !== undefined) nonTvSchemeRef.current = schemeRef.current
+    if (nextScheme !== undefined) applyScheme(nextScheme)
+    else if (prevThemed) applyScheme(nonTvSchemeRef.current)
   }, [variant])
 
-  const onCustomPart = (part: 'cover' | 'face' | 'base' | 'accent' | 'trim', value: string) => {
+  const onCustomPart = (part: 'cover' | 'face' | 'base' | 'accent' | 'trim' | 'signal' | 'core', value: string) => {
     customDirtyRef.current = true
     const next = { ...customRef.current, [part]: value }
     customRef.current = next
@@ -547,6 +602,8 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
         else if (part === 'face') t.mats.shim.color.set(value)
         else if (part === 'base') t.mats.base.color.set(value)
         else if (part === 'trim') t.trimMat.color.set(value)
+        else if (part === 'signal') t.signalMat.color.set(value)
+        else if (part === 'core') t.coreMat.color.set(value)
         else {
           drawScreen(t.scrCtx, value, uiTypeRef.current)
           t.scrTex.needsUpdate = true
@@ -663,17 +720,41 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
                 />
               </label>
             ))}
-            {(variant === 'D1' || variant === 'D2') && (
+            {(variant === 'D1' || variant === 'D2' || variant === 'E') && (
               <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                饰圈顶面
+                {variant === 'E' ? '顶面绿甲' : '饰圈顶面'}
                 <input
                   type="color"
                   value={custom.trim}
                   onChange={(e) => onCustomPart('trim', e.target.value)}
                   className="h-6 w-7 cursor-pointer rounded border border-border bg-card p-0.5"
-                  aria-label="饰圈顶面颜色"
+                  aria-label={variant === 'E' ? '顶面绿甲颜色' : '饰圈顶面颜色'}
                 />
               </label>
+            )}
+            {variant === 'E' && (
+              <>
+                <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  进气信号
+                  <input
+                    type="color"
+                    value={custom.signal}
+                    onChange={(e) => onCustomPart('signal', e.target.value)}
+                    className="h-6 w-7 cursor-pointer rounded border border-border bg-card p-0.5"
+                    aria-label="进气信号颜色"
+                  />
+                </label>
+                <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  核心
+                  <input
+                    type="color"
+                    value={custom.core}
+                    onChange={(e) => onCustomPart('core', e.target.value)}
+                    className="h-6 w-7 cursor-pointer rounded border border-border bg-card p-0.5"
+                    aria-label="核心颜色"
+                  />
+                </label>
+              </>
             )}
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
               屏幕点缀
@@ -700,11 +781,23 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
                   <code className="font-mono-num text-[11px]">{c[1]}</code>
                 </span>
               ))}
-              {(variant === 'D1' || variant === 'D2') && (
+              {(variant === 'D1' || variant === 'D2' || variant === 'E') && (
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-3.5 w-3.5 rounded border border-black/10" style={{ backgroundColor: activeScheme.trim }} aria-hidden />
-                  饰圈顶面 <code className="font-mono-num text-[11px]">{activeScheme.trim}</code>
+                  {variant === 'E' ? '顶面绿甲' : '饰圈顶面'} <code className="font-mono-num text-[11px]">{activeScheme.trim}</code>
                 </span>
+              )}
+              {variant === 'E' && (
+                <>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-3.5 w-3.5 rounded border border-black/10" style={{ backgroundColor: activeScheme.signal ?? OVERLAY_DEFAULTS.signal }} aria-hidden />
+                    进气 <code className="font-mono-num text-[11px]">{activeScheme.signal ?? OVERLAY_DEFAULTS.signal}</code>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-3.5 w-3.5 rounded border border-black/10" style={{ backgroundColor: activeScheme.core ?? OVERLAY_DEFAULTS.core }} aria-hidden />
+                    核心 <code className="font-mono-num text-[11px]">{activeScheme.core ?? OVERLAY_DEFAULTS.core}</code>
+                  </span>
+                </>
               )}
             </span>
           )

@@ -1,0 +1,9 @@
+{
+  "name": "fnfo-e01-eva-concept-preview",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node serve.mjs"
+  }
+}

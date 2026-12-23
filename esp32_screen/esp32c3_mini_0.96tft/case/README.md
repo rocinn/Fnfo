@@ -16,7 +16,7 @@
 | 盖子 | `parts/esp32c3_cover.scad` → `stl/esp32c3_cover.stl` | 盒体总高 42（顶/左/右/后四面 + 内角方柱） | 顶面前沿 2×⌀2 坑、底面后侧 2×⌀2 坑；左右墙各 3 个 20×2.5 横向散热窗；后墙厚 0.8 不遮走线缺口 |
 | 垫板（前面板） | `parts/display_shim.scad` → `stl/display_shim.stl` | 40 × 42 × 3.2 | 屏幕穿透开口 25.5×14.1 四周留唇；屏幕固定圆坑 4×⌀1.8×深1；四角 4×⌀2.3 锁孔（上下排分别对底面板/盖子） |
 
-另附 `stl/esp32c3_cover.3mf`（盖子 3MF 格式）；五版外观变体（A/B/C/D1/D2）见 `variants/`（对比图 `variants/comparison.png`，详见第 6、7 节）。
+另附 `stl/esp32c3_cover.3mf`（盖子 3MF 格式）；六版外观变体（A/B/C/D1/D2/E）见 `variants/`（对比图 `variants/comparison.png`，详见第 6–8 节）。
 
 ## 2. 打印参数（初稿待实测）
 
@@ -45,7 +45,7 @@
 | ESP32-C3 Super Mini | 1 | 原生 USB | 放入底面板板坑 |
 | 0.96 寸 SPI 彩屏 | 1 | 8 针 ST7735S 80×160 | 锁上垫板前面 |
 
-> A/B/C/D1/D2 **五版**前面板的**四角外壳合壳锁孔**均为 ⌀2.3 通孔 + 正面 ⌀3.5×深 1.2 沉孔（与 B/C 对齐）；它与背面的屏幕固定圆坑是两组不同孔位。合壳用 **M2×8 自攻螺丝**：沉孔使螺丝座向内移 1.2 mm，尾端位置与现有 B/C 一致，装配时确认角部空腔不压线材。
+> A/B/C/D1/D2/E **六版**前面板的**四角外壳合壳锁孔**均为 ⌀2.3 通孔 + 正面 ⌀3.5×深 1.2 沉孔（与 B/C 对齐）；它与背面的屏幕固定圆坑是两组不同孔位。合壳用 **M2×8 自攻螺丝**：沉孔使螺丝座向内移 1.2 mm，尾端位置与现有 B/C 一致，装配时确认角部空腔不压线材。
 
 ## 4. 装配步骤
 
@@ -69,10 +69,10 @@
 
 ## 6. 相关链接
 
-- 五版外观方案对比：`variants/`（A_shape_only / B_full / C_retro / D1_tv / D2_tv，并排图 `variants/comparison.png`）；五版盖子侧壁底边均带朝下半圆定位凸台（r2 × 厚 1.5，靠屏幕侧），底板顶面对应半圆凹槽（r2.2 × 深 2.2），槽外侧不开通、组装后不可见
-- 外壳版本线与发布说明：[RELEASES.md](RELEASES.md)（当前 `stl-v1.2.0`）
-- 配色试搭：官网外壳展示区支持 A/B/C/D1/D2 360° 旋转、分解与换色；`color-preview/index.html` 为早期三件套基础配色页（几何对应 `case/stl/`）
-- 改模型后：A/B/C 用 OpenSCAD 重导出二进制 STL 到 `variants/<版>/stl/`；D1/D2 可运行 `python variants/build_d_variants.py` 一次导出。随后到 `color-preview/` 运行 `python build_variants_data.py` 刷新官网五款独立几何分包（旧 `case/stl/` 三件套用 `build_data.py`）
+- 六版外观方案对比：`variants/`（A_shape_only / B_full / C_retro / D1_tv / D2_tv / E_eva，并排图 `variants/comparison.png`）；六版盖子侧壁底边均带朝下半圆定位凸台（r2 × 厚 1.5，靠屏幕侧），底板顶面对应半圆凹槽（r2.2 × 深 2.2），槽外侧不开通、组装后不可见
+- 外壳版本线与发布说明：[RELEASES.md](RELEASES.md)（当前 `stl-v1.3.0`）
+- 配色试搭：官网外壳展示区支持 A/B/C/D1/D2/E 360° 旋转、分解与换色；`color-preview/index.html` 为早期三件套基础配色页（几何对应 `case/stl/`）
+- 改模型后：A/B/C 用 OpenSCAD 重导出二进制 STL 到 `variants/<版>/stl/`；D1/D2 可运行 `python variants/build_d_variants.py` 一次导出。E_eva 可运行 `python variants/build_e_variant.py`；随后到 `color-preview/` 运行 `python build_variants_data.py` 刷新官网六款独立几何分包（旧 `case/stl/` 三件套用 `build_data.py`）
 
 ## 7. D1 / D2 小电视变体
 
@@ -90,3 +90,18 @@
 - **D2 使用提示**：天线虽然短粗，但属于外凸件，拿取机身时请捏两侧壳体而不是天线；顶部叠放空间需多预留 4 mm。
 - **重新导出**：运行 `python variants/build_d_variants.py`（非 Windows 默认路径可设 `OPENSCAD` 环境变量），再运行 `python color-preview/build_variants_data.py` 更新官网几何。
 - D1/D2 的造型灵感来自经典小电视，非 bilibili 官方联名产品；公开发售或量产前请自行评估商标与外观授权边界。当前版本尚未实物试打。
+
+## 8. E 初号机变体（E_eva）
+
+基于当前 A 的底座和上盖，外部结构 0 改动（底座/上盖内侧版本刻改为 `E`），只重做前面板；设计来源为根目录 `eva_preview/` 的预研工作台，现正式收录为 E 型号。
+
+| 版本目录 | 前面板特点 | 核心外廓 / 含正面浮雕包络 | 推荐配色 |
+| --- | --- | --- | --- |
+| `variants/E_eva` | 中央平顶凿刃独角（最高 41.25 mm，两侧 0.65 mm 阴影沟槽）、双肩拘束器与绿芯（最高 41.15 mm）、下压怒眉目镜框、面颊绿条、橙色进气口、⌀2.9 mm 红核心与底部 `EVA-01` 浅刻 | 40×42；含 1.6 mm 顶甲包络约 40×49.6×42 mm | 深炭黑拘束框 + 紫甲荧光绿顶甲（初号机紫绿），或沿用 A 云朵白壳 |
+
+- **标准三件打印文件**：只打印 `stl/esp32c3_base.stl`、`stl/esp32c3_cover.stl`、`stl/display_shim.stl`（一体前面板）。`render/` 下的 `display_shim_trim.stl`、`display_shim_signal.stl`、`display_shim_core.stl` 仅供 `assembly.scad` 与官网三维查看器分色叠加预览，**不要单独打印**。
+- **单喷头双色换色**：前面板背面外框贴床（局部 z=3.2）、正面浮雕朝上；0.2 mm 首层与层高时，在第 23 层开始前（Z≈4.4 mm）暂停换荧光绿，第 23–24 层（4.4→4.8 mm）只打印 0.4 mm 顶甲。橙进气口与红核心在一体件中与紫甲顶面齐平（1.2 mm），双色打印并入主色后可靠 0.45 mm 工艺沟槽后补色。所有换色顶甲下方 100% 有连续实体承托。
+- **AMS 多零件导入**：使用 `ams_parts/` 下 `body.stl`（含背板与紫甲）、`trim.stl`、`signal.stl`、`core.stl` 四个互不重叠分件，作为**同一对象的多个零件**一起导入并保持坐标（不要各自自动落床），分别指定紫、绿、橙、红；导出脚本已自检四件体积和与一体 `display_shim.stl` 差 `0.00000%`。**不要把 ams_parts 与一体 `display_shim.stl` 叠打。**
+- **合壳与屏幕螺丝**：与 A 完全一致——合壳用 M2×8 自攻（四角 ⌀2.3 通孔 + 正面 ⌀3.5×深 1.2 沉孔，沉孔外留 0.75 mm 平压环）；屏幕背面 4×⌀1.8×深 1 圆坑用 M2×3 固定。若 M2 螺丝头径大于 3.5 mm 需按实测头径 +0.2 mm 调 `front_cbore_dia`。
+- **验证状态与 IP 边界**：导出脚本做了流形与体积守恒检查，`eva_preview/concept/verify_eva.py` 另做了 16 项尺寸/避让/承托/与 A 一致性检查全部通过；**尚未实物试打**。造型为初号机风格原创装甲化演绎，非官方联名或授权商品；相关作品与角色权利归原权利方（©カラー等）所有，公开售卖或量产前请自行评估授权。
+- **保留的设计 HTML 与后续界面布局参考**：根目录 `eva_preview/` 保留完整 HTML 三维/四色工作台（本地 `cd eva_preview && npm run dev` 打开），其中三套 160×80 界面（战术数据、初号机面甲、使徒警报）与 `firmware/ui_eva01_reference.h` 作为**后续固件界面布局改造参考**；参考头文件已通过交叉编译语法检查，本轮正式固件逻辑未改动。
