@@ -7,7 +7,7 @@
 - stl/ 下严格只有三件打印 STL：esp32c3_base / esp32c3_cover / display_shim（一体前面板，part="all"）。
 - render/ 下 red/purple/dot 三个辅助层仅供官网查看器与 assembly.scad 分色叠加显示，不单独打印。
 - ams_parts/ 下 body/red/purple/accent 四个网格互不重叠，供 AMS 作为同一对象的多个零件导入；
-  顶部切面水晶直接包含在 body 中，不增加第 5 个分件；脚本自检四件体积和等于一体件体积。
+  顶部保持纯银留白（无额外水晶包）；脚本自检四件体积和等于一体件体积且浮雕不超过 0.6mm。
 """
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -104,10 +104,10 @@ def main() -> None:
 
     _, v_accent, lo_acc, hi_acc = stl_stats(VDIR / "ams_parts" / "accent.stl")
     _, _, lo_body, _ = stl_stats(VDIR / "ams_parts" / "body.stl")
-    assert abs(lo_all[2] + 1.2) < 0.01 and abs(lo_body[2] + 1.2) < 0.01, "body 中未找到 1.2mm 水晶突起"
+    assert abs(lo_all[2] + 0.6) < 0.01 and abs(lo_body[2] + 0.6) < 0.01, "整体/body 浮雕应不超过 0.6mm（顶部无水晶包）"
     assert hi_acc[1] < 12.8 and abs((hi_acc[0] - lo_acc[0]) - 2.1) < 0.02 and v_accent < 4.0, "accent 分件应只包含下方 ⌀2.1mm 蓝点"
 
-    print(f"自检通过：stl/ 严格三件；一体件 {n_all} 面 / {v_all:.3f} mm³，AMS 四件体积和差 {diff_pct:.5f}%，顶部水晶并入 body 且 accent 仅蓝点")
+    print(f"自检通过：stl/ 严格三件；一体件 {n_all} 面 / {v_all:.3f} mm³，AMS 四件体积和差 {diff_pct:.5f}%，顶部纯银无水晶包且 accent 仅蓝点")
 
 
 if __name__ == "__main__":

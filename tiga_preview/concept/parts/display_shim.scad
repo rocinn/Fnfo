@@ -1,7 +1,7 @@
 // F-01 · 光之色带（迪迦色彩风格，非角色面甲还原）前面板 —— 基于 A_shape_only
 // 设计原则：不画头冠、眼睛或复杂胸甲；顶部只取额前水晶的六边切面突起，下方用赤红/蓝紫折线与一点计时器蓝。
 // 结构约束：40×42 R4 外廓、3.2mm 背板、25.5×14.1 屏幕窗、背阶梯、背坑、屏幕盲孔、四角沉孔全部沿用 A。
-// 主面板低浮雕 0.6mm，顶部水晶六棱台突起 1.2mm；全部向外生长，不削薄 z≥0 的 A 背板。
+// 主面板低浮雕仅 0.6mm：所有分色沟槽底落在 z=0 原正面，不削薄 z≥0 的 A 背板；顶部无额外水晶包。
 // part="all" 为一体单色/后期补色件；body/red/purple/accent 为互不重叠的常规 4 色 AMS 分件。
 
 part = "all";
@@ -54,8 +54,7 @@ front_cbore_dia = 3.5;
 front_cbore_depth = 1.2;
 
 // 极简低浮雕参数
-body_relief = 0.6;      // 银色浅台与三色嵌件顶面高度（局部 z=-0.6）
-crystal_relief = 1.2;   // 顶部水晶六棱台突起高度（局部晶顶 z=-1.2）
+body_relief = 0.6;      // 银色浅台与三色嵌件顶面高度（局部 z=-0.6，正面最大浮雕仅 0.6mm）
 moat = 0.4;             // 嵌件周边分色沟槽宽（深 0.6mm 至 z=0 背板面，不削背板）
 screw_keepout_r = 2.5;  // 沉孔外保留 0.75mm 纯平压环
 
@@ -116,28 +115,6 @@ module region_clip_2d() {
 }
 
 // 一整块简洁切角低浮雕面板托住视窗与下方色带；上方留出大片干净银面，不做五官。
-// 额前水晶轮廓：细长六边晶形（底宽 3.3mm、总高 6.8mm，位于主托台上方独立留白区）
-module crystal_outer_2d() {
-    polygon([
-        [20.0, 39.35], [21.65, 37.75], [21.35, 34.55],
-        [20.0, 32.55], [18.65, 34.55], [18.35, 37.75]
-    ]);
-}
-
-module crystal_top_2d() {
-    // 顶部小平面晶台（按外廓中心缩放约 46%，四周形成六面斜坡切面）
-    translate([20.0, 35.95]) scale([0.46, 0.46])
-        translate([-20.0, -35.95]) crystal_outer_2d();
-}
-
-module crystal_solid_internal() {
-    // 六棱台锥面突起：从 z=0 银背板向外收束到 z=-1.2 晶顶，不是垂直色块拉伸
-    hull() {
-        translate([0, 0, -0.01]) linear_extrude(0.01) crystal_outer_2d();
-        translate([0, 0, -crystal_relief]) linear_extrude(0.01) crystal_top_2d();
-    }
-}
-
 module silver_plate_2d() {
     intersection() {
         region_clip_2d();
@@ -192,9 +169,8 @@ module body_solid_internal() {
             panel_blank();
             translate([0, 0, -body_relief])
                 linear_extrude(body_relief + 0.15) silver_plate_2d();
-            crystal_solid_internal();
         }
-        // 分色沟槽只切主托台 0.6mm 浮雕层，刀具精确止于 z=0，不碰背板与水晶
+        // 只切新增 0.6mm 浮雕层，刀具精确止于 z=0，不碰 3.2mm 背板
         translate([0, 0, -body_relief - 0.01])
             linear_extrude(body_relief + 0.01) flush_keepout_2d();
     }

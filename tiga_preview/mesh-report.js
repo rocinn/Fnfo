@@ -6,7 +6,7 @@ export const MESH_REPORT = {
     {
       "name": "封闭流形 · body",
       "pass": true,
-      "detail": "6,180 三角面，体积 3991.52 mm³，包络 [0.0, 0.0, -1.2]~[40.0, 42.0, 3.2]"
+      "detail": "6,144 三角面，体积 3981.46 mm³，包络 [0.0, 0.0, -0.6]~[40.0, 42.0, 3.2]"
     },
     {
       "name": "封闭流形 · red",
@@ -26,17 +26,17 @@ export const MESH_REPORT = {
     {
       "name": "封闭流形 · all",
       "pass": true,
-      "detail": "6,932 三角面，体积 4038.67 mm³，包络 [0.0, 0.0, -1.2]~[40.0, 42.0, 3.2]"
+      "detail": "6,896 三角面，体积 4028.61 mm³，包络 [0.0, 0.0, -0.6]~[40.0, 42.0, 3.2]"
     },
     {
-      "name": "核心外廓与水晶六棱台分层突起",
+      "name": "核心外廓与 0.6mm 低浮雕上限（顶部水晶已去除）",
       "pass": true,
-      "detail": "局部 min=[0.0, 0.0, -1.2] max=[40.0, 42.0, 3.2]；晶顶 z=-1.20、主托台顶 z=-0.60、侧面斜坡采样 z=-1.147（证实为锥面切面而非直拉伸）；装配包络约 40 × 49.2 × 42 mm"
+      "detail": "局部 min=[0.0, 0.0, -0.6] max=[40.0, 42.0, 3.2]；原水晶中心点 (20,35.95) 顶面实测 z=0.000（恢复为平整背板正面，无凸起），主托台顶 z=-0.60；装配包络约 40 × 48.6 × 42 mm"
     },
     {
       "name": "四色分件体积守恒",
       "pass": true,
-      "detail": "一体件 4038.665 mm³ vs 四分件和 4038.665 mm³，相对差 0.00000%"
+      "detail": "一体件 4028.610 mm³ vs 四分件和 4028.610 mm³，相对差 0.00000%"
     },
     {
       "name": "四个分件随机三维点零重叠",
@@ -79,9 +79,9 @@ export const MESH_REPORT = {
       "detail": "3154 个背板段随机三维点（z≥0.05，剔除内侧版本刻字）与 A 差异 0 点"
     },
     {
-      "name": "顶部水晶不新增颜色分件、下方三色原样保留",
+      "name": "下方三色保持两线一点、顶部无彩色嵌件",
       "pass": true,
-      "detail": "蓝点直径实测 2.100 mm；顶部水晶并入 body 银甲，red/purple/accent 严格只有下方两线一点（accent 体积 2.07 mm³）"
+      "detail": "蓝点直径实测 2.100 mm；red/purple/accent 严格只有下方两线一点（accent 体积 2.07 mm³），顶部纯银留白且无新增刻字"
     },
     {
       "name": "底座与 A 外部几何一致",
@@ -96,12 +96,12 @@ export const MESH_REPORT = {
   ],
   "meshes": {
     "body": {
-      "triangles": 6180,
-      "volumeMm3": 3991.52,
+      "triangles": 6144,
+      "volumeMm3": 3981.46,
       "bboxMin": [
         0.0,
         0.0,
-        -1.2
+        -0.6
       ],
       "bboxMax": [
         40.0,
@@ -156,12 +156,12 @@ export const MESH_REPORT = {
       "watertight": true
     },
     "all": {
-      "triangles": 6932,
-      "volumeMm3": 4038.67,
+      "triangles": 6896,
+      "volumeMm3": 4028.61,
       "bboxMin": [
         0.0,
         0.0,
-        -1.2
+        -0.6
       ],
       "bboxMax": [
         40.0,
@@ -175,7 +175,6 @@ export const MESH_REPORT = {
   "pocketMinWallMm": 1.4,
   "flushSupportedFaces": 182,
   "flushUnsupportedFaces": 0,
-  "maxReliefMm": 1.2,
-  "plateReliefMm": 0.6,
-  "crystalReliefMm": 1.2
+  "maxReliefMm": 0.6,
+  "plateReliefMm": 0.6
 };

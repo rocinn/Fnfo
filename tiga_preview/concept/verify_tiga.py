@@ -110,10 +110,9 @@ def main() -> int:
 
     b0, b1 = meshes["all"].bbox_min, meshes["all"].bbox_max
     body_m = meshes["body"]
-    crystal_top_z = body_m.z_intervals(20.0, 35.95)[0][0]
+    former_crystal_top_z = body_m.z_intervals(20.0, 35.95)[0][0]
     plate_top_z = body_m.z_intervals(20.0, 30.6)[0][0]
-    slope_z = body_m.z_intervals(20.75, 36.3)[0][0]
-    check("核心外廓与水晶六棱台分层突起", approx(b0[0], 0) and approx(b1[0], 40) and approx(b0[1], 0) and approx(b1[1], 42) and approx(b0[2], -1.2) and approx(b1[2], 3.2) and approx(crystal_top_z, -1.2, 0.01) and approx(plate_top_z, -0.6, 0.01) and (-1.19 < slope_z < -0.61), f"局部 min={np.round(b0,3).tolist()} max={np.round(b1,3).tolist()}；晶顶 z={crystal_top_z:.2f}、主托台顶 z={plate_top_z:.2f}、侧面斜坡采样 z={slope_z:.3f}（证实为锥面切面而非直拉伸）；装配包络约 40 × 49.2 × 42 mm")
+    check("核心外廓与 0.6mm 低浮雕上限（顶部水晶已去除）", approx(b0[0], 0) and approx(b1[0], 40) and approx(b0[1], 0) and approx(b1[1], 42) and approx(b0[2], -0.6) and approx(b1[2], 3.2) and approx(former_crystal_top_z, 0.0, 0.005) and approx(plate_top_z, -0.6, 0.01), f"局部 min={np.round(b0,3).tolist()} max={np.round(b1,3).tolist()}；原水晶中心点 (20,35.95) 顶面实测 z={former_crystal_top_z:.3f}（恢复为平整背板正面，无凸起），主托台顶 z={plate_top_z:.2f}；装配包络约 40 × 48.6 × 42 mm")
 
     v_all = meshes["all"].volume
     v4 = sum(meshes[k].volume for k in part_names)
@@ -200,7 +199,7 @@ def main() -> int:
     acc = meshes["accent"]
     acc_w = float(acc.bbox_max[0] - acc.bbox_min[0])
     colors_clean = meshes["red"].bbox_max[1] < 14.1 and meshes["purple"].bbox_max[1] < 12.0 and meshes["accent"].bbox_max[1] < 12.8
-    check("顶部水晶不新增颜色分件、下方三色原样保留", approx(acc_w, 2.1, 0.02) and colors_clean and acc.volume < 4, f"蓝点直径实测 {acc_w:.3f} mm；顶部水晶并入 body 银甲，red/purple/accent 严格只有下方两线一点（accent 体积 {acc.volume:.2f} mm³）")
+    check("下方三色保持两线一点、顶部无彩色嵌件", approx(acc_w, 2.1, 0.02) and colors_clean and acc.volume < 4, f"蓝点直径实测 {acc_w:.3f} mm；red/purple/accent 严格只有下方两线一点（accent 体积 {acc.volume:.2f} mm³），顶部纯银留白且无新增刻字")
 
     def compare_parts(ma, me, box, label):
         lo, hi = box
@@ -236,9 +235,8 @@ def main() -> int:
         "pocketMinWallMm": round(min_wall, 2),
         "flushSupportedFaces": interface_faces,
         "flushUnsupportedFaces": unsupported,
-        "maxReliefMm": 1.2,
+        "maxReliefMm": 0.6,
         "plateReliefMm": 0.6,
-        "crystalReliefMm": 1.2,
     }
     (ROOT / "mesh-report.js").write_text("// 由 concept/verify_tiga.py 自动生成\nexport const MESH_REPORT = " + json.dumps(report, ensure_ascii=False, indent=2) + ";\n", encoding="utf-8", newline="\n")
     print("\nRESULT:", "ALL PASS" if passed else "HAS FAILURES", f"({sum(r['pass'] for r in results)}/{len(results)})")

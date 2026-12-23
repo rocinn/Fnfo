@@ -16,7 +16,7 @@ const VARIANTS: { key: CaseVariantKey; name: string; desc: string; img: string }
   { key: 'D1', name: '内嵌小电视', desc: '内嵌 V 天线 + 圆角电视饰圈，保持 A 外廓', img: '/images/variant_D1.webp' },
   { key: 'D2', name: '外伸小电视', desc: '顶边外伸短粗 V 天线，小电视剪影最鲜明', img: '/images/variant_D2.webp' },
   { key: 'E', name: '初号机装甲', desc: '独角怒眉 + 紫绿拘束肩甲，四色浮雕收在 A 外廓', img: '/images/variant_E.webp' },
-  { key: 'F', name: '光之色带', desc: '水晶切面突起 + 红紫折线蓝点，迪迦色彩印象', img: '/images/variant_F.webp' },
+  { key: 'F', name: '光之色带', desc: '红紫平行折线 + 一点蓝，银底留白的迪迦色彩印象', img: '/images/variant_F.webp' },
 ]
 
 export default function Showcase() {

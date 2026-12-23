@@ -57,7 +57,7 @@ const SCHEMES: RawScheme[] = [
     cover: ['石墨黑', '#262330'], face: ['初号机紫', '#5E2D96'], base: ['石墨黑', '#262330'], accent: '#A6E322', trim: '#A6E322', signal: '#F28A1E', core: '#D9362B' },
   { name: '初号机白壳', tag: '直接沿用 A 云朵白底座/上盖，只换一块紫绿前面板即可',
     cover: ['云朵白', '#ECE9E2'], face: ['初号机紫', '#5E2D96'], base: ['云朵白', '#ECE9E2'], accent: '#A6E322', trim: '#A6E322', signal: '#F28A1E', core: '#D9362B' },
-  { name: '光之色带', tag: '光之色带 F 推荐：钛银灰壳 + 亮银面甲，顶部水晶突起配红紫折线与蓝点',
+  { name: '光之色带', tag: '光之色带 F 推荐：钛银灰壳 + 亮银留白面板，红紫折线与蓝点收在屏幕下方',
     cover: ['钛银灰', '#738196'], face: ['光之银', '#DCE3EC'], base: ['钛银灰', '#738196'], accent: '#25BFF2', trim: '#DCE3EC', red: '#C92330', purple: '#563A96', dot: '#25BFF2' },
   { name: '色带白壳', tag: '直接沿用 A 云朵白底座/上盖，只换一块四色光之色带前面板',
     cover: ['云朵白', '#ECE9E2'], face: ['光之银', '#DCE3EC'], base: ['云朵白', '#ECE9E2'], accent: '#25BFF2', trim: '#ECE9E2', red: '#C92330', purple: '#563A96', dot: '#25BFF2' },

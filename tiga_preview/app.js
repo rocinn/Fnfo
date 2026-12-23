@@ -12,7 +12,7 @@ const SCHEMES = {
   multi: {
     case: '#738196', body: '#DCE3EC', red: '#C92330', purple: '#563A96', accent: '#25BFF2',
     title: '红紫银 · 复合型色彩印象', code: 'MULTI PALETTE',
-    note: '顶部银色切面水晶靠立体折光点睛，下方赤红与蓝紫折线、蓝点保留主色记忆。',
+    note: '顶部恢复纯银留白，下方一道赤红与一道蓝紫平行折线加一颗小蓝点，干净克制。',
   },
   power: {
     case: '#6F7B8C', body: '#E2E6EC', red: '#D12A32', purple: '#D12A32', accent: '#D12A32',
@@ -136,7 +136,6 @@ function renderHeroMini() {
 // ---------- 简洁正视构成图 ----------
 const FEATURES = [
   { key: 'plate', label: '切角银托台（0.6mm 低浮雕）' },
-  { key: 'crystal', label: '顶部切面水晶突起' },
   { key: 'redLine', label: '赤红主折线（一道斜切带）' },
   { key: 'purpleLine', label: '蓝紫副折线（平行留白）' },
   { key: 'accentDot', label: '一颗蓝点（⌀2.1mm）' },
@@ -152,11 +151,6 @@ function featureInfo(key) {
     };
   }
   const map = {
-    crystal: {
-      tag: '只取晶形 · 不画头冠', title: '顶部切面水晶突起',
-      desc: '取迪迦额前水晶的细长六边轮廓，做成真正的六棱台立体切面：底部晶形向上收束成一块小平面晶顶，六条斜边在光线下形成明暗切面。直接用银甲本体表现，不额外描一圈彩色边框。',
-      specs: [['底部晶形外廓', '宽 3.30 × 高 6.80 mm'], ['水晶突起高度', '1.20 mm（局部晶顶 z=-1.2）'], ['顶部平面晶台', '按外廓约 46% 收束'], ['所属 STL 分件', 'body.stl（银甲主体，不加分件）']],
-    },
     plate: {
       tag: '轻 · 不堆叠甲块', title: '一整块简洁切角银托台',
       desc: '不再在顶部捏头冠、不再沿屏幕两侧竖红色“面纹”，只用一块 C1.8 切角的低矮银台把视窗和下方色带收成一个整体。正面所有彩色块都与这块银台顶面齐平。',
@@ -178,8 +172,8 @@ function featureInfo(key) {
       specs: [['直径实测', '2.100 mm（STL 实测）'], ['圆心位置', '局部 (20, 11.65)'], ['周边分色沟槽', '宽 0.4 × 深 0.6 mm（止 z=0）']],
     },
     space: {
-      tag: '克制感来源', title: '水晶四周继续留白',
-      desc: '水晶突起之外仍保留大面积银面：没有头冠、没有眉眼或口缝，也没有正面字样。四角螺丝位周围 R2.5mm 禁布区同样保持平整。',
+      tag: '克制感来源', title: '把顶部留给干净银色',
+      desc: '视窗上方银面完全留白：去掉额头水晶包后不再加任何立体点缀，也没有眉眼口缝或正面字样。四角螺丝位周围 R2.5mm 禁布区同样保持平整。',
       specs: [['正面新增刻字 / 新增孔', '0 处 / 0 个'], ['沉孔禁布半径', '2.50 mm（留 0.75mm 平环）'], ['A 原版视窗与背结构', '100% 保留']],
     },
   };
@@ -225,7 +219,7 @@ function renderDrawing() {
       <line x1="540" y1="56" x2="584" y2="56" stroke="#526A86"/><line x1="540" y1="518" x2="584" y2="518" stroke="#526A86"/>
       ${line(574, 56, 574, 518)}
       <g transform="translate(590,287) rotate(-90)"><rect x="-44" y="-11" width="88" height="22" rx="3" fill="${c.paper}"/><text x="0" y="4" text-anchor="middle">42.0 mm</text></g>
-      <text x="320" y="47" text-anchor="middle" font-size="10.5">面板浮雕 0.60 mm · 顶部水晶突起 1.20 mm</text>
+      <text x="320" y="47" text-anchor="middle" font-size="10.5">正面浮雕仅 0.60 mm · 顶部纯银留白</text>
     </g>` : '';
 
   const zones = state.showZones ? `
@@ -242,8 +236,7 @@ function renderDrawing() {
         hit('redLine', '红折线说明', '<polygon points="6.2,13.3 20,7.5 33.8,13.3 33.8,14.4 20,8.8 6.2,14.4" class="hl"/>'),
         hit('purpleLine', '紫折线说明', '<polygon points="5.2,10.7 20,4.8 34.8,10.7 34.8,11.8 20,6.0 5.2,11.8" class="hl"/>'),
         hit('accentDot', '蓝点说明', '<circle cx="20" cy="11.65" r="1.8" class="hl"/>'),
-        hit('space', '顶部留白说明', '<rect x="5.8" y="32.0" width="10.8" height="8.0" rx="1" class="hl"/><rect x="23.4" y="32.0" width="10.8" height="8.0" rx="1" class="hl"/>'),
-        hit('crystal', '顶部切面水晶说明', '<polygon points="20.0,39.35 21.65,37.75 21.35,34.55 20.0,32.55 18.65,34.55 18.35,37.75" class="hl"/>'),
+        hit('space', '顶部留白说明', '<rect x="5.5" y="31.5" width="29" height="7.5" rx="1" class="hl"/>'),
       ].join('');
 
   $('#drawingMount').innerHTML = `
@@ -287,9 +280,8 @@ function renderSection() {
       ${p(s.accent, colored ? state.colors.accent : state.colors.body)}
       <rect x="${X(29.2)}" y="${Y(1.4)}" width="${5 * sx}" height="${1.8 * sz}" fill="url(#sh)" stroke="#B45309" stroke-dasharray="3 2"/>
       <defs><pattern id="sh" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#D97706" opacity=".55"/></pattern></defs>
-      ${h(-1.2, '#2563EB', 'z=-1.2 晶顶', -2)}
-      ${h(-0.6, '#0284C7', 'z=-0.6 台面', 6)}
-      ${h(0, '#334155', 'z=0 原面', 14)}
+      ${h(-0.6, '#2563EB', 'z=-0.6 顶', -2)}
+      ${h(0, '#334155', 'z=0 原面', 6)}
       ${h(3.2, '#334155', 'z=3.2 底')}
       <text x="${(X(14.95) + X(29.05)) / 2}" y="132" text-anchor="middle" font-family="Microsoft YaHei, sans-serif" font-size="10" font-weight="700" fill="#244B78">视窗 14.1 mm 贯通</text>
       <text x="${X(8)}" y="132" text-anchor="middle" font-family="Microsoft YaHei, sans-serif" font-size="10" fill="#5B7595">面板 0.6mm</text>
@@ -492,7 +484,7 @@ function syncUI() {
   $$('.mode-tab').forEach((b) => { const on = b.dataset.variant === state.variant; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); });
   $('#stageKicker').textContent = isA ? 'A · BASELINE' : `F-01 · ${(SCHEMES[state.scheme]?.code || 'CUSTOM PALETTE')}`;
   $('#stageTitle').textContent = isA ? 'A 原版（平板 + 原版数据屏）' : (SCHEMES[state.scheme]?.title || '自定义外壳配色');
-  $('#envelopeText').textContent = isA ? 'A 包络 40 × 48 × 42 mm' : '含水晶包络 40 × 49.2 × 42 mm';
+  $('#envelopeText').textContent = isA ? 'A 包络 40 × 48 × 42 mm' : '含浮雕包络 40 × 48.6 × 42 mm';
   $('#fallbackImage').src = isA ? './assets/fallback-a.png' : './assets/fallback-f01.png';
 
   for (const id of ['Case', 'Body', 'Red', 'Purple', 'Accent']) $(`#color${id}`).disabled = isA;

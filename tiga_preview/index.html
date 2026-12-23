@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="基于 FNFO A 版外壳的迪迦色彩风格极简设计：顶部切面水晶突起、红紫平行折线与蓝点，低浮雕不改 A 结构与原版屏幕。">
+  <meta name="description" content="基于 FNFO A 版外壳的迪迦色彩风格极简设计：顶部纯银留白、红紫平行折线与蓝点，0.6mm 低浮雕不改 A 结构与原版屏幕。">
   <meta name="theme-color" content="#0C1624">
   <title>F-01 光之色带 · 迪迦色彩风格外壳概念</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -39,7 +39,7 @@
       <div class="hero-copy">
         <p class="kicker">BASED ON A_SHAPE_ONLY · COLOR &amp; LINE STUDY</p>
         <h1>取迪迦的色彩与线条，<br><span class="accent-text">不画迪迦的脸。</span></h1>
-        <p class="hero-lead">顶部只取额前水晶的细长切面突起，下方保留赤红、蓝紫两条平行折线和一颗计时器蓝点。没有头冠、眼睛或复杂胸甲；色带面板仅 0.6 mm 低浮雕，水晶突起 1.2 mm，A 的结构和原版数据屏原样保留。</p>
+        <p class="hero-lead">顶部恢复干净的纯银留白，只把赤红、蓝紫两条平行折线和一颗计时器蓝点收在屏幕下方。去掉额头水晶包，也不加头冠、眼睛或复杂胸甲；最大正面浮雕只有 0.6 mm，A 的结构和原版数据屏原样保留。</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#workbench">查看 3D 外壳</a>
           <a class="btn btn-outline" href="./downloads/F01_concept_pack.zip" download>下载外壳概念包 ZIP</a>
@@ -52,16 +52,16 @@
         <div class="mini-front" id="heroMiniFront" aria-hidden="true"></div>
         <div class="hero-metrics">
           <div><strong>0 改动</strong><span>A 底座与上盖外部</span></div>
-          <div><strong>0.6 mm</strong><span>色带面板浮雕</span></div>
-          <div><strong>1.2 mm</strong><span>顶部水晶突起</span></div>
+          <div><strong>0.6 mm</strong><span>最大正面浮雕</span></div>
+          <div><strong>4 色</strong><span>普通 AMS 直出</span></div>
         </div>
-        <p class="hero-card-foot">含水晶包络约 40 × 49.2 × 42 mm，仍只比 A 的 40 × 48 × 42 mm 多 1.2 mm。</p>
+        <p class="hero-card-foot">含浮雕包络约 40 × 48.6 × 42 mm，只比 A 的 40 × 48 × 42 mm 厚 0.6 mm。</p>
       </aside>
     </section>
 
     <section class="wrap workbench-section" id="workbench" aria-label="三维外壳工作台">
       <div class="principle-strip" aria-label="设计原则">
-        <span><b>01</b> 顶部水晶突起</span>
+        <span><b>01</b> 顶部纯银留白</span>
         <span><b>02</b> 红紫平行折线</span>
         <span><b>03</b> 一颗计时器蓝点</span>
         <span><b>04</b> 无五官 · 无正面刻字</span>
@@ -90,7 +90,7 @@
               <img id="fallbackImage" src="./assets/fallback-f01.png" alt="F-01 光之色带外壳三维静态渲染">
               <p>当前环境未启用 WebGL，已显示静态渲染图。</p>
             </div>
-            <div class="stage-dims" id="stageDims"><span>核心 40 × 42 mm</span><span>面板 0.6 · 水晶 1.2</span><span>视窗 25.5 × 14.1</span></div>
+            <div class="stage-dims" id="stageDims"><span>核心 40 × 42 mm</span><span>浮雕 ≤ 0.6 mm</span><span>视窗 25.5 × 14.1</span></div>
             <div class="stage-note">A 底座 + A 上盖 + F-01 低浮雕前面板</div>
           </div>
           <div class="stage-toolbar" aria-label="视角与显示控制">
@@ -114,7 +114,7 @@
             <output id="explodeVal" for="explodeRange">0 mm</output>
             <button type="button" class="ghost-btn" id="explodeBtn" aria-pressed="false">一键分解</button>
           </div>
-          <div class="stage-foot"><span id="envelopeText">含水晶包络 40 × 49.2 × 42 mm</span><span id="meshStats">网格加载中</span></div>
+          <div class="stage-foot"><span id="envelopeText">含浮雕包络 40 × 48.6 × 42 mm</span><span id="meshStats">网格加载中</span></div>
         </div>
 
         <aside class="control-rail" aria-label="外壳配色控制">
@@ -159,8 +159,7 @@
             <div class="card-title"><h2>面板只做了这些</h2><span>实 STL 尺寸</span></div>
             <ul class="clean-list">
               <li><i class="sw-silver"></i><div><strong>切角银托台</strong><span>0.6 mm 低浮雕，托住视窗与色带</span></div></li>
-              <li><i class="sw-crystal"></i><div><strong>顶部切面水晶突起</strong><span>细长六边晶形，六棱台斜坡切面</span></div></li>
-              <li><i class="sw-red"></i><div><strong>赤红主折线</strong><span>带宽 1.36 mm，一道干净斜切带</span></div></li>
+                            <li><i class="sw-red"></i><div><strong>赤红主折线</strong><span>带宽 1.36 mm，一道干净斜切带</span></div></li>
               <li><i class="sw-purple"></i><div><strong>蓝紫副折线</strong><span>带宽 1.16 mm，与红折线平行留白</span></div></li>
               <li><i class="sw-blue"></i><div><strong>一颗蓝点</strong><span>⌀2.10 mm，无金环、无外框</span></div></li>
             </ul>
@@ -184,7 +183,7 @@
         <div class="section-head">
           <div>
             <p class="kicker">REAL STL SLICE · SIMPLE COLOR BLOCKS</p>
-            <h2 id="compositionTitle">正面构成：水晶点睛，色带收底</h2>
+            <h2 id="compositionTitle">正面构成：简单几块色，一眼读完</h2>
             <p class="section-lead">下图色块直接取自真实 STL 切片，随「四色分件 / 单色一体」同步切换。点右侧条目查看构成逻辑，不再拆解复杂角色特征。</p>
           </div>
           <div class="blue-actions">
@@ -263,7 +262,7 @@
             </div>
             <ol class="steps">
               <li><strong>直接打印一体件：</strong>只打 <code>stl/display_shim.stl</code>（背面 z=3.2 贴床、正面朝上）。不需要中途暂停换料。</li>
-              <li><strong>单色也成立：</strong>红折线、紫折线和蓝点都由 0.4 mm 深沟槽勾边，单色打印靠凹凸阴影与水晶斜坡切面就能看清轮廓。</li>
+              <li><strong>单色也成立：</strong>红折线、紫折线和蓝点都由 0.4 mm 深沟槽勾边，单色打印靠凹凸阴影就能看清两道折线与圆点。</li>
               <li><strong>想补色很简单：</strong>色块顶面互相齐平，沟槽就是天然边界；用红、紫、蓝丙烯笔点涂后擦掉平面余漆即可。</li>
             </ol>
           </div>
@@ -291,7 +290,7 @@
           <div class="verify-kpis">
             <div><strong id="kpiVol">—</strong><span>四分件体积误差</span></div>
             <div><strong>0.00 mm</strong><span>背板额外减薄</span></div>
-            <div><strong id="kpiRelief">1.20 mm</strong><span>水晶最大突起</span></div>
+            <div><strong id="kpiRelief">1.20 mm</strong><span>最大正面浮雕</span></div>
           </div>
           <details>
             <summary>展开 18 项检查明细</summary>
@@ -301,7 +300,7 @@
           <div class="section-card">
             <h4>中线真实剖面（STL 截切 X=19.93）</h4>
             <div id="sectionMount"></div>
-            <p>中部色带面板为 0.6 mm 薄层，顶部水晶向外突起 1.2 mm；全部向外生长，3.2 mm 银背板一毫米不减。</p>
+            <p>新增色带面板仅为贴在完整 3.2 mm 银背板上的 0.6 mm 薄层；顶部无额外水晶包，背板一毫米不减。</p>
           </div>
         </aside>
       </div>
