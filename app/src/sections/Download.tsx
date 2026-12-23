@@ -35,7 +35,7 @@ const ARTIFACTS = [
     name: '外壳 STL（A/B/C/D1/D2/E/F）',
     version: `v${STL_VERSION}`,
     tag: 'stl-v' + STL_VERSION,
-    desc: '七种外观三件套（底板 / 盖子 / 前面板）：A/B/C + 小电视 D1/D2 + 初号机 E + 光之色带 F；含隐藏式定位凸台与凹槽。',
+    desc: '七种外观三件套（底板 / 盖子 / 前面板）：A/B/C + 小电视 D1/D2 + 紫绿撞色 E + 光之色带 F；含隐藏式定位凸台与凹槽。',
     href: STL_RELEASES_URL,
     primary: true,
   },

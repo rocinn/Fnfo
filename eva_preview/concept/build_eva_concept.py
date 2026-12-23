@@ -1,4 +1,4 @@
-"""导出 E-01 初号机概念外壳的 STL（只写入 eva_preview/，不改动正式 variants）。
+"""导出 E 紫绿撞色纯配色前面板与 A 继承底座/上盖 STL（只写入 eva_preview/，不改动正式 variants）。
 
 用法：
     python eva_preview/concept/build_eva_concept.py
@@ -45,7 +45,7 @@ def main() -> None:
     export(openscad, PARTS_SCAD / "esp32c3_base.scad", STL_OUT / "esp32c3_base.stl")
     export(openscad, PARTS_SCAD / "esp32c3_cover.scad", STL_OUT / "esp32c3_cover.stl")
     export(openscad, PARTS_SCAD / "display_shim.scad", STL_OUT / "display_shim.stl", {"part": "all"})
-    for part in ("body", "trim", "signal", "core"):
+    for part in ("body", "trim", "core", "signal"):
         export(openscad, PARTS_SCAD / "display_shim.scad", STL_OUT / "parts" / f"{part}.stl", {"part": part})
     print("全部 STL 导出完成。")
 

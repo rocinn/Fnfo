@@ -779,3 +779,46 @@ a, button, input, summary, [tabindex="0"] { -webkit-tap-highlight-color: transpa
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
+
+/* 简化重做版增补规则 */
+.scheme-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.custom-colors.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ams-parts-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ams-parts-grid.three .ams-part strong { font-size: 12px; }
+.ams-parts-grid.three .ams-part code { font-size: 10px; }
+
+.palette-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 2px; }
+.palette-chips span { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 3px; padding: 3px 7px; }
+.palette-chips i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+.screen-ref-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+.screen-ref-canvas-wrap {
+  background: var(--bg-deep);
+  border: 1px solid rgba(180, 242, 42, 0.3);
+  border-radius: 6px;
+  padding: 14px;
+}
+.screen-ref-canvas-wrap canvas { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; image-rendering: pixelated; }
+.ref-title { margin: 10px 0 10px; font-size: 22px; }
+.ref-desc { margin: 0 0 14px; font-size: 15px; color: var(--muted); line-height: 1.75; }
+
+@media (max-width: 900px) {
+  .screen-ref-card { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 16px; }
+}
+@media (max-width: 480px) {
+  .scheme-grid.three { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* E 纯配色四色嵌件版补充布局 */
+.ams-parts-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.custom-colors.five { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.drawing-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }

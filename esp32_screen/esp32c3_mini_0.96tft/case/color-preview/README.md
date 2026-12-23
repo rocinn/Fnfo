@@ -30,4 +30,4 @@ python build_data.py
 python build_variants_data.py
 ```
 
-脚本会生成 `app/src/lib/caseVariantsData.ts` 加载器和 `app/src/lib/caseVariants/{A,B,C,D1,D2,E,F}.ts` 独立数据文件。各版 `stl/` 都只包含三件打印件；分色预览辅助层取自各版 `render/`（D 版 `trim`，E 版 `trim/signal/core`，F 版 `red/purple/dot`），不会混作额外打印件。
+脚本会生成 `app/src/lib/caseVariantsData.ts` 加载器和 `app/src/lib/caseVariants/{A,B,C,D1,D2,E,F}.ts` 独立数据文件。各版 `stl/` 都只包含三件打印件；分色预览辅助层取自各版 `render/`（D 版 `trim`，E 版 `trim/signal/core`（E 中 `core` 为浅灰侧条分色层），F 版 `red/purple/dot`），不会混作额外打印件。

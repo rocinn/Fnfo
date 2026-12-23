@@ -1,13 +1,13 @@
-"""导出正式 E_eva 三件套打印 STL、官网分色预览辅助层与 AMS 多零件参考网格。
+"""导出正式 E_eva 三件套打印 STL、官网分色预览辅助层与 AMS 四色分件参考网格（纯配色齐平嵌件版）。
 
 用法（Windows 默认 OpenSCAD 路径，其他平台用环境变量 OPENSCAD 指定）：
     python esp32_screen/esp32c3_mini_0.96tft/case/variants/build_e_variant.py
 
 约束：
 - stl/ 下严格只有三件打印 STL：esp32c3_base / esp32c3_cover / display_shim（一体前面板，part="all"）。
-- render/ 下 trim/signal/core 仅供官网查看器与 assembly.scad 分色叠加显示，不是额外打印件。
-- ams_parts/ 下 body/trim/signal/core 四个网格互不重叠，供 AMS 作为同一对象的多个零件导入；
-  脚本自检四件体积和等于 stl/display_shim.stl 一体件体积（误差 <0.01%）。
+- render/ 下 trim/signal/core 三个文件仅供官网查看器与 assembly.scad 分色叠加显示，不是额外打印件。
+- ams_parts/ 下 body/trim/core/signal 四个网格互不重叠（对应紫/翠绿/浅灰/暖橙），供普通 4 槽 AMS 作为同一对象
+  的多个零件导入；脚本自检四件体积和等于 stl/display_shim.stl 一体件体积（误差 <0.01%）。
 """
 from pathlib import Path
 import math
@@ -18,6 +18,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 VDIR = HERE / "E_eva"
+COLOR_PARTS = ("body", "trim", "core", "signal")
 
 
 def find_openscad() -> str:
@@ -54,7 +55,6 @@ def stl_volume(path: Path) -> tuple[int, float]:
         ax, ay, az = vals[3], vals[4], vals[5]
         bx, by, bz = vals[6], vals[7], vals[8]
         cx, cy, cz = vals[9], vals[10], vals[11]
-        # dot(a, cross(b, c)) / 6
         cx_y_cz = by * cz - bz * cy
         cx_z_cx = bz * cx - bx * cz
         cx_x_cy = bx * cy - by * cx
@@ -72,19 +72,21 @@ def main() -> None:
         run_export(openscad, parts / f"{name}.scad", VDIR / "stl" / f"{name}.stl")
     run_export(openscad, parts / "display_shim.scad", VDIR / "stl" / "display_shim.stl", "all")
 
-    # 官网分色叠加预览辅助层（不单独打印）
+    # 官网分色叠加预览辅助层（trim=翠绿四块，signal=暖橙对角两点，core=浅灰两侧条；均不单独打印）
     for part in ("trim", "signal", "core"):
         run_export(openscad, parts / "display_shim.scad", VDIR / "render" / f"display_shim_{part}.stl", part)
 
     # AMS 四色多零件导入参考（互不重叠）
-    for part in ("body", "trim", "signal", "core"):
+    for part in COLOR_PARTS:
         run_export(openscad, parts / "display_shim.scad", VDIR / "ams_parts" / f"{part}.stl", part)
 
     stl_files = sorted(p.name for p in (VDIR / "stl").glob("*.stl"))
     assert stl_files == ["display_shim.stl", "esp32c3_base.stl", "esp32c3_cover.stl"], f"stl/ 打印件数量异常: {stl_files}"
+    ams_files = sorted(p.name for p in (VDIR / "ams_parts").glob("*.stl"))
+    assert ams_files == sorted(f"{p}.stl" for p in COLOR_PARTS), f"ams_parts/ 文件集异常: {ams_files}"
 
     n_all, v_all = stl_volume(VDIR / "stl" / "display_shim.stl")
-    vols = [stl_volume(VDIR / "ams_parts" / f"{p}.stl")[1] for p in ("body", "trim", "signal", "core")]
+    vols = [stl_volume(VDIR / "ams_parts" / f"{p}.stl")[1] for p in COLOR_PARTS]
     v_sum = sum(vols)
     diff_pct = abs(v_all - v_sum) / v_all * 100.0
     assert math.isfinite(diff_pct) and diff_pct < 0.01, f"四件体积和不守恒: {v_all} vs {v_sum} ({diff_pct}%)"

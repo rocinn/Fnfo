@@ -9,39 +9,30 @@ const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// ---------- 配色与常量 ----------
+// ---------- 配色预设（聚焦参考图配色：黑壳 + 紫罗兰 + 翠绿 + 浅灰 + 暖橙） ----------
 const SCHEMES = {
   classic: {
-    case: '#262330', body: '#5E2D96', trim: '#A6E322', signal: '#F28A1E', core: '#D9362B', metal: false, screenTheme: 'classic',
-    note: '紫甲 + 荧光绿顶甲 + 橙进气口 + 红核心，外壳打深炭黑作为拘束外框，让紫色装甲从黑色骨架里“长”出来。',
-  },
-  berserk: {
-    case: '#1E1726', body: '#4A2273', trim: '#C6FF2E', signal: '#FF3B30', core: '#FF2A4A', metal: false, screenTheme: 'berserk',
-    note: '深紫黑拘束框配暗紫主甲，荧光绿与警示红拉高压迫感；再点「触发暴走」，面甲会亮起红眼并闪警戒边框。',
-  },
-  metallic: {
-    case: '#242732', body: '#7C4DCC', trim: '#B7F53D', signal: '#E8A33D', core: '#E03A2F', metal: true, screenTheme: 'metallic',
-    note: '致敬电镀紫/电镀绿金属限定风格：3D 中开启工作室环境反射预览；实体需喷涂电镀或金属耗材，普通换色只能接近色相。',
+    case: '#222226', body: '#9659E3', trim: '#18C96B', core: '#D2D5D8', signal: '#F59216', screenTheme: 'classic',
+    note: '参考图配色关系：炭黑外壳包边、明亮紫罗兰主板、四块翠绿角块、左右浅灰侧条、对角一点暖橙，普通 4 槽 AMS 即可直出。',
   },
   whiteShell: {
-    case: '#ECE9E2', body: '#5E2D96', trim: '#A6E322', signal: '#F28A1E', core: '#D9362B', metal: false, screenTheme: 'whiteShell',
-    note: '直接沿用 A 原版云朵白底座与上盖，甚至不用重打底座/上盖——只换一块 E-01 前面板就能完成主题换装。',
+    case: '#ECE9E2', body: '#9659E3', trim: '#18C96B', core: '#D2D5D8', signal: '#F59216', screenTheme: 'whiteShell',
+    note: '直接沿用 A 原版云朵白底座与上盖（外壳两件都不用重打），只换一块四色平板前面板即可。',
+  },
+  dark: {
+    case: '#1A1722', body: '#7B42C8', trim: '#22E07A', core: '#B8BEC8', signal: '#FFA020', screenTheme: 'dark',
+    note: '低明度深紫罗兰配更亮的翠绿与暖橙，侧条压成冷灰；几何完全相同，只靠颜色气质变化。',
   },
 };
 
-const F = { F_5X8: 0, F_6X10: 1, F_6X13: 2, F_6X13B: 3, F_7X13B: 4, F_9X15B: 5, F_10X20: 6, F_WQY12: 7, F_WQY14: 8 };
+const F = { F_5X8: 0, F_6X10: 1, F_6X13: 2, F_6X13B: 3, F_7X13B: 4, F_10X20: 6, F_WQY12: 7 };
 
 const state = {
   variant: 'eva',
   scheme: 'classic',
-  colors: { ...SCHEMES.classic },
+  colors: { ...pickColors(SCHEMES.classic) },
   colorMode: 'ams',
-  screenPage: 0,
-  berserk: false,
   simLive: true,
-  manualBlinkUntil: 0,
-  countdownSec: 299,
-  timerRunning: false,
   explodeTarget: 0,
   explodeCurrent: 0,
   autoRotate: false,
@@ -51,12 +42,20 @@ const state = {
   blueDims: true,
   blueZones: true,
   blueWire: false,
-  feature: 'horn',
-  section: 'center',
-  printTab: 'duo',
+  feature: 'green',
+  section: 'side',
+  printTab: 'ams',
 };
 
-const sim = { cpu: 23, mem: 41, ip: '192.168.1.6', clock: '22:36', beat: true, blink: false };
+function pickColors(s) {
+  return { case: s.case, body: s.body, trim: s.trim, core: s.core, signal: s.signal };
+}
+
+const sim = { cpu: 23, mem: 41, ip: '192.168.1.6', clock: fmtClock() };
+
+function fmtClock(d = new Date()) {
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
 
 let toastTimer = 0;
 function showToast(text) {
@@ -64,37 +63,39 @@ function showToast(text) {
   el.textContent = text;
   el.classList.add('is-visible');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('is-visible'), 2600);
+  toastTimer = setTimeout(() => el.classList.remove('is-visible'), 2400);
 }
 
-function fmtClock(d = new Date()) {
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
-function fmtTimer(sec) {
-  const s = Math.max(0, Math.round(sec));
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-}
-
-// ---------- 屏幕渲染与纹理合成 ----------
-const pxSource = document.createElement('canvas');
-pxSource.width = 160;
-pxSource.height = 80;
-const pxSourceCtx = pxSource.getContext('2d');
-
+// ---------- 屏幕渲染（唯一配色参考布局；A 对照显示原厂 dash；3D/图纸贴图带黑色屏幕内框） ----------
+const tmp160 = document.createElement('canvas');
+tmp160.width = 160; tmp160.height = 80;
+const stockPx = new PixelCanvas();
 const screenTexCanvas = document.createElement('canvas');
 screenTexCanvas.width = 640;
 screenTexCanvas.height = 354;
 const screenTexCtx = screenTexCanvas.getContext('2d');
 
-const stockPx = new PixelCanvas();
-const labPx = [0, 1, 2].map(() => document.createElement('canvas'));
-labPx.forEach((c) => { c.width = 160; c.height = 80; });
-
 let lastScreenSig = '';
-let lastPixelBuffer = null;
-let lastRenderInfo = null;
+let lastAudit = null;
 let screenDataUrl = '';
+let refSig = '';
+
+function putPixelsTo160(buf) {
+  const ctx = tmp160.getContext('2d');
+  const img = ctx.createImageData(160, 80);
+  for (let i = 0; i < buf.length; i++) {
+    const [r, g, b] = rgb565ToRgb888(buf[i]);
+    img.data[i * 4] = r; img.data[i * 4 + 1] = g; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function blit160(canvas, dw, dh) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(tmp160, 0, 0, dw, dh);
+}
 
 function drawStockDash() {
   const g = stockPx;
@@ -120,88 +121,47 @@ function drawStockDash() {
   return g.buf;
 }
 
-const tmp160 = document.createElement('canvas');
-tmp160.width = 160; tmp160.height = 80;
-
-function putPixelsTo160(buf) {
-  const ctx = tmp160.getContext('2d');
-  const img = ctx.createImageData(160, 80);
-  for (let i = 0; i < buf.length; i++) {
-    const [r, g, b] = rgb565ToRgb888(buf[i]);
-    img.data[i * 4] = r; img.data[i * 4 + 1] = g; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-}
-
-function blit160(canvas, dx, dy, dw, dh) {
-  const ctx = canvas.getContext('2d');
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(tmp160, dx, dy, dw, dh);
-}
-
 function screenThemeKey() {
-  if (state.variant === 'a') return 'classic';
   return (SCHEMES[state.scheme] && SCHEMES[state.scheme].screenTheme) || 'classic';
 }
 
-function renderScreenAndLab(force = false) {
-  const now = performance.now();
+function renderScreen(force = false) {
   sim.clock = fmtClock();
-  sim.beat = state.simLive ? (now % 900) < 450 : true;
-  sim.blink = now < state.manualBlinkUntil || (state.simLive && state.screenPage === 1 && ((now + 700) % 2400) < 160);
-  const timerText = fmtTimer(state.countdownSec);
+  const nextRefSig = [screenThemeKey(), sim.cpu, sim.mem, sim.clock].join('|');
+  if (nextRefSig !== refSig) {
+    refSig = nextRefSig;
+    const refR = renderEvaPixels({ theme: screenThemeKey(), state: { cpu: sim.cpu, mem: sim.mem, ip: sim.ip, clock: sim.clock } });
+    putPixelsTo160(refR.pixels);
+    blit160($('#refScreen'), 640, 320);
+  }
 
-  const sig = [state.variant, state.screenPage, state.scheme, state.berserk, sim.beat, sim.blink, sim.cpu, sim.mem, sim.clock, timerText, state.simLive].join('|');
+  const sig = [state.variant, screenThemeKey(), sim.cpu, sim.mem, sim.clock].join('|');
   if (!force && sig === lastScreenSig) return false;
   lastScreenSig = sig;
 
-  const theme = screenThemeKey();
-  let activeBuf;
+  let mainBuf;
   if (state.variant === 'a') {
-    activeBuf = drawStockDash();
-    putPixelsTo160(activeBuf);
-    blit160($('#miniScreen'), 0, 0, 480, 240);
+    mainBuf = drawStockDash();
   } else {
-    const r = renderEvaPixels({ page: state.screenPage, theme, state: { ...sim, timerText, remainSec: state.countdownSec } });
-    lastRenderInfo = r;
-    lastPixelBuffer = r.pixels;
-    activeBuf = r.pixels;
-    putPixelsTo160(activeBuf);
-    blit160($('#miniScreen'), 0, 0, 480, 240);
-
-    // 三张主题卡各自渲染对应页面（共享当前配色与实时状态）
-    const labState = { ...sim, timerText, remainSec: state.countdownSec };
-    [0, 1, 2].forEach((p) => {
-      const lr = renderEvaPixels({ page: p, theme, state: labState });
-      putPixelsTo160(lr.pixels);
-      blit160($(`canvas[data-lab-screen="${p}"]`), 0, 0, 480, 240);
-    });
+    const r = renderEvaPixels({ theme: screenThemeKey(), state: { cpu: sim.cpu, mem: sim.mem, ip: sim.ip, clock: sim.clock } });
+    lastAudit = r;
+    mainBuf = r.pixels;
   }
+  putPixelsTo160(mainBuf);
+  blit160($('#miniScreen'), 480, 240);
 
-  // 3D 与蓝图共用的视窗贴图：160×80 整数 4 倍最近邻放大到 640×320，上下补深色目镜遮边成 25.5:14.1 比例
-  screenTexCtx.fillStyle = '#140D1F';
+  // 黑色屏幕内框：四边各约 1.3mm 黑边，对应参考图黑色屏幕框与真实 LCD 黑边
+  screenTexCtx.fillStyle = '#16161B';
   screenTexCtx.fillRect(0, 0, 640, 354);
   screenTexCtx.imageSmoothingEnabled = false;
-  screenTexCtx.drawImage(tmp160, 0, 17, 640, 320);
-  const tickCol = state.berserk && state.variant !== 'a' ? '#FF3B30' : (state.variant === 'a' ? '#4F8CFF' : '#B4F22A');
-  screenTexCtx.fillStyle = tickCol;
-  screenTexCtx.fillRect(12, 6, 28, 3); screenTexCtx.fillRect(600, 6, 28, 3);
-  screenTexCtx.fillRect(12, 345, 28, 3); screenTexCtx.fillRect(600, 345, 28, 3);
-
+  screenTexCtx.drawImage(tmp160, 32, 33, 576, 288);
   screenDataUrl = screenTexCanvas.toDataURL('image/png');
   if (three.texture) three.texture.needsUpdate = true;
-
-  // 主控制栏计时与暴走按钮状态
-  $('#timerReadout').textContent = timerText;
-  $('#timerReadout').classList.toggle('is-running', state.timerRunning);
-  $('#timerToggleBtn').setAttribute('aria-pressed', String(state.timerRunning));
-  $('#timerToggleBtn').textContent = state.timerRunning ? '暂停计时' : (state.countdownSec < 299 && state.countdownSec > 0 ? '继续计时' : (state.countdownSec === 0 ? '重新计时' : '启动倒计时'));
 
   const glow = three.screenLight;
   if (glow) {
     if (state.variant === 'a') { glow.color.set('#4F8CFF'); glow.intensity = 1.0; }
-    else if (state.berserk) { glow.color.set('#FF2A3E'); glow.intensity = sim.beat ? 3.2 : 1.6; }
-    else { glow.color.set('#B4F22A'); glow.intensity = 1.3; }
+    else { glow.color.set('#18C96B'); glow.intensity = 1.0; }
   }
   return true;
 }
@@ -211,41 +171,32 @@ function updateBlueprintScreenOnly() {
   if (img && screenDataUrl) img.setAttribute('href', screenDataUrl);
 }
 
-// ---------- 首页小正视图（同样来自真实 STL 切片） ----------
+// ---------- 首页小正视图 ----------
 function renderHeroMini() {
   const b = BLUEPRINT_DATA.front;
-  const f = BLUEPRINT_DATA.front;
   const isA = state.variant === 'a';
-  const body = isA ? '#26262A' : state.colors.body;
-  const trim = isA ? body : state.colors.trim;
-  const sig = isA ? body : state.colors.signal;
-  const core = isA ? body : state.colors.core;
-  const screenImg = screenDataUrl || '';
   $('#heroMiniFront').innerHTML = `
     <svg viewBox="0 0 230 178" role="img" aria-label="当前前面板缩略正视图">
-      <rect x="44" y="16" width="142" height="149" rx="14" fill="${body}" stroke="rgba(246,242,252,0.25)" stroke-width="1.5"/>
-      ${!isA ? `
-      <g transform="matrix(-3.55,0,0,-3.55,186,165)">
-        <path d="${b.body}" fill="${body}" fill-rule="evenodd"/>
-        <path d="${b.trim}" fill="${trim}" fill-rule="evenodd"/>
-        <path d="${b.signal}" fill="${sig}" fill-rule="evenodd"/>
-        <path d="${b.core}" fill="${core}" fill-rule="evenodd"/>
+      <rect x="44" y="16" width="142" height="149" rx="14" fill="${isA ? '#26262A' : '#2E2440'}" stroke="rgba(246,242,252,0.25)" stroke-width="1.5"/>
+      ${!isA ? `<g transform="matrix(-3.55,0,0,-3.55,186,165)">
+        <path d="${b.body}" fill="${state.colors.body}" fill-rule="evenodd"/>
+        <path d="${b.trim}" fill="${state.colors.trim}" fill-rule="evenodd"/>
+        <path d="${b.core}" fill="${state.colors.core}" fill-rule="evenodd"/>
+        <path d="${b.signal}" fill="${state.colors.signal}" fill-rule="evenodd"/>
       </g>` : ''}
-      <rect x="69.74" y="61.87" width="90.53" height="50.05" fill="#140D1F"/>
-      ${screenImg ? `<image href="${screenImg}" x="69.74" y="61.87" width="90.53" height="50.05" preserveAspectRatio="none"/>` : ''}
-      <text x="115" y="175" text-anchor="middle" font-family="Cascadia Mono, Consolas, monospace" font-size="9" fill="#B9ACD6">${isA ? 'A BASELINE · 40 × 42' : 'E-01 FRONT · 40 × 42 CORE'}</text>
+      <rect x="69.74" y="61.87" width="90.53" height="50.05" fill="#16161B"/>
+      ${screenDataUrl ? `<image href="${screenDataUrl}" x="69.74" y="61.87" width="90.53" height="50.05" preserveAspectRatio="none"/>` : ''}
+      <text x="115" y="175" text-anchor="middle" font-family="Cascadia Mono, Consolas, monospace" font-size="9" fill="#B9ACD6">${isA ? 'A BASELINE · 40 × 42' : 'E COLOR BLOCK · FLUSH 0.4mm'}</text>
     </svg>`;
 }
 
-// ---------- 工程蓝图与特征数据 ----------
+// ---------- 工程蓝图与特征 ----------
 const FEATURES_E = [
-  { key: 'horn', label: '中央独角（凿刃不越界）' },
-  { key: 'pylon', label: '双肩拘束器与肩鳍绿芯' },
-  { key: 'visor', label: '怒眉目镜框与战术视窗' },
-  { key: 'cheek', label: '绿色面颊与分件刻线' },
-  { key: 'signal', label: '橙色进气口信号分区' },
-  { key: 'core', label: '红色核心、领甲与底纹' },
-  { key: 'screw', label: '四角合壳沉孔禁布区' },
+  { key: 'green', label: '翠绿角块（4 块）' },
+  { key: 'grey', label: '浅灰侧条（2 条）' },
+  { key: 'orange', label: '对角暖橙点缀（2 枚）' },
+  { key: 'purple', label: '紫罗兰主面与齐平沟槽' },
+  { key: 'screw', label: '四角沉孔与 A 继承边界' },
 ];
 
 const FEATURES_A = [
@@ -254,83 +205,80 @@ const FEATURES_A = [
   { key: 'screw', label: 'A 四角合壳沉孔' },
 ];
 
-const P_HORN = [[18.35, 33.2], [21.65, 33.2], [21.75, 37.6], [20.78, 41.25], [19.22, 41.25], [18.25, 37.6]];
-const P_PYLON_L = [[5.7, 29.4], [12.2, 29.2], [13.5, 31.6], [11.7, 41.15], [6.2, 40.5]];
-const P_PYLON_R = P_PYLON_L.map(([x, y]) => [40 - x, y]);
-const P_CHEEK_L = [[4.2, 9.2], [7.4, 11.8], [5.2, 12.6], [5.1, 29.2], [2.3, 27.8], [2.1, 12.0]];
-const P_CHEEK_R = P_CHEEK_L.map(([x, y]) => [40 - x, y]);
-const P_SIG_L = [[8.6, 12.35], [15.4, 12.35], [14.0, 9.8], [9.2, 10.1]];
-const P_SIG_R = P_SIG_L.map(([x, y]) => [40 - x, y]);
+function chamferArr(x0, y0, w, h, c) {
+  return [
+    [x0 + c, y0], [x0 + w - c, y0], [x0 + w, y0 + c], [x0 + w, y0 + h - c],
+    [x0 + w - c, y0 + h], [x0 + c, y0 + h], [x0, y0 + h - c], [x0, y0 + c],
+  ];
+}
+
+const P_GREEN_FRAMES = [
+  chamferArr(2.2, 8.2, 3.8, 6.4, 1.0), chamferArr(2.2, 28.2, 3.8, 6.4, 1.0),
+  chamferArr(34.0, 8.2, 3.8, 6.4, 1.0), chamferArr(34.0, 28.2, 3.8, 6.4, 1.0),
+];
+const P_GREY_FRAMES = [chamferArr(2.2, 15.8, 3.8, 11.2, 0.8), chamferArr(34.0, 15.8, 3.8, 11.2, 0.8)];
+const P_ORANGE_1 = [[28.4, 34.4], [32.6, 34.4], [32.6, 30.4]];
+const P_ORANGE_2 = [[11.6, 9.6], [7.4, 9.6], [7.4, 13.6]];
 
 function featureInfo(key) {
-  const minWall = MESH_REPORT.pocketMinWallMm || 2.6;
-  const isA = state.variant === 'a';
-  if (isA) {
+  const minWall = MESH_REPORT.pocketMinWallMm || 1.4;
+  if (state.variant === 'a') {
     if (key === 'screen') return {
       tag: 'A 原结构 · 严格不动', title: '屏幕阶梯窗与固定结构',
       desc: '穿透开口、右侧背部 1.7mm 阶梯下沉、背部 4 个屏幕固定圆坑与 18.9×5×1.8mm 元件坑完全复制 A。屏幕仍从背面用 4 颗 M2×3 自攻锁紧。',
-      specs: [['正视贯通开口', 'X 7.25–32.75 / Y 14.95–29.05（25.5×14.1）'], ['右侧背阶梯', '深 1.7 mm（底面 z=1.5）'], ['屏幕固定圆坑', '4 × ⌀1.8 × 深 1.0（背面盲孔）'], ['背部元件坑', '18.9 × 5.0 × 深 1.8（不与正面贯通）']],
+      specs: [['正视贯通开口', '25.5 × 14.1 mm'], ['右侧背阶梯', '深 1.7 mm（底面 z=1.5）'], ['屏幕固定圆坑', '4 × ⌀1.8 × 深 1.0（背面盲孔）'], ['背部元件坑', '18.9 × 5.0 × 深 1.8（非贯通）']],
     };
     if (key === 'screw') return {
       tag: 'A 原结构 · 合壳基准', title: '四角合壳沉孔',
-      desc: '四角锁孔中心与 B/C/D1/D2 统一：⌀2.3mm 通孔配正面 ⌀3.5×深 1.2mm 沉孔，使用 M2×8 自攻螺丝锁付上盖与底座。E-01 也完全沿用这一规格。',
-      specs: [['孔心位置', '距左右边 3.0，距上下边 4.15'], ['通孔', '4 × ⌀2.3 mm'], ['沉孔', '4 × ⌀3.5 × 深 1.2 mm'], ['合壳螺丝', 'M2×8 自攻 × 4（长边）']],
+      desc: '四角锁孔中心与 B/C/D1/D2 统一：⌀2.3mm 通孔配正面 ⌀3.5×深 1.2mm 沉孔，使用 M2×8 自攻螺丝锁付上盖与底座。E 也完全沿用这一规格。',
+      specs: [['孔心位置', '距左右边 3.0，距上下边 4.15'], ['通孔', '4 × ⌀2.3 mm'], ['沉孔', '4 × ⌀3.5 × 深 1.2 mm'], ['合壳螺丝', 'M2×8 自攻']],
     };
     return {
       tag: '对照基准', title: 'A 的 40×42 R4 平板',
-      desc: 'A 是简洁的哑光黑圆角平板，外廓 40×42、厚 3.2mm、正面倒角 0.6mm。E-01 没有改动这块平板的外轮廓和任何装配界面，只在正面加装甲浮雕与浅刻。',
+      desc: 'A 是纯平圆角平板，外廓 40×42、厚 3.2mm、正面倒角 0.6mm。E 保持完全相同的平板外廓与安装界面，只把正面划分为参考图配色的四色齐平色区。',
       specs: [['核心外廓', '40.0 × 42.0 mm'], ['背板厚度', '3.2 mm'], ['外角圆角 / 倒角', 'R4 / 0.6 mm'], ['A 正面最大浮雕', '0 mm（纯平面）']],
     };
   }
 
   const map = {
-    horn: {
-      tag: '标志性剪影 · 不做悬空针', title: '中央独角（平顶凿刃）',
-      desc: '初号机最具辨识度的额头单角从紫甲上冠正中伸出，顶部收成 1.56mm 宽平凿刃而非细针尖。最高点仍在 A 的 42mm 顶边以内，下方是完整 3.2mm 背板，所以角的总实体厚度达到 4.4mm。角刃两侧切出 0.65mm 宽、1.2mm 深的阴影沟槽（从 y=34.8 起，避开下方背坑），根部自然融入头冠——即使单色打印也有清晰角刃轮廓。',
-      specs: [['最高点（局部 y）', '41.25 mm（距顶边 0.75 mm）'], ['顶部平刃宽度', '1.56 mm'], ['根部宽度', '3.30 mm'], ['浮雕高度 / 总实体厚', '1.2 / 4.4 mm'], ['角刃两侧沟槽', '宽 0.65 × 深 1.2 mm（y≥34.8，底 z=0）']],
+    green: {
+      tag: '第一撞色 · AMS trim 槽', title: '四角四块翠绿块（trim.stl）',
+      desc: '对应参考图四角的翠绿大色块：左右两列、上下各一块，竖长切角造型，位于视窗两侧外带，不碰视窗也不碰螺丝沉孔。每块翠绿都是 0.4mm 厚齐平嵌件，顶面与紫罗兰面板完全同高，四周被 0.4mm 细沟槽勾勒。',
+      specs: [['数量与排布', '4 块（左上 / 左下 / 右上 / 右下对称）'], ['单块嵌件尺寸', '3.0 × 5.6 mm（外框 3.8 × 6.4）'], ['顶面高度', 'z=-0.4（与紫面齐平，厚 0.4mm）'], ['默认耗材色 / AMS 分件', `${state.colors.trim} / trim.stl`]],
     },
-    pylon: {
-      tag: '双肩拘束器', title: '双肩拘束器与肩鳍绿芯',
-      desc: '把初号机高耸的肩拘束器浓缩成左右两片梯形肩鳍，与头部两侧后掠耳鳍、上冠连成紫甲剪影。每片肩鳍内部嵌一条荧光绿内芯顶甲（顶面高出正面 1.6mm），对应原作黑框绿芯的肩部块面。全部最高点低于 42mm，左右关于 x=20 严格镜像。',
-      specs: [['肩鳍最高点', '41.15 mm（核心高 42 内）'], ['绿芯顶甲总高', '1.60 mm（高出正面）'], ['紫甲边框宽度', '≥1.0 mm 包围绿芯'], ['外伸越界', '0 mm（不外凸超出宽/高）']],
+    grey: {
+      tag: '节奏平衡色 · AMS core 槽', title: '左右两条浅灰侧条（core.stl）',
+      desc: '参考图里两条浅灰块夹在左侧上下绿块与右侧上下绿块之间，用中性浅灰把高饱和的紫和绿隔开、让正面不刺眼。放在视窗左右外侧的正中位置，与上下翠绿块之间各留 1.2mm 连续紫桥。',
+      specs: [['数量与排布', '2 条（左右镜像，y 中心 21.4）'], ['单条嵌件尺寸', '3.0 × 10.4 mm（外框 3.8 × 11.2）'], ['距屏幕视窗净距', '紫桥 1.25 mm（互不接触）'], ['默认耗材色 / AMS 分件', `${state.colors.core} / core.stl`]],
     },
-    visor: {
-      tag: '屏幕即目镜', title: '怒眉目镜框与战术视窗',
-      desc: '原 25.5×14.1mm 屏幕窗被包装成初号机的战术目镜：外侧是八边倒角硬表面装甲框，上方两条荧光绿眉檐内低外高，压出下俯怒眉。绿檐最低点距屏幕顶边仍留 0.5mm 以上净距，贯通切削最后执行，绝不会遮挡屏幕发光区。',
-      specs: [['屏幕贯通窗', '25.5 × 14.1 mm（A 原窗不动）'], ['外框宽 / 角切', '30.2 × 18.6 mm / 2.4 mm 切角'], ['怒眉绿檐厚度', '1.35–1.7 mm'], ['眉檐顶面高', '1.60 mm（Z_print 4.8 mm）']],
+    orange: {
+      tag: '对角点睛 · AMS signal 槽', title: '对角两枚暖橙小三角（signal.stl）',
+      desc: '复刻参考图“斜边朝屏、对角各一点橙”的配色巧思：一枚在视窗右上方、一枚在视窗左下方，关于视窗中心 (20, 22) 严格点对称。两块橙标面积都很小，只起点睛作用，不做任何立体尖刺。',
+      specs: [['数量与位置', '2 枚（右上 + 左下，关于 (20,22) 对称）'], ['单块外框尺寸', '4.2 × 4.0 mm 直角三角形'], ['顶面高度', 'z=-0.4（与其余色面齐平）'], ['默认耗材色 / AMS 分件', `${state.colors.signal} / signal.stl`]],
     },
-    cheek: {
-      tag: '侧面甲与浅刻', title: '绿色面颊与分件刻线',
-      desc: '屏幕左右两侧向外翻出的紫色面颊甲嵌入两条荧光绿竖条，呼应初号机头部两侧绿色面甲；竖条与屏幕唇口之间切 0.76mm 宽纵向分件槽，让三层块面各自独立。所有刻线只切入 1.2mm 浮雕至 z=-0.65，不碰背板。',
-      specs: [['绿面颊宽', '约 1.2 mm'], ['分件刻线宽 / 深', '0.76–0.96 / 0.55 mm'], ['刻线槽底位置', '局部 z = -0.65 mm'], ['正面新增通孔', '0 个']],
-    },
-    signal: {
-      tag: 'AMS / 笔涂补色区', title: '橙色进气口信号分区',
-      desc: '胸口两侧橙色进气口做成四边形斜切嵌块，顶面与 1.2mm 紫甲齐平，四周留 0.45mm 宽工艺沟槽（深至正面基准面 z=0）。AMS 四色导入时它们独立指定橙色；单喷头双色时自动并入紫甲，沟槽则帮你把橙色后补色圈在框内。',
-      specs: [['单块尺寸', '约 6.8 × 2.55 mm（梯形）'], ['顶面高度', '1.20 mm（与紫甲齐平）'], ['周边工艺沟槽', '宽 0.45 × 深 1.2 mm（底 z=0）'], ['分件文件', 'stl/parts/signal.stl']],
-    },
-    core: {
-      tag: '胸口视觉锚点', title: '红色核心、领甲与底部警示刻',
-      desc: '下巴下方的 V 形胸甲正中嵌一颗 ⌀2.9mm 核心（默认 EVA 红），外圈切环形仪表座刻线，左右以荧光绿斜纹收束；再往下是下巴小 V 领甲，背板底部还有 0.45mm 深的警示斜纹与「EVA-01」浅刻字。',
-      specs: [['核心中心 / 直径', '局部 (20, 9.35) / ⌀2.9 mm'], ['外圈仪表刻线', 'r 2.35–2.95 × 深 0.55 mm'], ['底刻字深度', '0.45 mm（槽底 z=+0.45）'], ['分件文件', 'stl/parts/core.stl']],
+    purple: {
+      tag: '主色与齐平工艺 · body.stl', title: '紫罗兰主面与 0.4mm 齐平沟槽',
+      desc: '整面板主色是参考图的紫罗兰色，色层厚 0.4mm（对应打印高度 Z=3.2→3.6mm 最后两层），所有色块顶面都齐平在 z=-0.4。每块色嵌件与外框之间形成 0.4mm 宽、0.4mm 深的细沟槽，沟槽底精确落在 A 原正面 z=0：不向 A 的 3.2mm 板内挖一丝一毫，因此背坑前壁厚分毫未减。相邻色块外框之间保有 ≥1.2mm 紫桥，紫色面板实测为单一连通整体。',
+      specs: [['紫面 / 嵌件顶面高度', '统一 z=-0.4（含背板局部总厚 3.6mm）'], ['分色沟槽', '宽 0.4 mm × 深 0.4 mm（底在 z=0）'], ['相邻色区紫桥宽度', '≥ 1.2 mm（body 实测 1 个连通体）'], ['单色后补色', '顺 0.4mm 沟槽框线笔涂后擦平']],
     },
     screw: {
-      tag: '装配零容忍区', title: '四角合壳沉孔与 R2.5 禁布区',
-      desc: `四角孔心、⌀2.3 通孔与 ⌀3.5×深 1.2 沉孔与 A 完全一致。所有正面浮雕额外避开半径 2.5mm 的圆形禁布区，确保沉孔外留有 0.75mm 宽的纯平面压环、螺丝刀不会被浮雕挡到；沉孔刀具从 z=-3 直切，连上方若有浮雕也不会残留遮挡。背坑前最小壁厚实测 ${minWall.toFixed(2)}mm。`,
-      specs: [['孔心坐标（局部 XY）', '(3, 4.15) / (37, 4.15) / (3, 37.85) / (37, 37.85)'], ['通孔 / 沉孔', '⌀2.3 / ⌀3.5×深 1.2 mm'], ['浮雕禁布半径', '2.50 mm（外留 0.75mm 平环）'], ['背坑前最小壁厚', `${minWall.toFixed(2)} mm（A 原板 1.40）`]],
+      tag: '装配零容忍区', title: '四角合壳沉孔与 A 继承边界',
+      desc: `四角孔心、⌀2.3 通孔与 ⌀3.5×深 1.2 沉孔与 A 完全一致，所有色层与色块外框都避开半径 2.5mm 禁布圆，沉孔外留 0.75mm 宽纯平压环（表面精确在 z=0）。正面没有任何初号机字样、没有 01 图案、没有新增孔洞；屏幕仍是 A 原 25.5×14.1mm 贯通窗，黑色屏幕内框由屏幕黑边与贴图呈现。`,
+      specs: [['孔心位置', '距左右 3.0 / 距上下 4.15 mm'], ['通孔 / 沉孔', '⌀2.3 / ⌀3.5×深 1.2 mm'], ['禁布区表面高度', 'z=0（连 0.4mm 色层也不侵入）'], ['背坑前最小壁厚', `${minWall.toFixed(2)} mm（与 A 原板 1.40 持平）`]],
     },
   };
-  return map[key] || map.horn;
+  return map[key] || map.green;
 }
 
 function blueprintColors() {
-  if (state.blueWire) return { body: 'none', trim: 'none', signal: 'none', core: 'none', stroke: '#2B1B45', paper: '#F5F3FA' };
+  if (state.blueWire) return { body: 'none', trim: 'none', core: 'none', signal: 'none', groove: '#F5F3FA', stroke: '#2B1B45', paper: '#F5F3FA' };
   const isA = state.variant === 'a';
   return {
     body: isA ? '#26262A' : state.colors.body,
     trim: isA ? '#26262A' : state.colors.trim,
-    signal: isA ? '#26262A' : state.colors.signal,
     core: isA ? '#26262A' : state.colors.core,
+    signal: isA ? '#26262A' : state.colors.signal,
+    groove: '#2E2342',
     stroke: '#241736',
     paper: '#F1EEF8',
   };
@@ -370,34 +318,35 @@ function renderBlueprint() {
   const b = BLUEPRINT_DATA.front;
   const sx = (x) => 540 - 11 * x;
   const sy = (y) => 518 - 11 * y;
-  const polyPts = (pts) => pts.map(([x, y]) => `${sx(x).toFixed(2)},${sy(y).toFixed(2)}`).join(' ');
-  const pathLocal = (d, attrs) => `<path d="${d}" transform="matrix(-11,0,0,-11,540,518)" fill-rule="evenodd" ${attrs}/>`;
-  const fillAttrs = (fill, stroke = c.stroke, sw = 1.3) => `fill="${fill}" stroke="${stroke}" stroke-width="${sw}" vector-effect="non-scaling-stroke"`;
+  const polyLocal = (pts) => pts.map(([x, y]) => `${x},${y}`).join(' ');
+  const M = 'matrix(-11,0,0,-11,540,518)';
+  const pathLocal = (d, fill, stroke = c.stroke, sw = 1.2) =>
+    d ? `<path d="${d}" transform="${M}" fill="${fill}" fill-rule="evenodd" stroke="${stroke}" stroke-width="${sw}" vector-effect="non-scaling-stroke"/>` : '';
+  // 嵌件先描 0.4mm 深色沟槽环再填实色（paint-order 使内侧一半描边被填充盖住，外侧恰好露出 4.4px = 0.4mm 沟槽）
+  const inlayPath = (d, fill) =>
+    d ? `<path d="${d}" transform="${M}" fill="${fill}" fill-rule="evenodd" stroke="${c.groove}" stroke-width="8.8" paint-order="stroke fill" vector-effect="non-scaling-stroke"/>` : '';
+  const line = (x1, y1, x2, y2, stroke = '#5E5472') =>
+    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="1.2"/>`;
 
-  const line = (x1, y1, x2, y2, stroke = '#5E5472', dash = '') =>
-    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="1.2" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`;
-
-  let hitZones = '';
   const hit = (key, label, inner) =>
     `<g class="bp-hit" data-feature="${key}" tabindex="0" role="button" aria-label="${label}" style="pointer-events:all">${inner}</g>`;
+  const hlPolyLocal = (pts) => `<polygon points="${polyLocal(pts)}" class="hl" fill="transparent" stroke="transparent" vector-effect="non-scaling-stroke"/>`;
 
+  let hitZones = '';
   if (isA) {
     hitZones = [
-      hit('flat', 'A 平板外廓说明', `<rect x="100" y="56" width="440" height="462" rx="44" class="hl" fill="transparent" stroke="transparent"/><rect x="180.5" y="198" width="279" height="154" fill="transparent" style="pointer-events:none"/>`),
+      hit('flat', 'A 平板外廓说明', `<rect x="100" y="56" width="440" height="462" rx="44" class="hl" fill="transparent" stroke="transparent"/>`),
       hit('screen', 'A 屏幕阶梯窗说明', `<rect x="${sx(32.75)}" y="${sy(29.05)}" width="${25.5 * 11}" height="${14.1 * 11}" class="hl" fill="transparent" stroke="transparent"/>`),
       hit('screw', 'A 四角沉孔说明', [[3, 4.15], [37, 4.15], [3, 37.85], [37, 37.85]].map(([x, y]) => `<circle cx="${sx(x)}" cy="${sy(y)}" r="${3.3 * 11}" class="hl" fill="transparent" stroke="transparent"/>`).join('')),
     ].join('');
   } else {
-    const bezOuter = 'M7.3,12.7 L32.7,12.7 L35.1,15.1 L35.1,28.9 L32.7,31.3 L7.3,31.3 L4.9,28.9 L4.9,15.1 Z';
-    const winInner = 'M7.25,14.95 L32.75,14.95 L32.75,29.05 L7.25,29.05 Z';
+    // 大面积紫底热区放在最底层，具体小块热区放在后面以优先命中
     hitZones = [
-      hit('horn', '中央独角说明', `<polygon points="${polyPts(P_HORN)}" class="hl" fill="transparent" stroke="transparent"/>`),
-      hit('pylon', '双肩拘束器说明', `<polygon points="${polyPts(P_PYLON_L)}" class="hl" fill="transparent" stroke="transparent"/><polygon points="${polyPts(P_PYLON_R)}" class="hl" fill="transparent" stroke="transparent"/>`),
-      hit('visor', '怒眉目镜框说明', `<path d="${bezOuter} ${winInner}" fill-rule="evenodd" class="hl" fill="transparent" stroke="transparent"/>`),
-      hit('cheek', '绿色面颊说明', `<polygon points="${polyPts(P_CHEEK_L)}" class="hl" fill="transparent" stroke="transparent"/><polygon points="${polyPts(P_CHEEK_R)}" class="hl" fill="transparent" stroke="transparent"/>`),
-      hit('signal', '橙色进气口说明', `<polygon points="${polyPts(P_SIG_L)}" class="hl" fill="transparent" stroke="transparent"/><polygon points="${polyPts(P_SIG_R)}" class="hl" fill="transparent" stroke="transparent"/>`),
-      hit('core', '红色核心与领甲说明', `<circle cx="${sx(20)}" cy="${sy(9.35)}" r="${3.5 * 11}" class="hl" fill="transparent" stroke="transparent"/><rect x="${sx(29)}" y="${sy(4.4)}" width="${14 * 11}" height="${3.5 * 11}" class="hl" fill="transparent" stroke="transparent"/>`),
-      hit('screw', '四角沉孔禁布区说明', [[3, 4.15], [37, 4.15], [3, 37.85], [37, 37.85]].map(([x, y]) => `<circle cx="${sx(x)}" cy="${sy(y)}" r="${3.2 * 11}" class="hl" fill="transparent" stroke="transparent"/>`).join('')),
+      hit('purple', '紫罗兰主面与齐平沟槽说明', `<rect x="100" y="56" width="440" height="462" rx="44" class="hl" fill="transparent" stroke="transparent"/>`),
+      hit('grey', '浅灰侧条说明', `<g transform="${M}">${P_GREY_FRAMES.map(hlPolyLocal).join('')}</g>`),
+      hit('green', '翠绿角块说明', `<g transform="${M}">${P_GREEN_FRAMES.map(hlPolyLocal).join('')}</g>`),
+      hit('orange', '暖橙对角点缀说明', `<g transform="${M}">${hlPolyLocal(P_ORANGE_1)}${hlPolyLocal(P_ORANGE_2)}</g>`),
+      hit('screw', '四角沉孔禁布环说明', `<g transform="${M}">${[[3, 4.15], [37, 4.15], [3, 37.85], [37, 37.85]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.2" class="hl" fill="transparent" stroke="transparent" vector-effect="non-scaling-stroke"/>`).join('')}</g>`),
     ].join('');
   }
 
@@ -412,37 +361,44 @@ function renderBlueprint() {
       <line x1="574" y1="56" x2="574" y2="518" stroke="#5B3FA8" stroke-width="1.4" marker-start="url(#bpArr)" marker-end="url(#bpArr)"/>
       <g transform="translate(590,287) rotate(-90)"><rect x="-46" y="-11" width="92" height="22" rx="3" fill="${c.paper}"/><text x="0" y="4" text-anchor="middle">42.0 mm</text></g>
 
-      ${!isA ? `<text x="320" y="48" text-anchor="middle" font-size="10.5" fill="#5B3FA8">独角最高 y=41.25 ＜ 42.0</text>` : `<text x="320" y="48" text-anchor="middle" font-size="10.5" fill="#5B3FA8">R4 圆角 · 正面倒角 0.6</text>`}
-      <rect x="230" y="356" width="180" height="19" rx="3" fill="rgba(241,238,248,0.92)"/>
-      <text x="320" y="369.5" text-anchor="middle" font-size="10.5" fill="#4B3672">视窗 25.5 × 14.1（A 原窗）</text>
+      <text x="320" y="48" text-anchor="middle" font-size="10.5" fill="#5B3FA8">${isA ? 'R4 圆角 · 正面倒角 0.6' : '与 A 完全相同 40×42 R4 外廓 · 零立体造型'}</text>
+      <rect x="230" y="360" width="180" height="19" rx="3" fill="rgba(241,238,248,0.94)"/>
+      <text x="320" y="373.5" text-anchor="middle" font-size="10.5" fill="#4B3672">视窗 25.5 × 14.1（A 原窗）</text>
     </g>` : '';
 
   const zones = state.blueZones ? `
     <g pointer-events="none">
       ${[[3, 4.15], [37, 4.15], [3, 37.85], [37, 37.85]].map(([x, y]) => `
-        ${isA ? '' : `<circle cx="${sx(x)}" cy="${sy(y)}" r="${2.5 * 11}" fill="rgba(242,138,30,0.08)" stroke="#D97706" stroke-width="1.2" stroke-dasharray="4 3"/>`}
-        <circle cx="${sx(x)}" cy="${sy(y)}" r="${1.75 * 11}" fill="none" stroke="#334155" stroke-width="1.2"/>
+        ${isA ? '' : `<circle cx="${sx(x)}" cy="${sy(y)}" r="${2.5 * 11}" fill="none" stroke="#D97706" stroke-width="1.1" stroke-dasharray="4 3"/>`}
+        ${isA ? `<circle cx="${sx(x)}" cy="${sy(y)}" r="${1.75 * 11}" fill="none" stroke="#334155" stroke-width="1.2"/>` : ''}
       `).join('')}
       <rect x="${sx(31.45)}" y="${sy(34.2)}" width="${18.9 * 11}" height="${5 * 11}" fill="url(#bpHatch)" stroke="#D97706" stroke-width="1.2" stroke-dasharray="5 3"/>
       <g font-family="Microsoft YaHei, sans-serif" font-size="10" font-weight="700">
-        <rect x="${sx(31.45) + 6}" y="${sy(34.2) + 6}" width="116" height="18" rx="3" fill="rgba(255,249,235,0.94)" stroke="#E5A445"/>
-        <text x="${sx(31.45) + 12}" y="${sy(34.2) + 18.5}" font-size="9.5" fill="#9A5B0B">背坑 18.9×5 投影</text>
+        <rect x="285" y="${sy(34.2) + 6}" width="110" height="18" rx="3" fill="rgba(255,249,235,0.94)" stroke="#E5A445"/>
+        <text x="290" y="${sy(34.2) + 18.5}" font-size="9.5" fill="#9A5B0B">背坑 18.9×5 投影</text>
         ${[[9.25, 12.5], [34.45, 12.4], [9.65, 31.7], [34.65, 31.5]].map(([x, y]) => `<circle cx="${sx(x)}" cy="${sy(y)}" r="${0.9 * 11}" fill="none" stroke="#0E7490" stroke-width="1.2" stroke-dasharray="2 2"/>`).join('')}
       </g>
     </g>` : '';
 
+  const screwVisible = isA ? '' : [[3, 4.15], [37, 4.15], [3, 37.85], [37, 37.85]].map(([x, y]) =>
+    `<circle cx="${sx(x)}" cy="${sy(y)}" r="${1.75 * 11}" fill="#7852B8" stroke="${c.stroke}" stroke-width="1.1"/><circle cx="${sx(x)}" cy="${sy(y)}" r="${1.15 * 11}" fill="#1B1526"/>`,
+  ).join('');
+
   const bodyArt = isA
     ? `<rect x="100" y="56" width="440" height="462" rx="44" fill="#26262A" stroke="#1F1930" stroke-width="2"/>`
-    : `
+    : state.blueWire
+      ? `
+      <rect x="100" y="56" width="440" height="462" rx="44" fill="${c.paper}" stroke="#241736" stroke-width="2"/>
+      ${pathLocal(b.body, 'none', c.stroke, 1.2)}
+      ${pathLocal(b.trim, 'none', c.stroke, 1.2)}
+      ${pathLocal(b.core, 'none', c.stroke, 1.2)}
+      ${pathLocal(b.signal, 'none', c.stroke, 1.2)}`
+      : `
       <rect x="100" y="56" width="440" height="462" rx="44" fill="${c.body}" stroke="#241736" stroke-width="2"/>
-      ${pathLocal(b.body, fillAttrs(c.body, c.stroke, 1.2))}
-      ${pathLocal(b.trim, fillAttrs(c.trim, c.stroke, 1.1))}
-      ${pathLocal(b.signal, fillAttrs(c.signal, c.stroke, 1.1))}
-      ${pathLocal(b.core, fillAttrs(c.core, c.stroke, 1.1))}
-      ${state.blueWire ? '' : `<text x="320" y="494" font-family="Cascadia Mono, Consolas, monospace" font-size="12" font-weight="700" fill="#3B2360" text-anchor="middle">EVA-01</text>`}
-      <g transform="matrix(-11,0,0,-11,540,518)" fill="${state.blueWire ? 'none' : '#3B2360'}" stroke="${state.blueWire ? '#5B3FA8' : 'none'}" stroke-width="0.18" vector-effect="non-scaling-stroke">
-        ${[8.0, 9.95, 11.9, 40 - 8.0, 40 - 9.95, 40 - 11.9].map((x) => `<polygon points="${x - 0.42},1.45 ${x + 0.42},1.45 ${x + 1.05},3.65 ${x + 0.21},3.65"/>`).join('')}
-      </g>`;
+      ${inlayPath(b.trim, c.trim)}
+      ${inlayPath(b.core, c.core)}
+      ${inlayPath(b.signal, c.signal)}
+      ${screwVisible}`;
 
   $('#blueprintMount').innerHTML = `
     <svg id="blueprintSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 590" role="img" aria-label="当前方案正视工程图">
@@ -451,19 +407,18 @@ function renderBlueprint() {
         <pattern id="bpHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="rgba(242,138,30,0.10)"/><line x1="0" y1="0" x2="0" y2="8" stroke="#E59A2F" stroke-width="1.5" opacity="0.45"/></pattern>
         <style>
           .bp-hit { cursor: pointer; }
-          .bp-hit .hl { transition: opacity 140ms ease-out; }
-          .bp-hit:hover .hl { fill: rgba(142, 82, 222, 0.12); stroke: #7C3AED; stroke-width: 2.5; }
-          .bp-hit.is-selected .hl { fill: rgba(255, 255, 255, 0.07); stroke: #E8472E; stroke-width: 3.4; }
+          .bp-hit:hover .hl { fill: rgba(142, 82, 222, 0.10); stroke: #7C3AED; stroke-width: 2.5; }
+          .bp-hit.is-selected .hl { fill: rgba(255, 255, 255, 0.06); stroke: #E8472E; stroke-width: 3.0; }
           .bp-hit:focus-visible { outline: none; }
-          .bp-hit:focus-visible .hl { fill: rgba(180, 242, 42, 0.22); stroke: #2E6B00; stroke-width: 3.5; }
+          .bp-hit:focus-visible .hl { fill: rgba(24, 201, 107, 0.18); stroke: #0E8A4C; stroke-width: 3.5; }
         </style>
       </defs>
       <rect x="14" y="10" width="592" height="568" rx="6" fill="${c.paper}" stroke="#CFC6E2"/>
-      <text x="28" y="31" font-family="Cascadia Mono, Consolas, monospace" font-size="11" font-weight="700" fill="#5E4C82">${isA ? 'FNFO-A-FP · BASELINE' : 'FNFO-E01-FP · STL SLICE z=-1.0/-1.4/-0.6'}</text>
+      <text x="28" y="31" font-family="Cascadia Mono, Consolas, monospace" font-size="11" font-weight="700" fill="#5E4C82">${isA ? 'FNFO-A-FP · BASELINE' : 'FNFO-E-FP · COLOR BLOCK SLICE'}</text>
       <text x="592" y="31" text-anchor="end" font-family="Microsoft YaHei, sans-serif" font-size="11" fill="#6B5C86">物理正视 · 非镜像</text>
 
       ${bodyArt}
-      <rect x="${sx(32.75)}" y="${sy(29.05)}" width="${25.5 * 11}" height="${14.1 * 11}" fill="#140D1F" stroke="#1E1630" stroke-width="2"/>
+      <rect x="${sx(32.75)}" y="${sy(29.05)}" width="${25.5 * 11}" height="${14.1 * 11}" fill="#16161B" stroke="#1E1630" stroke-width="2"/>
       ${screenDataUrl ? `<image id="bpScreenImage" href="${screenDataUrl}" x="${sx(32.75)}" y="${sy(29.05)}" width="${25.5 * 11}" height="${14.1 * 11}" preserveAspectRatio="none"/>` : ''}
 
       ${zones}
@@ -471,87 +426,73 @@ function renderBlueprint() {
       ${hitZones}
     </svg>`;
 
-  $('#drawingCode').textContent = isA ? 'FNFO-A-FP · BASELINE' : 'FNFO-E01-FP · REV P0.1';
-  $('#legendZoneItem').innerHTML = `<i class="lg-zone"></i>${isA ? '合壳沉孔 / 背坑投影' : '沉孔禁布 / 背坑投影'}`;
+  $('#drawingCode').textContent = isA ? 'FNFO-A-FP · BASELINE' : 'FNFO-E-FP · REV 1.4.1';
+  $('#blueLegend').innerHTML = isA
+    ? '<span><i class="lg-body" style="background:#26262A"></i>A 平板本体</span><span><i class="lg-zone"></i>合壳沉孔 / 背坑投影</span>'
+    : `<span><i style="background:${c.body}"></i>紫罗兰主面与压环</span><span><i style="background:${c.trim}"></i>翠绿角块 ×4</span><span><i style="background:${c.core}"></i>浅灰侧条 ×2</span><span><i style="background:${c.signal}"></i>暖橙对角 ×2</span><span><i style="background:${c.groove}"></i>0.4mm 分色沟槽</span>`;
   $('#drawingNote').textContent = isA
-    ? 'A 对照组：40×42 R4 平板、正面倒角 0.6mm、无正面浮雕与底部警示刻；图中虚线投影显示隐藏的四角沉孔、背坑与屏幕固定圆坑位置。'
-    : '坐标说明：你正对面板时，模型局部 x 轴指向你的左侧（右手装配系）；全部装甲特征关于中线 x=20 对称。正面底部 0.45mm 浅刻警示纹与「EVA-01」字样按实际阅读方向标注。';
-  $$('#blueLegend span').forEach((el, i) => { el.style.display = isA && i < 4 ? 'none' : ''; });
+    ? 'A 对照组：40×42 R4 平板、正面倒角 0.6mm、无正面浮雕；虚线投影显示隐藏的四角沉孔、背坑与屏幕固定圆坑位置。'
+    : '物理正视图：色块边界取自 z=-0.2mm（0.4mm 色层正中）的真实 STL 截交线，外围深色细环宽 4.4 图元 = 0.4mm 分色沟槽（底在 z=0 原正面）。紫罗兰主面与所有色块顶面齐平在 z=-0.4；沉孔外 r=2.5 禁布压环也是纯平紫面。正面不画五官、不立角、不刻 01。';
+
   renderFeatureButtons();
   updateFeatureInspector();
 }
 
 function renderSection() {
-  const isCenter = state.section === 'center';
+  const isSide = state.section === 'side';
   $$('[data-section]').forEach((btn) => {
     const on = btn.dataset.section === state.section;
     btn.classList.toggle('is-active', on);
     btn.setAttribute('aria-pressed', String(on));
   });
 
+  const sec = BLUEPRINT_DATA.sections[state.section];
   const sx = 8.4, sz = 14, X0 = 36, Y0 = 52;
   const X = (y) => X0 + y * sx;
   const Y = (z) => Y0 + z * sz;
-  const d = isCenter ? BLUEPRINT_DATA.sectionCenter.d : BLUEPRINT_DATA.sectionSideTrim.bodyD;
-  const trimD = isCenter ? '' : BLUEPRINT_DATA.sectionSideTrim.d;
+  const M = `matrix(${sx},0,0,${sz},${X0},${Y0})`;
+  const partPath = (d, fill, stroke) =>
+    d ? `<path d="${d}" transform="${M}" fill="${fill}" fill-rule="evenodd" stroke="${stroke}" stroke-width="0.9" vector-effect="non-scaling-stroke"/>` : '';
 
   const hLine = (z, color, dash, label, dy = 3.5) => `<g>
-    <line x1="30" y1="${Y(z)}" x2="420" y2="${Y(z)}" stroke="${color}" stroke-width="1" ${dash ? `stroke-dasharray="${dash}"` : ''} opacity="0.7"/>
-    <text x="425" y="${Y(z) + dy}" font-size="11.5" font-family="Consolas, monospace" fill="${color}" font-weight="700">${label}</text>
+    <line x1="30" y1="${Y(z)}" x2="412" y2="${Y(z)}" stroke="${color}" stroke-width="1" ${dash ? `stroke-dasharray="${dash}"` : ''} opacity="0.75"/>
+    <text x="418" y="${Y(z) + dy}" font-size="11" font-family="Microsoft YaHei, Consolas, sans-serif" fill="${color}" font-weight="700">${label}</text>
   </g>`;
 
   $('#sectionMount').innerHTML = `
-    <svg viewBox="0 0 500 188" role="img" aria-label="${isCenter ? '中央纵剖面' : '侧部纵剖面'} STL 截切图">
+    <svg viewBox="0 0 600 196" role="img" aria-label="${isSide ? '侧带纵剖面' : '对角纵剖面'} STL 截切图">
       <defs>
         <pattern id="secHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#D97706" stroke-width="1.2" opacity="0.6"/></pattern>
       </defs>
-      <rect x="4" y="4" width="492" height="180" rx="5" fill="#F4F1FA"/>
-      <!-- 剖切实体：输入 (局部y, 局部z)，横向局部 y，纵向局部 z（正面负 z 在上，背面 z=3.2 贴床在下） -->
-      <path d="${d}" transform="matrix(${sx},0,0,${sz},${X0},${Y0})" fill="#6E3EB0" fill-rule="evenodd" stroke="#2E1850" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
-      ${trimD ? `<path d="${trimD}" transform="matrix(${sx},0,0,${sz},${X0},${Y0})" fill="#A6E322" fill-rule="evenodd" stroke="#3F5E00" stroke-width="1" vector-effect="non-scaling-stroke"/>` : ''}
-      ${isCenter ? `<rect x="${X(29.2)}" y="${Y(1.4)}" width="${5 * sx}" height="${1.8 * sz}" fill="url(#secHatch)" stroke="#B45309" stroke-width="1" stroke-dasharray="3 2"/>` : ''}
-      <line x1="${X(14.95)}" y1="114" x2="${X(29.05)}" y2="114" stroke="#5B3FA8" stroke-width="1.2"/>
-      <text x="${(X(14.95) + X(29.05)) / 2}" y="128" text-anchor="middle" font-family="Microsoft YaHei, sans-serif" font-size="10" font-weight="700" fill="#4B3672">屏幕视窗 14.1 mm 贯通</text>
-      <text x="${X(6.5)}" y="128" text-anchor="middle" font-family="Microsoft YaHei, sans-serif" font-size="10" fill="#6B5C86">底侧 y=0</text>
-      <text x="${X(35.5)}" y="128" text-anchor="middle" font-family="Microsoft YaHei, sans-serif" font-size="10" fill="#6B5C86">顶侧 y=42</text>
-      ${hLine(0, '#334155', '', 'z=0 正面')}
-      ${hLine(-1.2, '#B4238A', '4 3', 'z=-1.2 换色')}
-      ${isCenter ? '' : hLine(-1.6, '#5B8C00', '', 'z=-1.6 绿顶', -7)}
+      <rect x="4" y="4" width="592" height="188" rx="5" fill="#F4F1FA"/>
+      <path d="${sec.all}" transform="${M}" fill="${state.colors.body}" fill-rule="evenodd" stroke="#2E1850" stroke-width="1.3" vector-effect="non-scaling-stroke"/>
+      ${partPath(sec.trim, state.colors.trim, '#0E6B3A')}
+      ${partPath(sec.core, state.colors.core, '#4B5563')}
+      ${partPath(sec.signal, state.colors.signal, '#8A4B08')}
+      ${isSide ? '' : `<rect x="${X(29.2)}" y="${Y(1.4)}" width="${5 * sx}" height="${1.8 * sz}" fill="url(#secHatch)" stroke="#B45309" stroke-width="1" stroke-dasharray="3 2"/>`}
+      ${isSide ? '' : `<line x1="${X(14.95)}" y1="112" x2="${X(29.05)}" y2="112" stroke="#5B3FA8" stroke-width="1.2"/><text x="${(X(14.95) + X(29.05)) / 2}" y="124" text-anchor="middle" font-family="Microsoft YaHei, sans-serif" font-size="10" font-weight="700" fill="#4B3672">视窗 14.1mm 贯通</text>`}
+      <text x="${X(6.5)}" y="124" text-anchor="middle" font-family="Microsoft YaHei, sans-serif" font-size="10" fill="#6B5C86">底侧 y=0</text>
+      <text x="${X(35.5)}" y="124" text-anchor="middle" font-family="Microsoft YaHei, sans-serif" font-size="10" fill="#6B5C86">顶侧 y=42</text>
+      ${hLine(0, '#334155', '', 'z=0 A原正面')}
+      ${hLine(-0.4, '#7C3AED', '4 3', 'z=-0.4 色面', -4)}
       ${hLine(3.2, '#334155', '', 'z=3.2 贴床')}
-      <text x="28" y="148" font-family="Microsoft YaHei, sans-serif" font-size="11" fill="#4B3672">${isCenter ? 'X=19.72 中央剖：上方凸起为独角/核心浮雕，下方虚框为背部元件坑（坑底 z=1.4）' : 'X=9.50 侧剖：绿色块为 trim 顶甲（z=-1.6..-1.2），下方全部为紫甲实体承托'}</text>
-      <text x="28" y="163" font-family="Microsoft YaHei, sans-serif" font-size="11" font-weight="700" fill="#9B1C7C">打印姿态：正面浮雕朝上，z=3.2 背面贴床 · 换色面 z=-1.2 对应 Z_print=4.4mm</text>
-      <text x="28" y="177" font-family="Consolas, monospace" font-size="9" fill="#6B5C86">y scale 8.4 px/mm · z scale 14 px/mm（厚度方向放大 1.67×）</text>
+      <text x="24" y="145" font-family="Microsoft YaHei, sans-serif" font-size="11" fill="#4B3672">${isSide ? `X=${sec.value.toFixed(1)} 侧带剖：绿—灰—绿嵌件顶面与紫面齐平` : `X=${sec.value.toFixed(1)} 对角剖：橙嵌件、视窗贯通与背坑（虚框 z=1.4）`}</text>
+      <text x="24" y="163" font-family="Microsoft YaHei, sans-serif" font-size="11" font-weight="700" fill="#5B3FA8">背面 z=3.2 贴床 · 色面 Z=3.6mm 同高免 Z 暂停</text>
+      <text x="24" y="181" font-family="Consolas, monospace" font-size="9.5" fill="#6B5C86">y 8.4 px/mm · z 14 px/mm（厚度放大 1.67×）</text>
     </svg>`;
 
-  $('#sectionCaption').innerHTML = isCenter
-    ? `图中上方为正面浮雕侧（局部 z&lt;0），下方为背面贴床面（z=3.2），与切片打印方向一致。紫红色虚线 <strong>z=-1.2</strong> 即单喷头双色换色平面（打印高度 Z=4.4mm）。`
-    : `侧剖可见绿色顶甲（局部 z=-1.6..-1.2）完整贴在紫甲顶面上；换色面 z=-1.2（Z=4.4mm）下方全部为实心紫甲，无悬空。`;
+  $('#sectionCaption').innerHTML = isSide
+    ? '侧剖可见翠绿与浅灰嵌件顶面与紫罗兰表面<strong>完全齐平在 z=-0.4</strong>；相邻嵌件之间凹槽底精确落在 z=0（A 原正面），0.4mm 沟槽深而不伤背板。'
+    : '过橙标与视窗的剖面：橙色小三角嵌件同样是 <strong>0.4mm 齐平嵌件</strong>；背部元件坑底仍在 z=1.4，坑前连续壁厚保持 <strong>1.40mm</strong> 与 A 完全一致。';
 }
 
 // ---------- Three.js 三维场景 ----------
 const three = {
-  ready: false,
-  renderer: null,
-  scene: null,
-  camera: null,
-  controls: null,
-  modelRoot: null,
-  baseGroup: null,
-  coverGroup: null,
-  shimGroup: null,
-  aShimMesh: null,
-  shimAllMesh: null,
-  partMeshes: {},
-  caseMat: null,
-  bodyMat: null,
-  trimMat: null,
-  signalMat: null,
-  coreMat: null,
-  aMat: null,
-  texture: null,
-  screenLight: null,
-  cameraTween: null,
-  explodeCurrent: 0,
+  ready: false, renderer: null, scene: null, camera: null, controls: null,
+  baseGroup: null, coverGroup: null, shimGroup: null,
+  aShimMesh: null, shimAllMesh: null, partMeshes: {},
+  caseMat: null, bodyMat: null, trimMat: null, coreMat: null, signalMat: null, aMat: null,
+  texture: null, screenLight: null, cameraTween: null, explodeCurrent: 0,
 };
 
 function parseBinarySTL(buffer) {
@@ -587,17 +528,13 @@ function parseBinarySTL(buffer) {
   return geo;
 }
 
-// 屏幕四边形：front 相机（+Y 看向原点，Z 向上）下屏幕右方向为 -X，
-// 因此画布左侧 (u=0) 放在 x1 端、画布右侧 (u=1) 放在 x0 端，保证文字正视不镜像。
 function makeScreenGeometry() {
-  const x0 = 7.25, x1 = 32.75, y0 = 14.95, y1 = 29.05, z = 0.35;
+  const x0 = 7.25, x1 = 32.75, y0 = 14.95, y1 = 29.05, z = 0.4;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute([
     x1, y1, z, x1, y0, z, x0, y0, z, x0, y1, z,
   ], 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute([
-    0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1,
-  ], 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1], 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 1, 1], 2));
   geo.setIndex([0, 1, 2, 0, 2, 3]);
   return geo;
@@ -614,12 +551,9 @@ function makeStudioEnvironment(renderer) {
   grad.addColorStop(1, '#171222');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1024, 512);
-  // 三条柔光箱亮带
   ctx.fillStyle = '#FAF7FF';
   ctx.fillRect(80, 80, 220, 95);
   ctx.fillRect(560, 60, 300, 110);
-  ctx.fillStyle = '#E8FFD0';
-  ctx.fillRect(380, 130, 90, 60);
   const tex = new THREE.CanvasTexture(c);
   tex.mapping = THREE.EquirectangularReflectionMapping;
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -633,59 +567,48 @@ function makeStudioEnvironment(renderer) {
 function applyMaterials() {
   if (!three.ready) return;
   const isA = state.variant === 'a';
-  const metal = !isA && !!SCHEMES[state.scheme]?.metal;
   const mode = isA ? 'mono' : state.colorMode;
 
   const cCase = isA ? '#ECE9E2' : state.colors.case;
   const cBody = isA ? '#26262A' : state.colors.body;
-  const cTrim = mode === 'mono' ? cBody : state.colors.trim;
-  const cSig = mode === 'ams' ? state.colors.signal : cBody;
-  const cCore = mode === 'ams' ? state.colors.core : cBody;
 
   three.caseMat.color.set(cCase);
-  three.caseMat.roughness = 0.62;
-  three.caseMat.metalness = 0.02;
-  three.caseMat.envMapIntensity = 0.22;
   three.caseMat.transparent = state.xray;
   three.caseMat.opacity = state.xray ? 0.2 : 1;
   three.caseMat.depthWrite = !state.xray;
   three.caseMat.needsUpdate = true;
 
-  const bodyMat = three.bodyMat;
-  bodyMat.color.set(cBody);
-  bodyMat.metalness = metal ? 0.58 : 0.04;
-  bodyMat.roughness = metal ? 0.27 : 0.48;
-  bodyMat.envMapIntensity = metal ? 1.3 : 0.26;
-  for (const [m, hex] of [[three.trimMat, cTrim], [three.signalMat, cSig], [three.coreMat, cCore]]) {
-    m.color.set(hex);
-    m.metalness = metal ? 0.58 : 0.04;
-    m.roughness = metal ? 0.27 : 0.46;
-    m.envMapIntensity = metal ? 1.3 : 0.26;
+  three.bodyMat.color.set(cBody);
+  three.trimMat.color.set(state.colors.trim);
+  three.coreMat.color.set(state.colors.core);
+  three.signalMat.color.set(state.colors.signal);
+  for (const m of [three.bodyMat, three.trimMat, three.coreMat, three.signalMat]) {
+    m.metalness = 0.04;
+    m.roughness = 0.48;
+    m.envMapIntensity = 0.25;
   }
-  three.aMat.color.set('#26262A');
-  three.aMat.roughness = 0.52;
 
   three.aShimMesh.visible = isA;
-  three.shimAllMesh.visible = !isA && state.colorMode === 'mono';
-  for (const m of Object.values(three.partMeshes)) m.visible = !isA && state.colorMode !== 'mono';
+  three.shimAllMesh.visible = !isA && mode === 'mono';
+  for (const m of Object.values(three.partMeshes)) m.visible = !isA && mode !== 'mono';
 
-  const totalPartTris = ['body', 'trim', 'signal', 'core'].reduce((acc, k) => acc + (MESH_REPORT.meshes[k]?.triangles || 0), 0);
+  const totalPartTris = ['body', 'trim', 'core', 'signal'].reduce((acc, k) => acc + (MESH_REPORT.meshes[k]?.triangles || 0), 0);
   $('#meshStats').textContent = isA
-    ? `A 对照 · 三件 STL 装配`
-    : state.colorMode === 'mono'
+    ? 'A 对照 · 三件 STL 装配'
+    : mode === 'mono'
       ? `一体 STL display_shim.stl · ${(MESH_REPORT.meshes.all?.triangles || 0).toLocaleString()} 面`
-      : `四色分区网格 · 共 ${totalPartTris.toLocaleString()} 面`;
+      : `四色齐平嵌件网格 · 共 ${totalPartTris.toLocaleString()} 面`;
 }
 
 function viewTargetPosition(name) {
   const base = {
-    iso: new THREE.Vector3(-58, 116, 54),
+    iso: new THREE.Vector3(-56, 118, 52),
     front: new THREE.Vector3(0, 124, 0.02),
     side: new THREE.Vector3(-124, 4, 2),
     back: new THREE.Vector3(0, -124, 0.02),
     top: new THREE.Vector3(0, -5, 130),
-  }[name] || new THREE.Vector3(-58, 116, 54);
-  const target = new THREE.Vector3(0, name === 'iso' ? 6 : 0, name === 'iso' ? -1 : 0);
+  }[name] || new THREE.Vector3(-56, 118, 52);
+  const target = new THREE.Vector3(0, name === 'iso' ? 5 : 0, name === 'iso' ? -1 : 0);
   const aspect = three.camera ? three.camera.aspect : 1.4;
   const aspectFactor = Math.max(1, Math.pow(1.28 / Math.max(0.35, aspect), 0.85));
   const explodeFactor = 1 + state.explodeTarget * 0.008;
@@ -710,12 +633,9 @@ function setCameraView(name, instant = false) {
     three.cameraTween = null;
   } else {
     three.cameraTween = {
-      fromPos: three.camera.position.clone(),
-      toPos: pos,
-      fromTarget: three.controls.target.clone(),
-      toTarget: target,
-      start: performance.now(),
-      duration: 260,
+      fromPos: three.camera.position.clone(), toPos: pos,
+      fromTarget: three.controls.target.clone(), toTarget: target,
+      start: performance.now(), duration: 260,
     };
   }
 }
@@ -731,7 +651,7 @@ function initThree(geos) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setClearColor(0x000000, 0);
   renderer.domElement.className = 'webgl-canvas';
-  renderer.domElement.setAttribute('aria-label', 'E-01 三维装配模型画布');
+  renderer.domElement.setAttribute('aria-label', 'E 纯配色平板三维装配模型画布');
   host.prepend(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -750,9 +670,9 @@ function initThree(geos) {
     $$('[data-view]').forEach((b) => { b.classList.remove('is-active'); b.setAttribute('aria-pressed', 'false'); });
   });
 
-  scene.add(new THREE.HemisphereLight(0xEFE9FF, 0x2C213B, 0.9));
-  const key = new THREE.DirectionalLight(0xFFF6EC, 1.7);
-  key.position.set(-48, 96, 120);
+  scene.add(new THREE.HemisphereLight(0xEFE9FF, 0x2C213B, 0.95));
+  const key = new THREE.DirectionalLight(0xFFF6EC, 1.75);
+  key.position.set(-78, 92, 82);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.camera.left = -58; key.shadow.camera.right = 58;
@@ -768,11 +688,11 @@ function initThree(geos) {
   rim.position.set(20, -95, 80);
   scene.add(rim);
 
-  const caseMat = new THREE.MeshStandardMaterial({ color: 0x262330, roughness: 0.62, metalness: 0.02 });
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x6838A8, roughness: 0.48, metalness: 0.04 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0xA6E322, roughness: 0.45, metalness: 0.04 });
-  const signalMat = new THREE.MeshStandardMaterial({ color: 0xF28A1E, roughness: 0.45, metalness: 0.04 });
-  const coreMat = new THREE.MeshStandardMaterial({ color: 0xD9362B, roughness: 0.42, metalness: 0.04 });
+  const caseMat = new THREE.MeshStandardMaterial({ color: 0x222226, roughness: 0.62, metalness: 0.02 });
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x9659E3, roughness: 0.48, metalness: 0.04 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x18C96B, roughness: 0.46, metalness: 0.04 });
+  const coreMat = new THREE.MeshStandardMaterial({ color: 0xD2D5D8, roughness: 0.5, metalness: 0.04 });
+  const signalMat = new THREE.MeshStandardMaterial({ color: 0xF59216, roughness: 0.46, metalness: 0.04 });
   const aMat = new THREE.MeshStandardMaterial({ color: 0x26262A, roughness: 0.52 });
 
   const modelRoot = new THREE.Group();
@@ -791,10 +711,10 @@ function initThree(geos) {
   const shimAllMesh = new THREE.Mesh(geos.shimAll, bodyMat);
   const bodyMesh = new THREE.Mesh(geos.body, bodyMat);
   const trimMesh = new THREE.Mesh(geos.trim, trimMat);
-  const signalMesh = new THREE.Mesh(geos.signal, signalMat);
   const coreMesh = new THREE.Mesh(geos.core, coreMat);
+  const signalMesh = new THREE.Mesh(geos.signal, signalMat);
 
-  const allMeshes = [baseMesh, coverMesh, aShimMesh, shimAllMesh, bodyMesh, trimMesh, signalMesh, coreMesh];
+  const allMeshes = [baseMesh, coverMesh, aShimMesh, shimAllMesh, bodyMesh, trimMesh, coreMesh, signalMesh];
   for (const m of allMeshes) { m.castShadow = true; m.receiveShadow = true; }
 
   baseGroup.add(baseMesh);
@@ -805,10 +725,10 @@ function initThree(geos) {
   texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const screenMesh = new THREE.Mesh(makeScreenGeometry(), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
 
-  const screenLight = new THREE.PointLight(0xB4F22A, 1.3, 42, 2);
+  const screenLight = new THREE.PointLight(0x18C96B, 1.0, 40, 2);
   screenLight.position.set(20, 22, -6.2);
 
-  shimGroup.add(aShimMesh, shimAllMesh, bodyMesh, trimMesh, signalMesh, coreMesh, screenMesh, screenLight);
+  shimGroup.add(aShimMesh, shimAllMesh, bodyMesh, trimMesh, coreMesh, signalMesh, screenMesh, screenLight);
   modelRoot.add(baseGroup, coverGroup, shimGroup);
 
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ color: 0x12091E, opacity: 0.34 }));
@@ -824,9 +744,9 @@ function initThree(geos) {
   scene.add(grid);
 
   Object.assign(three, {
-    ready: true, renderer, scene, camera, controls, modelRoot, baseGroup, coverGroup, shimGroup,
-    aShimMesh, shimAllMesh, partMeshes: { body: bodyMesh, trim: trimMesh, signal: signalMesh, core: coreMesh },
-    caseMat, bodyMat, trimMat, signalMat, coreMat, aMat, texture, screenLight,
+    ready: true, renderer, scene, camera, controls, baseGroup, coverGroup, shimGroup,
+    aShimMesh, shimAllMesh, partMeshes: { body: bodyMesh, trim: trimMesh, core: coreMesh, signal: signalMesh },
+    caseMat, bodyMat, trimMat, coreMat, signalMat, aMat, texture, screenLight,
   });
 
   let lastAspect = 0;
@@ -884,33 +804,26 @@ function syncVariantUI() {
     b.classList.toggle('is-active', on);
     b.setAttribute('aria-pressed', String(on));
   });
-  $('#stageKicker').textContent = isA ? 'A · BASELINE CONTROL' : 'E-01 · TEST TYPE-01';
-  $('#stageTitle').textContent = isA ? 'A 原版基准（平板 + 原厂数据屏）' : '初号机拘束装甲';
-  $('#envelopeText').textContent = isA ? 'A 基准包络 40 × 48 × 42 mm' : '含浮雕包络 40 × 49.6 × 42 mm（不越 40×42 核心）';
-  $('#dimReliefChip').textContent = isA ? '正面浮雕 0 mm' : '浮雕 ≤ 1.6 mm';
-  $('.stage-corner-note').textContent = isA ? 'A 底座 + A 上盖 + A 原版前面板' : 'A 底座 + A 上盖 + E-01 前面板';
+  $('#stageKicker').textContent = isA ? 'A · BASELINE CONTROL' : 'E · COLOR BLOCK PANEL';
+  $('#stageTitle').textContent = isA ? 'A 原版基准（平板 + 原厂数据屏）' : 'E · 紫绿撞色纯配色平板';
+  $('#envelopeText').textContent = isA ? 'A 基准包络 40 × 48 × 42 mm' : '含 0.4mm 色层包络 40 × 48.4 × 42 mm（外廓同 A 40×42）';
+  $('#dimReliefChip').textContent = isA ? '正面浮雕 0 mm' : '齐平色层 0.4 mm';
+  $('.stage-corner-note').textContent = isA ? 'A 底座 + A 上盖 + A 原版前面板' : 'A 底座 + A 上盖 + E 四色齐平前面板';
   $('#fallbackImage').src = isA ? './assets/fallback-a.png' : './assets/fallback-e01.png';
 
-  for (const part of ['Case', 'Body', 'Trim', 'Signal', 'Core']) {
-    const input = $(`#color${part}`);
-    input.disabled = isA;
-  }
+  for (const part of ['Case', 'Body', 'Trim', 'Core', 'Signal']) $(`#color${part}`).disabled = isA;
   $$('[data-color-mode]').forEach((b) => { b.disabled = isA; });
   $$('.scheme-btn').forEach((b) => { b.disabled = isA; });
 
-  $('#schemeHint').textContent = isA ? 'A 原版对照' : (state.colorMode === 'ams' ? 'AMS 四色预览' : state.colorMode === 'duo' ? '单喷头一次换色' : '单色浮雕一体');
+  $('#schemeHint').textContent = isA ? 'A 原版对照' : (state.colorMode === 'ams' ? 'AMS 四色预览' : '单色一体预览');
   $('#schemeNote').textContent = isA
-    ? 'A 对照组固定为云朵白壳 + 哑光黑平板 + 原厂蓝白 fnOS 仪表盘；切回 E-01 可继续调色。'
-    : state.colorMode === 'duo'
-      ? `单喷头双色预览：橙进气口与红核心并入主甲色，只有荧光绿顶甲在第 23 层换色出现。当前主色 ${state.colors.body}。`
-      : state.colorMode === 'mono'
-        ? '单色一体打印预览：隐藏所有颜色分区材质，直接渲染一体 STL（display_shim.stl），只靠 0.45–0.55mm 深浅刻线与 1.2mm 浮雕阴影呈现装甲层次。'
-        : (state.scheme === 'custom' ? '自定义配色已实时应用到 3D 各分件；屏幕保持初号机经典战术色以保证可读性。' : SCHEMES[state.scheme].note);
+    ? 'A 对照组固定为云朵白壳 + 哑光黑平板 + 原厂蓝白 fnOS 界面；切回 E 可继续比较颜色风格。'
+    : state.colorMode === 'mono'
+      ? '单色一体预览：直接渲染一体 STL（display_shim.stl）全部为主面紫，0.4mm 细沟槽框出绿块、灰条与橙标位置，可打印后顺沟槽补色。'
+      : (state.scheme === 'custom' ? '自定义颜色已应用到外壳、主面紫、翠绿块、侧条灰与点缀橙；屏幕保持紫绿参考配色确保可读性。' : SCHEMES[state.scheme].note);
 
-  for (const [part, id] of [['case', 'Case'], ['body', 'Body'], ['trim', 'Trim'], ['signal', 'Signal'], ['core', 'Core']]) {
-    const hex = isA
-      ? { case: '#ECE9E2', body: '#26262A', trim: '#26262A', signal: '#26262A', core: '#26262A' }[part]
-      : state.colors[part];
+  for (const [part, id] of [['case', 'Case'], ['body', 'Body'], ['trim', 'Trim'], ['core', 'Core'], ['signal', 'Signal']]) {
+    const hex = isA ? { case: '#ECE9E2', body: '#26262A', trim: '#26262A', core: '#26262A', signal: '#26262A' }[part] : state.colors[part];
     $(`#color${id}`).value = hex;
     $(`#hex${id}`).textContent = hex.toUpperCase();
   }
@@ -925,29 +838,15 @@ function syncVariantUI() {
     b.classList.toggle('is-active', on);
     b.setAttribute('aria-pressed', String(on));
   });
-  $$('[data-screen-page]').forEach((b) => {
-    const on = Number(b.dataset.screenPage) === state.screenPage;
-    b.classList.toggle('is-active', on);
-    b.setAttribute('aria-pressed', String(on));
-  });
-  $$('.screen-card').forEach((card, idx) => card.classList.toggle('is-active', state.variant !== 'a' && idx === state.screenPage));
-  $('#berserkBtn').classList.toggle('is-active', state.berserk);
-  $('#berserkBtn').setAttribute('aria-pressed', String(state.berserk));
-  $('#berserkBtn').textContent = state.berserk ? '解除暴走拘束' : '触发暴走';
 
   applyMaterials();
-  renderScreenAndLab(true);
+  renderScreen(true);
   updateBlueprintScreenOnly();
   renderHeroMini();
 }
 
 function setVariant(v) {
   state.variant = v;
-  if (v === 'a') {
-    state.berserk = false;
-  } else if (state.feature === 'flat') {
-    state.feature = 'horn';
-  }
   syncVariantUI();
   renderBlueprint();
   renderSection();
@@ -957,13 +856,15 @@ function applyScheme(key) {
   const s = SCHEMES[key];
   if (!s) return;
   state.scheme = key;
-  state.colors = { case: s.case, body: s.body, trim: s.trim, signal: s.signal, core: s.core };
+  state.colors = { ...pickColors(s) };
   if (state.variant === 'a') state.variant = 'eva';
   syncVariantUI();
   renderBlueprint();
+  renderSection();
 }
 
 function setColorMode(mode) {
+  if (!['ams', 'mono'].includes(mode)) return;
   state.colorMode = mode;
   if (state.variant === 'a') state.variant = 'eva';
   syncVariantUI();
@@ -978,41 +879,6 @@ function setExplode(mm) {
   if (three.ready && ['iso', 'front', 'side', 'back'].includes(state.view)) setCameraView(state.view, true);
 }
 
-let blinkBtnTimer = 0;
-let blinkStageTimer = 0;
-
-function triggerBlink() {
-  const btn = $('#blinkBtn');
-  if (btn.disabled) return;
-  if (state.screenPage !== 1) {
-    state.screenPage = 1;
-    if (state.variant === 'a') state.variant = 'eva';
-    syncVariantUI();
-  }
-  state.manualBlinkUntil = performance.now() + 160;
-  btn.disabled = true;
-  btn.textContent = '闭眼 160ms…';
-  clearTimeout(blinkBtnTimer);
-  clearTimeout(blinkStageTimer);
-  blinkStageTimer = setTimeout(() => {
-    btn.textContent = '恢复凝视…';
-    renderScreenAndLab(true);
-  }, 170);
-  blinkBtnTimer = setTimeout(() => {
-    renderScreenAndLab(true);
-    btn.disabled = false;
-    btn.textContent = '让它眨眼';
-  }, 420);
-}
-
-function toggleBerserk(force) {
-  state.berserk = typeof force === 'boolean' ? force : !state.berserk;
-  if (state.berserk && state.variant === 'a') state.variant = 'eva';
-  syncVariantUI();
-  showToast(state.berserk ? 'B-09 暴走拘束已解除：红眼点亮、警戒框闪烁（点击按钮可恢复）' : '已恢复拘束：面甲与屏幕回到常规配色');
-}
-
-// ---------- 下载 ----------
 function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -1030,11 +896,10 @@ function downloadBlueprintSvg() {
   const clone = svg.cloneNode(true);
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   clone.setAttribute('width', '1240');
-  clone.setAttribute('height', '1096');
-  // 导出文件保留选中高亮即可直接阅读，不携带运行时交互样式歧义
+  clone.setAttribute('height', '1180');
   const src = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(clone)}`;
-  downloadBlob(new Blob([src], { type: 'image/svg+xml;charset=utf-8' }), state.variant === 'a' ? 'FNFO_A_front_blueprint.svg' : 'FNFO_E01_front_blueprint.svg');
-  showToast('已导出当前正视工程图 SVG（内嵌当前屏幕画面）');
+  downloadBlob(new Blob([src], { type: 'image/svg+xml;charset=utf-8' }), state.variant === 'a' ? 'FNFO_A_front_blueprint.svg' : 'FNFO_E_colorblock_front_blueprint.svg');
+  showToast('已导出当前正视工程图 SVG');
 }
 
 function downloadScreenPng() {
@@ -1045,12 +910,11 @@ function downloadScreenPng() {
   ctx.drawImage(tmp160, 0, 0, 640, 320);
   out.toBlob((blob) => {
     if (!blob) { showToast('PNG 导出失败，请重试'); return; }
-    downloadBlob(blob, `${state.variant === 'a' ? 'A_stock_dash' : `E01_screen_P${state.screenPage}`}_160x80_x4.png`);
+    downloadBlob(blob, state.variant === 'a' ? 'A_stock_dash_160x80_x4.png' : 'E_color_sync_data_160x80_x4.png');
     showToast('已下载 160×80 像素画面的 4 倍最近邻 PNG（640×320）');
   }, 'image/png');
 }
 
-// ---------- 验证报告填充 ----------
 function renderVerifyReport() {
   const total = MESH_REPORT.checks.length;
   const passed = MESH_REPORT.checks.filter((c) => c.pass).length;
@@ -1067,23 +931,27 @@ function renderVerifyReport() {
     <li><span class="tag ${c.pass ? '' : 'fail'}">${c.pass ? 'PASS' : 'FAIL'}</span><div><strong>${c.name}</strong><small>${c.detail}</small></div></li>
   `).join('');
 
-  const names = { all: 'display_shim.stl（一体件）', body: 'body.stl（背板+紫甲）', trim: 'trim.stl（绿顶甲）', signal: 'signal.stl（橙进气）', core: 'core.stl（红核心）' };
+  const names = {
+    all: 'display_shim.stl（一体件）',
+    body: 'body.stl（背板+紫罗兰主面）',
+    trim: 'trim.stl（翠绿角块×4）',
+    core: 'core.stl（浅灰侧条×2）',
+    signal: 'signal.stl（暖橙三角×2）',
+  };
   $('#meshTableBody').innerHTML = Object.entries(MESH_REPORT.meshes).map(([k, m]) =>
     `<tr><td>${names[k] || k}</td><td>${m.triangles.toLocaleString()}</td><td>${(m.volumeMm3 / 1000).toFixed(3)}</td></tr>`
   ).join('');
 
   const volCm3 = MESH_REPORT.meshes.all.volumeMm3 / 1000;
-  $('#materialEstimate').textContent = `一体前面板净体积 ${volCm3.toFixed(2)} cm³ ≈ ${(volCm3 * 1.24).toFixed(1)} g PLA（未计填充/支撑差异）`;
-  for (const [key, id] of [['body', 'volBody'], ['trim', 'volTrim'], ['signal', 'volSignal'], ['core', 'volCore']]) {
+  $('#materialEstimate').textContent = `一体前面板净体积 ${volCm3.toFixed(2)} cm³ ≈ ${(volCm3 * 1.24).toFixed(1)} g PLA（不含底座/上盖）`;
+  for (const [key, id] of [['body', 'volBody'], ['trim', 'volTrim'], ['core', 'volCore'], ['signal', 'volSignal']]) {
     const m = MESH_REPORT.meshes[key];
     $(`#${id}`).textContent = `${(m.volumeMm3 / 1000).toFixed(3)} cm³ · ${m.triangles} 面`;
   }
 }
 
-// ---------- 事件绑定 ----------
 function bindEvents() {
   $$('.mode-tab').forEach((b) => b.addEventListener('click', () => setVariant(b.dataset.variant)));
-
   $$('[data-view]').forEach((b) => b.addEventListener('click', () => setCameraView(b.dataset.view)));
   $('#resetViewBtn').addEventListener('click', () => {
     state.xray = false; $('#xrayToggle').checked = false;
@@ -1098,7 +966,6 @@ function bindEvents() {
   $('#explodeRange').addEventListener('input', (e) => setExplode(Number(e.target.value)));
   $('#explodeBtn').addEventListener('click', () => setExplode(state.explodeTarget > 0 ? 0 : 26));
 
-  // 键盘 3D 操作替代
   $('#canvasHost').addEventListener('keydown', (e) => {
     if (!three.ready) return;
     const key = e.key;
@@ -1123,7 +990,7 @@ function bindEvents() {
   $$('[data-color-mode]').forEach((b) => b.addEventListener('click', () => setColorMode(b.dataset.colorMode)));
   $$('.scheme-btn').forEach((b) => b.addEventListener('click', () => applyScheme(b.dataset.scheme)));
 
-  for (const [part, id] of [['case', 'Case'], ['body', 'Body'], ['trim', 'Trim'], ['signal', 'Signal'], ['core', 'Core']]) {
+  for (const [part, id] of [['case', 'Case'], ['body', 'Body'], ['trim', 'Trim'], ['core', 'Core'], ['signal', 'Signal']]) {
     $(`#color${id}`).addEventListener('input', (e) => {
       state.colors[part] = e.target.value.toUpperCase();
       state.scheme = 'custom';
@@ -1131,65 +998,26 @@ function bindEvents() {
       if (state.colorMode !== 'ams') state.colorMode = 'ams';
       syncVariantUI();
       renderBlueprint();
+      renderSection();
     });
   }
 
-  $$('[data-screen-page]').forEach((b) => b.addEventListener('click', () => {
-    state.screenPage = Number(b.dataset.screenPage);
-    if (state.variant === 'a') state.variant = 'eva';
-    syncVariantUI();
-  }));
-  $('#blinkBtn').addEventListener('click', triggerBlink);
-  $('#berserkBtn').addEventListener('click', () => toggleBerserk());
-
-  $('#timerToggleBtn').addEventListener('click', () => {
-    if (state.countdownSec <= 0) {
-      state.countdownSec = 299;
-      state.berserk = false;
-      state.timerRunning = true;
-    } else {
-      state.timerRunning = !state.timerRunning;
-    }
-    if (state.timerRunning && state.screenPage !== 2) {
-      state.screenPage = 2;
-      if (state.variant === 'a') state.variant = 'eva';
-    }
-    syncVariantUI();
-    if (state.timerRunning) showToast('内部电源倒计时已启动：面板上屏已切到「使徒警报」，归零将触发暴走');
-  });
-  $('#timerResetBtn').addEventListener('click', () => {
-    state.timerRunning = false;
-    state.countdownSec = 299;
-    state.berserk = false;
-    syncVariantUI();
-    showToast('内部电源已重置为 04:59，并解除暴走状态');
-  });
   $('#simLiveToggle').addEventListener('change', (e) => {
     state.simLive = e.target.checked;
-    renderScreenAndLab(true);
-    showToast(state.simLive ? '自动动画相位已开启（2.4s 眨眼 / 0.9s 呼吸灯）' : '自动动画相位已暂停，可用按钮手动眨眼或触发警报');
+    showToast(state.simLive ? '模拟负载波动已开启（CPU / 内存每 1.6s 小幅刷新）' : '模拟负载波动已暂停，屏幕数值保持当前状态');
   });
   $('#downloadScreenPng').addEventListener('click', downloadScreenPng);
 
-  $$('[data-load-page]').forEach((b) => b.addEventListener('click', () => {
-    state.screenPage = Number(b.dataset.loadPage);
-    if (state.variant === 'a') state.variant = 'eva';
-    syncVariantUI();
-    $('#workbench').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
-    showToast(`已将 P${state.screenPage} 屏幕画面载入上方 3D 与主屏`);
-  }));
-
-  $('#blueDimsBtn').addEventListener('click', () => { state.blueDims = !state.blueDims; renderBlueprint(); syncBlueButtons(); });
-  $('#blueZonesBtn').addEventListener('click', () => { state.blueZones = !state.blueZones; renderBlueprint(); syncBlueButtons(); });
-  $('#blueWireBtn').addEventListener('click', () => { state.blueWire = !state.blueWire; renderBlueprint(); syncBlueButtons(); });
-  $('#downloadBlueprintBtn').addEventListener('click', downloadBlueprintSvg);
-
-  function syncBlueButtons() {
+  const syncBlueButtons = () => {
     for (const [id, on] of [['blueDimsBtn', state.blueDims], ['blueZonesBtn', state.blueZones], ['blueWireBtn', state.blueWire]]) {
       $(`#${id}`).classList.toggle('is-on', on);
       $(`#${id}`).setAttribute('aria-pressed', String(on));
     }
-  }
+  };
+  $('#blueDimsBtn').addEventListener('click', () => { state.blueDims = !state.blueDims; renderBlueprint(); syncBlueButtons(); });
+  $('#blueZonesBtn').addEventListener('click', () => { state.blueZones = !state.blueZones; renderBlueprint(); syncBlueButtons(); });
+  $('#blueWireBtn').addEventListener('click', () => { state.blueWire = !state.blueWire; renderBlueprint(); syncBlueButtons(); });
+  $('#downloadBlueprintBtn').addEventListener('click', downloadBlueprintSvg);
 
   $('#featureButtons').addEventListener('click', (e) => {
     const b = e.target.closest('[data-feature]');
@@ -1211,55 +1039,45 @@ function bindEvents() {
       x.classList.toggle('is-active', on);
       x.setAttribute('aria-pressed', String(on));
     });
-    $('#duoPrintPanel').hidden = state.printTab !== 'duo';
+    $('#monoPrintPanel').hidden = state.printTab !== 'mono';
     $('#amsPrintPanel').hidden = state.printTab !== 'ams';
   }));
   $('#previewPrintModeBtn').addEventListener('click', () => {
-    setColorMode(state.printTab === 'ams' ? 'ams' : 'duo');
+    setColorMode(state.printTab === 'ams' ? 'ams' : 'mono');
     $('#workbench').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
-    showToast(`已在 3D 中应用「${state.printTab === 'ams' ? 'AMS 四色' : '单喷头双色'}」预览`);
+    showToast(`已在 3D 中应用「${state.printTab === 'ams' ? 'AMS 四色齐平嵌件' : '单色一体沟槽成形'}」预览`);
   });
 
   $$('[data-section]').forEach((b) => b.addEventListener('click', () => { state.section = b.dataset.section; renderSection(); }));
 }
 
-// ---------- 初始化 ----------
 function bootUI() {
   renderVerifyReport();
   renderBlueprint();
   renderSection();
   bindEvents();
-  renderScreenAndLab(true);
+  renderScreen(true);
+  renderHeroMini();
   syncVariantUI();
 
-  // 100ms 状态键轮询：相位或倒计时秒数变化时才重绘（与固件 animStateKey 思想一致）
-  setInterval(() => {
-    if (renderScreenAndLab(false)) updateBlueprintScreenOnly();
-  }, 100);
-
-  // 数据漂移（1.6s）与内部电源倒计时（1s）
   setInterval(() => {
     if (!state.simLive || document.hidden) return;
     const drift = (v, step, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v + (Math.random() - 0.5) * step)));
-    sim.cpu = drift(sim.cpu, 12, 4, 78);
-    sim.mem = drift(sim.mem, 5, 24, 68);
-  }, 1600);
-
-  setInterval(() => {
-    if (!state.timerRunning || document.hidden) return;
-    state.countdownSec = Math.max(0, state.countdownSec - 1);
-    if (state.countdownSec === 0) {
-      state.timerRunning = false;
-      state.berserk = true;
-      syncVariantUI();
-      showToast('00:00 内部电源耗尽 —— S² 觉醒！初号机进入暴走状态');
-    } else {
-      renderScreenAndLab(true);
+    sim.cpu = drift(sim.cpu, 10, 5, 78);
+    sim.mem = drift(sim.mem, 4, 24, 66);
+    if (renderScreen(false)) {
       updateBlueprintScreenOnly();
+      renderHeroMini();
     }
-  }, 1000);
+  }, 1600);
+  setInterval(() => {
+    if (document.hidden) return;
+    if (renderScreen(false)) {
+      updateBlueprintScreenOnly();
+      renderHeroMini();
+    }
+  }, 5000);
 
-  // 几何网格加载与 3D 启动
   const files = {
     base: './stl/esp32c3_base.stl',
     cover: './stl/esp32c3_cover.stl',
@@ -1267,8 +1085,8 @@ function bootUI() {
     shimAll: './stl/display_shim.stl',
     body: './stl/parts/body.stl',
     trim: './stl/parts/trim.stl',
-    signal: './stl/parts/signal.stl',
     core: './stl/parts/core.stl',
+    signal: './stl/parts/signal.stl',
   };
 
   const ready = (async () => {
@@ -1281,6 +1099,7 @@ function bootUI() {
       initThree(Object.fromEntries(entries));
       syncVariantUI();
       renderBlueprint();
+      renderSection();
       return { ok: true };
     } catch (err) {
       console.warn('三维初始化失败，切换静态后备图：', err);
@@ -1292,56 +1111,30 @@ function bootUI() {
   })();
 
   window.__evaPreview = {
-    ready,
-    state,
-    sim,
-    MESH_REPORT,
-    setVariant,
-    setColorMode,
-    applyScheme,
+    ready, state, sim, MESH_REPORT,
+    setVariant, setColorMode, applyScheme,
     setCameraView: (v, instant = true) => setCameraView(v, instant),
     setExplode,
-    toggleBerserk,
-    triggerBlink,
-    renderScreenAndLab: () => renderScreenAndLab(true),
-    screenAudit: () => lastRenderInfo ? {
-      overlaps: lastRenderInfo.overlaps,
-      missingChars: lastRenderInfo.missingChars,
-      textCount: lastRenderInfo.textBoxes.length,
-    } : null,
-    rendererInfo: () => three.renderer ? {
-      triangles: three.renderer.info.render.triangles,
-      calls: three.renderer.info.render.calls,
-      geometries: three.renderer.info.memory.geometries,
-    } : null,
+    renderScreen: () => renderScreen(true),
+    screenAudit: () => lastAudit ? { overlaps: lastAudit.overlaps, missingChars: lastAudit.missingChars, textCount: lastAudit.textBoxes.length } : null,
+    rendererInfo: () => three.renderer ? { triangles: three.renderer.info.render.triangles, calls: three.renderer.info.render.calls } : null,
     debugScene: () => {
       if (!three.ready) return null;
-      const box = (o) => { const b = new THREE.Box3().setFromObject(o); return { min: b.min.toArray().map(v => +v.toFixed(2)), max: b.max.toArray().map(v => +v.toFixed(2)) }; };
+      const box = (o) => { const b = new THREE.Box3().setFromObject(o); return { min: b.min.toArray(), max: b.max.toArray() }; };
       return {
         camPos: three.camera.position.toArray(),
-        camUp: three.camera.up.toArray(),
         target: three.controls.target.toArray(),
-        baseBox: box(three.baseGroup),
-        coverBox: box(three.coverGroup),
         shimBox: box(three.shimGroup),
-        bodyBox: box(three.partMeshes.body),
-        shimRot: [three.shimGroup.rotation.x, three.shimGroup.rotation.y, three.shimGroup.rotation.z],
-        shimPos: three.shimGroup.position.toArray(),
-        coverPos: three.coverGroup.position.toArray(),
         visibleParts: {
-          aShim: three.aShimMesh.visible,
-          shimAll: three.shimAllMesh.visible,
-          body: three.partMeshes.body.visible,
-          trim: three.partMeshes.trim.visible,
-          signal: three.partMeshes.signal.visible,
-          core: three.partMeshes.core.visible,
+          aShim: three.aShimMesh.visible, shimAll: three.shimAllMesh.visible,
+          body: three.partMeshes.body.visible, trim: three.partMeshes.trim.visible, core: three.partMeshes.core.visible, signal: three.partMeshes.signal.visible,
         },
         matHex: {
           case: '#' + three.caseMat.color.getHexString().toUpperCase(),
           body: '#' + three.bodyMat.color.getHexString().toUpperCase(),
           trim: '#' + three.trimMat.color.getHexString().toUpperCase(),
-          signal: '#' + three.signalMat.color.getHexString().toUpperCase(),
           core: '#' + three.coreMat.color.getHexString().toUpperCase(),
+          signal: '#' + three.signalMat.color.getHexString().toUpperCase(),
         },
       };
     },

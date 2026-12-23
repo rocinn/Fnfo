@@ -170,8 +170,8 @@ export function textC(g, s, x0, w, y0, h, color, fontId) {{
 
     footer = """
 
-export function runEvaScene(g, page, pal, d) {
-  return drawEvaFrame(g, page, pal, d);
+export function runEvaScene(g, pal, d) {
+  return drawEvaData(g, pal, d);
 }
 """
     OUT_JS.write_text(preamble + "\n\n".join(translated) + footer, encoding="utf-8", newline="\n")
@@ -202,12 +202,12 @@ public:
     main_cpp = f"""
 #include "ui_eva01_reference.h"
 int run_check(Arduino_GFX* g) {{
-  fnfo_eva_ui::EvaPal pal = {{0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0xFFFF, 0x2222}};
-  fnfo_eva_ui::EvaData d = {{"23%", "41%", "192.168.1.6", "22:36", "04:59", 23, 41, 299, false, false, true}};
-  for (int p = 0; p < 3; p++) {{
-    d.blink = (p == 1);
-    d.berserk = (p == 2);
-    fnfo_eva_ui::drawEvaFrame(g, p, pal, d);
+  fnfo_eva_ui::EvaPal pal = {{0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0xFFFF, 0x2222}};
+  fnfo_eva_ui::EvaData d = {{"23%", "41%", "192.168.1.6", "22:36", 23, 41}};
+  for (int i = 0; i < 4; i++) {{
+    d.cpu = i * 33;
+    d.mem = 100 - i * 20;
+    fnfo_eva_ui::drawEvaData(g, pal, d);
   }}
   return pal.bg;
 }}

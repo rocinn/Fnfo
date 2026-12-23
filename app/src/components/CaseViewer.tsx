@@ -53,10 +53,12 @@ const SCHEMES: RawScheme[] = [
     cover: ['云朵白', '#ECE9E2'], face: ['小电视蓝', '#23ADE5'], base: ['云朵白', '#ECE9E2'], accent: '#23ADE5', trim: '#F7FBFF' },
   { name: '小电视粉', tag: '品牌粉面板 + 白色饰圈顶面，D1/D2 小电视推荐配色',
     cover: ['柔白', '#F1EFEA'], face: ['小电视粉', '#FB7299'], base: ['柔白', '#F1EFEA'], accent: '#FB7299', trim: '#FFF8FA' },
-  { name: '初号机紫绿', tag: '初号机 E 推荐：深炭黑拘束外框 + 紫甲荧光绿顶甲，橙进气与红核心点题',
-    cover: ['石墨黑', '#262330'], face: ['初号机紫', '#5E2D96'], base: ['石墨黑', '#262330'], accent: '#A6E322', trim: '#A6E322', signal: '#F28A1E', core: '#D9362B' },
-  { name: '初号机白壳', tag: '直接沿用 A 云朵白底座/上盖，只换一块紫绿前面板即可',
-    cover: ['云朵白', '#ECE9E2'], face: ['初号机紫', '#5E2D96'], base: ['云朵白', '#ECE9E2'], accent: '#A6E322', trim: '#A6E322', signal: '#F28A1E', core: '#D9362B' },
+  { name: '紫绿灰橙', tag: 'E 推荐纯配色：黑壳包边 + 紫罗兰主面 + 翠绿四块与浅灰侧条 + 对角暖橙（A 纯平平板）',
+    cover: ['炭黑', '#222226'], face: ['紫罗兰', '#9659E3'], base: ['炭黑', '#222226'], accent: '#18C96B', trim: '#18C96B', core: '#D2D5D8', signal: '#F59216' },
+  { name: '紫绿白壳', tag: '直接沿用 A 云朵白底座/上盖，只换一块紫绿四色平板前面板',
+    cover: ['云朵白', '#ECE9E2'], face: ['紫罗兰', '#9659E3'], base: ['云朵白', '#ECE9E2'], accent: '#18C96B', trim: '#18C96B', core: '#D2D5D8', signal: '#F59216' },
+  { name: '暗夜紫翠', tag: '低明度深紫罗兰配亮翠绿、冷灰侧条与暖橙；几何保持纯平只靠配色',
+    cover: ['暗夜黑', '#1A1722'], face: ['深紫罗兰', '#7B42C8'], base: ['暗夜黑', '#1A1722'], accent: '#22E07A', trim: '#22E07A', core: '#B8BEC8', signal: '#FFA020' },
   { name: '光之色带', tag: '光之色带 F 推荐：钛银灰壳 + 亮银留白面板，红紫折线与蓝点收在屏幕下方',
     cover: ['钛银灰', '#738196'], face: ['光之银', '#DCE3EC'], base: ['钛银灰', '#738196'], accent: '#25BFF2', trim: '#DCE3EC', red: '#C92330', purple: '#563A96', dot: '#25BFF2' },
   { name: '色带白壳', tag: '直接沿用 A 云朵白底座/上盖，只换一块四色光之色带前面板',
@@ -65,7 +67,7 @@ const SCHEMES: RawScheme[] = [
 const CUSTOM_INDEX = SCHEMES.length
 const TV_D1_SCHEME = SCHEMES.findIndex((s) => s.name === '小电视蓝')
 const TV_D2_SCHEME = SCHEMES.findIndex((s) => s.name === '小电视粉')
-const EVA_SCHEME = SCHEMES.findIndex((s) => s.name === '初号机紫绿')
+const EVA_SCHEME = SCHEMES.findIndex((s) => s.name === '紫绿灰橙')
 const F_SCHEME = SCHEMES.findIndex((s) => s.name === '光之色带')
 const THEME_SCHEME: Partial<Record<CaseVariantKey, number>> = { D1: TV_D1_SCHEME, D2: TV_D2_SCHEME, E: EVA_SCHEME, F: F_SCHEME }
 const OVERLAY_DEFAULTS = { signal: '#F28A1E', core: '#D9362B', red: '#C92330', purple: '#563A96', dot: '#25BFF2' }
@@ -721,36 +723,36 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
             ))}
             {(variant === 'D1' || variant === 'D2' || variant === 'E') && (
               <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                {variant === 'E' ? '顶面绿甲' : '饰圈顶面'}
+                {variant === 'E' ? '翠绿角块' : '饰圈顶面'}
                 <input
                   type="color"
                   value={custom.trim}
                   onChange={(e) => onCustomPart('trim', e.target.value)}
                   className="h-6 w-7 cursor-pointer rounded border border-border bg-card p-0.5"
-                  aria-label={variant === 'E' ? '顶面绿甲颜色' : '饰圈顶面颜色'}
+                  aria-label={variant === 'E' ? '翠绿角块颜色' : '饰圈顶面颜色'}
                 />
               </label>
             )}
             {variant === 'E' && (
               <>
                 <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  进气信号
-                  <input
-                    type="color"
-                    value={custom.signal}
-                    onChange={(e) => onCustomPart('signal', e.target.value)}
-                    className="h-6 w-7 cursor-pointer rounded border border-border bg-card p-0.5"
-                    aria-label="进气信号颜色"
-                  />
-                </label>
-                <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  核心
+                  浅灰侧条
                   <input
                     type="color"
                     value={custom.core}
                     onChange={(e) => onCustomPart('core', e.target.value)}
                     className="h-6 w-7 cursor-pointer rounded border border-border bg-card p-0.5"
-                    aria-label="核心颜色"
+                    aria-label="浅灰侧条颜色"
+                  />
+                </label>
+                <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  点缀橙
+                  <input
+                    type="color"
+                    value={custom.signal}
+                    onChange={(e) => onCustomPart('signal', e.target.value)}
+                    className="h-6 w-7 cursor-pointer rounded border border-border bg-card p-0.5"
+                    aria-label="点缀橙颜色"
                   />
                 </label>
               </>
@@ -817,18 +819,18 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
               {(variant === 'D1' || variant === 'D2' || variant === 'E') && (
                 <span className="inline-flex items-center gap-1.5">
                   <span className="inline-block h-3.5 w-3.5 rounded border border-black/10" style={{ backgroundColor: activeScheme.trim }} aria-hidden />
-                  {variant === 'E' ? '顶面绿甲' : '饰圈顶面'} <code className="font-mono-num text-[11px]">{activeScheme.trim}</code>
+                  {variant === 'E' ? '翠绿角块' : '饰圈顶面'} <code className="font-mono-num text-[11px]">{activeScheme.trim}</code>
                 </span>
               )}
               {variant === 'E' && (
                 <>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-3.5 w-3.5 rounded border border-black/10" style={{ backgroundColor: activeScheme.signal ?? OVERLAY_DEFAULTS.signal }} aria-hidden />
-                    进气 <code className="font-mono-num text-[11px]">{activeScheme.signal ?? OVERLAY_DEFAULTS.signal}</code>
+                    <span className="inline-block h-3.5 w-3.5 rounded border border-black/10" style={{ backgroundColor: activeScheme.core ?? '#D2D5D8' }} aria-hidden />
+                    浅灰侧条 <code className="font-mono-num text-[11px]">{activeScheme.core ?? '#D2D5D8'}</code>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-3.5 w-3.5 rounded border border-black/10" style={{ backgroundColor: activeScheme.core ?? OVERLAY_DEFAULTS.core }} aria-hidden />
-                    核心 <code className="font-mono-num text-[11px]">{activeScheme.core ?? OVERLAY_DEFAULTS.core}</code>
+                    <span className="inline-block h-3.5 w-3.5 rounded border border-black/10" style={{ backgroundColor: activeScheme.signal ?? OVERLAY_DEFAULTS.signal }} aria-hidden />
+                    点缀橙 <code className="font-mono-num text-[11px]">{activeScheme.signal ?? OVERLAY_DEFAULTS.signal}</code>
                   </span>
                 </>
               )}

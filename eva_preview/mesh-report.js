@@ -6,37 +6,42 @@ export const MESH_REPORT = {
     {
       "name": "网格封闭流形 · all",
       "pass": true,
-      "detail": "9,600 面，非流形边 0，包络 [0.0, 0.0, -1.6] ~ [40.0, 42.0, 3.2]"
+      "detail": "7,548 面，非流形边 0，包络 [0.0, 0.0, -0.4] ~ [40.0, 42.0, 3.2]"
     },
     {
       "name": "网格封闭流形 · body",
       "pass": true,
-      "detail": "8,904 面，非流形边 0，包络 [0.0, 0.0, -1.2] ~ [40.0, 42.0, 3.2]"
+      "detail": "7,332 面，非流形边 0，包络 [0.0, 0.0, -0.4] ~ [40.0, 42.0, 3.2]"
     },
     {
       "name": "网格封闭流形 · trim",
       "pass": true,
-      "detail": "476 面，非流形边 0，包络 [3.3, 5.65, -1.6] ~ [36.7, 40.05, -1.2]"
-    },
-    {
-      "name": "网格封闭流形 · signal",
-      "pass": true,
-      "detail": "24 面，非流形边 0，包络 [8.6, 9.8, -1.2] ~ [31.4, 12.35, 0.0]"
+      "detail": "112 面，非流形边 0，包络 [2.6, 8.6, -0.4] ~ [37.4, 34.2, 0.0]"
     },
     {
       "name": "网格封闭流形 · core",
       "pass": true,
-      "detail": "220 面，非流形边 0，包络 [18.55, 7.9, -1.2] ~ [21.45, 10.8, 0.0]"
+      "detail": "56 面，非流形边 0，包络 [2.6, 16.2, -0.4] ~ [37.4, 26.6, 0.0]"
     },
     {
-      "name": "整体外廓不越出 A 的 40×42",
+      "name": "网格封闭流形 · signal",
       "pass": true,
-      "detail": "局部 XYZ min=[0.0, 0.0, -1.6] max=[40.0, 42.0, 3.2]（装配世界包络 40 × 49.6 × 42 mm）"
+      "detail": "16 面，非流形边 0，包络 [7.8, 10.0, -0.4] ~ [32.2, 34.0, 0.0]"
     },
     {
-      "name": "四色分件体积守恒（无重叠/无遗漏）",
+      "name": "整体外廓保持 A 的 40×42（无越界造型）",
       "pass": true,
-      "detail": "一体件 4545.094 mm³ vs 四件和 4545.094 mm³，相对差 0.00000%"
+      "detail": "局部 XYZ min=[0.0, 0.0, -0.4] max=[40.0, 42.0, 3.2]（含 0.4mm 色层世界包络 40 × 48.4 × 42 mm）"
+    },
+    {
+      "name": "四色分件体积守恒（互不重叠/无遗漏）",
+      "pass": true,
+      "detail": "一体件 4197.045 mm³ vs 四件和 4197.045 mm³，相对差 0.00000%"
+    },
+    {
+      "name": "正面纯平齐平（无独角/肩甲/面甲浮雕）",
+      "pass": true,
+      "detail": "1624 个前向三角面顶高全部 ∈ {z=-0.40 齐平色面, z=0.00 沟槽底/平环, z=1.21 A沉孔底}，异常面 0 个；所有分件最低点 z=-0.40"
     },
     {
       "name": "屏幕视窗 25.5×14.1 零遮挡贯通",
@@ -46,12 +51,12 @@ export const MESH_REPORT = {
     {
       "name": "四角 ⌀2.3 通孔 + ⌀3.5×深1.2 沉孔与平整环带",
       "pass": true,
-      "detail": "4 角沉孔底与 A 同平面（z=1.21），沉孔外 r=2.1 环带全部为 z=0 平面（4/4）"
+      "detail": "4 角沉孔底与 A 同平面（z=1.21），r=2.1~2.35 压环全部为 z=0 平面（4/4）"
     },
     {
-      "name": "背部元件坑与剩余壁厚",
+      "name": "背部元件坑保留且壁厚零削薄",
       "pass": true,
-      "detail": "坑底精确 z=1.40，坑前最小连续壁厚 2.60 mm（A 原板仅 1.40 mm）"
+      "detail": "坑底精确 z=1.40，坑前最小连续壁厚 1.40 mm（与 A 原板 1.40 mm 持平，色层只向外生长）"
     },
     {
       "name": "屏幕右侧背部阶梯保留",
@@ -64,9 +69,14 @@ export const MESH_REPORT = {
       "detail": "4 个孔位背面下切深度精确 1.00 mm（底面 z=2.20），前侧实体完整"
     },
     {
-      "name": "荧光绿顶甲 100% 下层实体承托（免悬空/免支撑）",
+      "name": "色块数量正确且紫面板单一连通",
       "pass": true,
-      "detail": "trim 共 106 个贴合面三角形全部落在连续紫甲实体上，悬空面 0 个"
+      "detail": "翠绿 trim 4 块（期望 4）、浅灰 core 2 块（期望 2）、暖橙 signal 2 块（期望 2）、紫面板 body 1 个连通体（期望 1 不断开）"
+    },
+    {
+      "name": "四色嵌件底面承托与 0.4mm 分色沟槽",
+      "pass": true,
+      "detail": "38 个嵌件底面三角片下方 100% 有背板实体承托（悬空 0 个），6 处代表性沟槽底精确位于 z=0"
     },
     {
       "name": "背板/孔位/背坑与当前 A 一致性",
@@ -86,85 +96,96 @@ export const MESH_REPORT = {
   ],
   "meshes": {
     "all": {
-      "triangles": 9600,
-      "volumeMm3": 4545.09,
+      "triangles": 7548,
+      "volumeMm3": 4197.04,
       "bboxMin": [
         0.0,
         0.0,
-        -1.6
+        -0.4
       ],
       "bboxMax": [
         40.0,
         42.0,
         3.2
       ],
-      "watertight": true
+      "watertight": true,
+      "components": 1
     },
     "body": {
-      "triangles": 8904,
-      "volumeMm3": 4454.9,
+      "triangles": 7332,
+      "volumeMm3": 4144.61,
       "bboxMin": [
         0.0,
         0.0,
-        -1.2
+        -0.4
       ],
       "bboxMax": [
         40.0,
         42.0,
         3.2
       ],
-      "watertight": true
+      "watertight": true,
+      "components": 1
     },
     "trim": {
-      "triangles": 476,
-      "volumeMm3": 48.73,
+      "triangles": 112,
+      "volumeMm3": 25.0,
       "bboxMin": [
-        3.3,
-        5.65,
-        -1.6
-      ],
-      "bboxMax": [
-        36.7,
-        40.05,
-        -1.2
-      ],
-      "watertight": true
-    },
-    "signal": {
-      "triangles": 24,
-      "volumeMm3": 33.55,
-      "bboxMin": [
+        2.6,
         8.6,
-        9.8,
-        -1.2
+        -0.4
       ],
       "bboxMax": [
-        31.4,
-        12.35,
+        37.4,
+        34.2,
         0.0
       ],
-      "watertight": true
+      "watertight": true,
+      "components": 4
     },
     "core": {
-      "triangles": 220,
-      "volumeMm3": 7.91,
+      "triangles": 56,
+      "volumeMm3": 24.45,
       "bboxMin": [
-        18.55,
-        7.9,
-        -1.2
+        2.6,
+        16.2,
+        -0.4
       ],
       "bboxMax": [
-        21.45,
-        10.8,
+        37.4,
+        26.6,
         0.0
       ],
-      "watertight": true
+      "watertight": true,
+      "components": 2
+    },
+    "signal": {
+      "triangles": 16,
+      "volumeMm3": 2.99,
+      "bboxMin": [
+        7.8,
+        10.0,
+        -0.4
+      ],
+      "bboxMax": [
+        32.2,
+        34.0,
+        0.0
+      ],
+      "watertight": true,
+      "components": 2
     }
   },
   "volumeDeltaPct": 0.0,
-  "pocketMinWallMm": 2.6,
-  "trimSupportedFaces": 106,
+  "pocketMinWallMm": 1.4,
+  "trimSupportedFaces": 38,
   "trimUnsupportedFaces": 0,
+  "colorCounts": {
+    "trim": 4,
+    "core": 2,
+    "signal": 2,
+    "body": 1
+  },
   "referenceVolumesMm3": {
     "aShim": 3768.99,
     "aBase": 8746.44,

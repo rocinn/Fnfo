@@ -1,4 +1,4 @@
-// 160×80 ST7735S RGB565 像素缓冲：与固件同源 U8g2 点阵 + 同源场景绘制调用。
+// 160×80 ST7735S RGB565 像素缓冲：与固件同源 U8g2 点阵 + 单一战术数据参考布局。
 import { TFT_FONTS } from './tft-fonts-data.js';
 import { FONT_NAMES, runEvaScene } from './screen-scenes.js';
 
@@ -20,12 +20,11 @@ export function rgb565ToRgb888(v) {
   return [(r5 * 255 / 31) | 0, (g6 * 255 / 63) | 0, (b5 * 255 / 31) | 0];
 }
 
-// 与真机 IPS 屏接近的高识别度 EVA 主题屏色（十六进制输入，内部统一转 RGB565）
+// 屏幕色槽与 C++ EvaPal 字段一一对应（bg/panel/purple/lime/orange/text/dim；lime 槽在本版映射为参考图的翠绿）
 export const SCREEN_THEMES = {
-  classic: { bg: '#130B1E', panel: '#28143F', purple: '#8E52DE', lime: '#B4F22A', orange: '#FF9626', red: '#F23B46', text: '#F4EEFF', dim: '#3D2460' },
-  berserk: { bg: '#140B1E', panel: '#2C1238', purple: '#8447D6', lime: '#C8FA32', orange: '#FF7A24', red: '#FF2A3E', text: '#F8F0FF', dim: '#44265E' },
-  metallic: { bg: '#12101F', panel: '#272245', purple: '#A27BF2', lime: '#C6FA45', orange: '#F6B73E', red: '#F04545', text: '#F6F2FF', dim: '#383058' },
-  whiteShell: { bg: '#130B1E', panel: '#28143F', purple: '#8E52DE', lime: '#B4F22A', orange: '#FF9626', red: '#F23B46', text: '#F4EEFF', dim: '#3D2460' },
+  classic: { bg: '#1B1028', panel: '#2D1A44', purple: '#9359E2', lime: '#18C96B', orange: '#F59216', text: '#FFFFFF', dim: '#422863' },
+  whiteShell: { bg: '#1B1028', panel: '#2D1A44', purple: '#9359E2', lime: '#18C96B', orange: '#F59216', text: '#FFFFFF', dim: '#422863' },
+  dark: { bg: '#130A1F', panel: '#241438', purple: '#7B42C8', lime: '#22E07A', orange: '#FFA020', text: '#FFFFFF', dim: '#3B2059' },
 };
 
 export function makeScreenPalette(themeKey = 'classic') {
@@ -166,24 +165,25 @@ export function findTextOverlaps(boxes) {
   return overlaps;
 }
 
-// page: 0=战术数据 1=初号机面甲 2=使徒警报
-export function renderEvaPixels({ page = 0, theme = 'classic', state }) {
+// 唯一屏幕参考布局：战术数据屏（不再有 page / P1 / P2）
+export function renderEvaPixels({ theme = 'classic', state }) {
   const g = new PixelCanvas();
   const pal = makeScreenPalette(theme);
   const d = {
-    cpuText: `${Math.round(state.cpu)}%`,
-    memText: `${Math.round(state.mem)}%`,
+    cpuText: `${Math.round(state.cpu ?? 23)}%`,
+    memText: `${Math.round(state.mem ?? 41)}%`,
     ipText: state.ip || '192.168.1.6',
     clockText: state.clock || '22:36',
-    timerText: state.timerText || '04:59',
     cpu: Math.round(state.cpu ?? 23),
     mem: Math.round(state.mem ?? 41),
-    remainSec: Math.round(state.remainSec ?? 299),
-    blink: !!state.blink,
-    berserk: !!state.berserk,
-    beat: state.beat !== undefined ? !!state.beat : true,
   };
-  runEvaScene(g, page, pal, d);
+  runEvaScene(g, pal, d);
   const overlaps = findTextOverlaps(g._textBoxes);
-  return { pixels: g.buf, textBoxes: g._textBoxes, overlaps, missingChars: [...g.missingChars], themeColors: SCREEN_THEMES[theme] || SCREEN_THEMES.classic };
+  return {
+    pixels: g.buf,
+    textBoxes: g._textBoxes,
+    overlaps,
+    missingChars: [...g.missingChars],
+    themeColors: SCREEN_THEMES[theme] || SCREEN_THEMES.classic,
+  };
 }

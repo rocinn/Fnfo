@@ -1,60 +1,67 @@
-"""把 E-01 概念打印件、分色参考件、参数化源文件与固件界面参考打包为单个 ZIP（写入 eva_preview/downloads/）。"""
+"""把 E 纯配色四色打印件、分色参考件、参数化源文件与单套界面参考打包为单个 ZIP（写入 eva_preview/downloads/）。"""
 from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "downloads" / "E01_concept_pack.zip"
 
-README_TEXT = """E-01 · 初号机拘束装甲 概念包（基于 A_shape_only）
-====================================================
+README_TEXT = """E · 紫绿撞色纯配色外壳 概念包（基于 A_shape_only，stl-v1.4.1）
+================================================================
 
-一、这是什么
-- 基于 FNFO 当前 A 版外壳的三件套概念变体：底座与上盖的外部结构、屏幕视窗、安装孔位与定位结构 0 改动。
-- 前面板正面新增初号机风格装甲浮雕：中央独角、双肩拘束器、怒眉目镜框、绿色面颊、橙色进气口、红色核心、底部警示浅刻。
-- E 已正式收录为第 6 款外壳型号：正式目录为 esp32_screen/esp32c3_mini_0.96tft/case/variants/E_eva/（版本线 stl-v1.3.0）。
-- 本 ZIP 保留在 eva_preview/ 供直接下载四色/AMS 分件与界面参考；正式三件套与构建脚本请以 case/variants/E_eva/ 为准（两者几何同源一致）。
-- 当前状态：已完成 OpenSCAD 网格生成与自动几何校验，未做实物 FDM 试打；屏幕界面仅作后续固件布局参考，未刷写真机。
+一、这是什么（只要配色，不要初号机外形）
+- 设计方向按“不要初号机的外形，只要配色就行”定稿：提取参考图的配色关系——炭黑外壳包边、明亮紫罗兰主面板、
+  四角四块翠绿块、左右两条浅灰侧条、对角两枚暖橙小三角，以及黑色屏幕内框。
+- 几何完全回到 A 原版纯平 40×42 平板：无独角、无肩甲凸台、无面甲框、无 01 字样、无任何正面刻字、无新增孔洞；
+  底座与上盖外部几何与 A 0 改动（仅内侧版本刻为 E）。
+- 色块工艺：所有色块为 0.4mm 厚齐平嵌件，顶面与紫罗兰面板统一齐平在局部 z=-0.4；四周 0.4mm 宽 × 0.4mm 深分色沟槽
+  精确止于 A 原正面 z=0（沟槽底在 z=0），不向 3.2mm 背板内切削，背坑前最小连续壁厚保持 1.40mm 与 A 完全一致。
+- E 正式目录：esp32_screen/esp32c3_mini_0.96tft/case/variants/E_eva/（版本线 stl-v1.4.1），本包与正式 STL 同源一致。
+- 当前状态：已通过 18 项自动几何与 A 一致性检查、射线检查覆盖七版；尚未实物 FDM 试打。
 
 二、打印文件怎么选（二选一，不要叠打！）
-方式 A：单喷头一次换色（推荐首打）
-- 只打印以下三件：
-  1) display_shim.stl          —— 一体前面板（已包含背板与全部浮雕）
-  2) esp32c3_base.stl          —— 底座（外部与 A 完全一致，内侧版本刻为 E）
-  3) esp32c3_cover.stl         —— 上盖（外部与 A 完全一致，内侧版本刻为 E）
-- 前面板方向：局部 z=3.2 的背面外框贴床，正面浮雕朝上（切片软件里旋转到“垫板前面朝上”）。
-- 换色参数（0.2mm 首层与层高）：在第 23 层开始前、打印高度 Z=4.40mm 暂停换色（主色建议 EVA 紫）。
-  第 23–24 层（4.40→4.80mm）只会打印荧光绿顶甲。
-- 后补色：正面橙色进气口和红核心顶面与紫甲齐平（1.2mm），四周有 0.45mm 宽沟槽，双色打印后可用丙烯笔/珐琅漆点涂，再擦掉平面余漆。
+方式 A：AMS 四色直出（推荐，普通 4 槽 AMS 正好够用）
+- 前面板：把 stl/parts/ 下 4 个 STL 作为“同一对象的多个零件”一起导入并保持相对坐标（不要各自自动落床）：
+  1) body.stl   → 指定紫罗兰（建议 #9659E3，含背板与紫色主面板）
+  2) trim.stl   → 指定翠绿（建议 #18C96B，四块角块）
+  3) core.stl   → 指定浅灰（建议 #D2D5D8，左右两条侧条）
+  4) signal.stl → 指定暖橙（建议 #F59216，对角两枚小三角）
+- 四个分件两两互不重叠，四件体积和与一体 display_shim.stl 严格相等（差 0.00000%）。
+- 所有色块顶面同高（局部 z=-0.4，对应打印高度 Z=3.6mm，即最后 2 层），无需任何 Z 暂停，嵌件底部 100% 坐在背板上。
+- 底座和上盖（esp32c3_base.stl、esp32c3_cover.stl）用炭黑/黑色料打印，形成参考图的黑色外壳包边；也可直接沿用 A 白壳。
 
-方式 B：AMS 四色（或三/四色多耗材）
-- 底座/上盖同方式 A（外壳可打深炭黑做拘束框色，或直接沿用 A 白壳）。
-- 前面板把 parts/ 下 body.stl、trim.stl、signal.stl、core.stl 作为“同一对象的多个零件”一起导入，保持相对坐标，切勿各自自动落床。
-  分别指定：body=紫、trim=荧光绿、signal=橙、core=红。四个分件互不重叠，体积和与 display_shim.stl 完全一致。
-- 不要把这四个分件再与一体 display_shim.stl 叠在一起打印。
+方式 B：单喷头单色一体打印 + 顺沟槽补色（无 AMS 最省料）
+- 只打印三件：
+  1) stl/display_shim.stl  —— 一体前面板（part="all"，用紫罗兰或黑色整板一次打完，无需暂停换色）
+  2) stl/esp32c3_base.stl  —— 底座
+  3) stl/esp32c3_cover.stl —— 上盖
+- 前面板切片方向：背面（局部 z=3.2）贴床、正面朝上，无需支撑。
+- 补色：0.4mm 宽 × 0.4mm 深的沟槽已把四块绿、两条灰、两枚橙三角完整框出。打印晾干后用丙烯马克笔/珐琅漆在框内
+  点涂对应颜色，平面余漆用刮片或湿棉签擦净即可（顶面全平，擦漆不伤色面）；不补色直接单色用也完全成立。
 
 三、螺丝与装配（与 A 完全相同）
-- 合壳：M2×8 自攻螺丝（长边 4 颗 + 底面 2 颗，共 6 颗）。前面板四角为 ⌀2.3 通孔 + ⌀3.5×深 1.2 沉孔。
-- 若你的 M2 螺丝头径大于 3.5mm，会部分露边；可在 SCAD 中将 front_cbore_dia 改为实测头径+0.2mm 后重新导出。
-- 屏幕固定：背面 4×⌀1.8×深 1.0mm 圆坑，用 4 颗 M2×3 自攻。屏幕排针、背坑位置与 A 完全一致。
+- 合壳：M2×8 自攻螺丝 6 颗（长边 4 + 底面 2）。四角为 ⌀2.3 通孔 + ⌀3.5×深 1.2 沉孔，沉孔外 R2.5 禁布区连色层都不进入，
+  压环精确在 z=0 平面（0.75mm 宽）。若螺丝头径大于 3.5mm，可在 SCAD 把 front_cbore_dia 改为实测头径 + 0.2mm 后重导。
+- 屏幕固定：背面 4×⌀1.8×深 1.0mm 圆坑，用 4 颗 M2×3 自攻。25.5×14.1 视窗、背坑与右侧阶梯位置与 A 完全一致。
 
-四、屏幕界面参考（未在真机刷写）
-- 文件 ui_eva01_reference.h：160×80 RGB565 主题界面（战术数据 / 初号机面甲 / 使徒警报）。
-- 已通过 ESP32-C3 riscv32-esp-elf-g++ -std=gnu++17 -Wall -Wextra -Werror 语法检查。
-- 在 fnfo20.ino 包含 Arduino_GFX 与 U8g2 之后 #include 本文件，准备 fnfo_eva_ui::EvaPal / EvaData 后调用
-  fnfo_eva_ui::drawEvaFrame(canvas, page, pal, d)（page: 0=数据, 1=面甲, 2=警报）。
-- 动画相位沿用原固件：blink = ((t + 700) % 2400) < 160，beat = (t % 900) < 450。集成后请真机编译验证色彩与刷新。
+四、界面配色与布局参考（仅一套，未在真机刷写）
+- 已删除旧版 P1（初号机面甲）、P2（使徒警报）及眨眼/暴走/内部电源倒计时控件；屏幕文字也去掉了 EVA / 01，只写 fnOS / SYS。
+- 只保留一套 160×80 战术数据屏配色参考：紫罗兰顶栏 + 白字 fnOS/SYS/时钟 + 翠绿 CPU 分段条 + 暖橙内存分段条 + IP 与 SYNC OK。
+- 文件 firmware/ui_eva01_reference.h：已通过 ESP32-C3 riscv32-esp-elf-g++ -std=gnu++17 -Wall -Wextra -Werror 语法检查。
+- 用法：在包含 Arduino_GFX 与 U8g2 之后 #include 本头文件，准备 fnfo_eva_ui::EvaPal 与 fnfo_eva_ui::EvaData 后调用
+  fnfo_eva_ui::drawEvaData(canvas, pal, data);（调用方负责 flush）。
+- 正式固件逻辑与现有界面布局未改动；集成后请在真机编译并确认屏幕色彩偏移。
 
 五、重新生成（可选）
 - 导出 STL：python concept/build_eva_concept.py
-- 校验：python concept/verify_eva.py（16 项检查）
+- 校验：python concept/verify_eva.py（18 项检查，输出 mesh-report.js）
 - 工程图切片数据：python concept/export_slices.py
 - 屏幕同源 JS 与交叉编译检查：python concept/generate_screen_assets.py
 - 本 ZIP：python concept/package_release.py
 OPENSCAD 环境变量可指定非默认路径的 openscad。
 
-六、权利与免责声明
-- 本设计为个人同人风格外观概念预研，与 khara / GAINAX / 版权方无任何关联，非官方联名或授权商品。
-- 新世纪福音战士、EVA、初号机相关角色与作品权利归原权利方（©カラー等）所有。公开售卖、量产或商业使用前请自行取得授权并评估知识产权风险。
+六、使用与知识产权说明
+- 本设计为纯色彩组合与几何色块排布演绎，不复制角色五官、头角或标识；非官方联名或授权商品。
+- 公开售卖、量产或商业使用前，请自行评估外观、色彩近似与相关知识产权风险。
 """
 
 
@@ -65,7 +72,7 @@ def main() -> None:
         (ROOT / "stl" / "esp32c3_base.stl", "stl/esp32c3_base.stl"),
         (ROOT / "stl" / "esp32c3_cover.stl", "stl/esp32c3_cover.stl"),
     ]
-    for part in ("body", "trim", "signal", "core"):
+    for part in ("body", "trim", "core", "signal"):
         files.append((ROOT / "stl" / "parts" / f"{part}.stl", f"stl/parts/{part}.stl"))
     for scad in ("esp32c3_base.scad", "esp32c3_cover.scad", "display_shim.scad"):
         files.append((ROOT / "concept" / "parts" / scad, f"concept/parts/{scad}"))
