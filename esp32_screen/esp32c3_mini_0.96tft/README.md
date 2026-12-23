@@ -309,7 +309,7 @@ runner 自带，无需自建）。
 
 ## 7. 3D 打印外壳（case/）
 
-三件套外壳把开发板 + 彩屏封装成整体，装配后约 40 × 48 × 42 mm：四条长边 R2 圆角、其余棱边直角，**M2×8 自攻螺丝**锁付（屏幕固定用 **M2×3 头径 4 沉头螺丝**）。**打印参数、配件清单（BOM）与装配步骤详见 [case/README.md](case/README.md)**。下表为早期三件套存档，当前推荐直接打印 A/B/C/D1/D2/E 六版变体（见本节变体条目，版本线 `stl-v1.3.0`）。
+三件套外壳把开发板 + 彩屏封装成整体，装配后约 40 × 48 × 42 mm：四条长边 R2 圆角、其余棱边直角，**M2×8 自攻螺丝**锁付（屏幕固定用 **M2×3 头径 4 沉头螺丝**）。**打印参数、配件清单（BOM）与装配步骤详见 [case/README.md](case/README.md)**。下表为早期三件套存档，当前推荐直接打印 A/B/C/D1/D2/E/F 七版变体（见本节变体条目，版本线 `stl-v1.4.0`）。
 
 | 零件 | 源文件 → STL（相对 `case/`） | 说明 |
 | --- | --- | --- |
@@ -320,13 +320,13 @@ runner 自带，无需自建）。
 装配后垫板四角圆角为成品四条长边的前段，与底面板、盖子的长边圆角同轴衔接，拼成完整的 R2 圆弧。
 
 - 各零件多视角预览图在 `case/previews/`（含装配等轴测图 `assembly_iso.png`）
-- 六版外观方案位于 `case/variants/`：`A_shape_only`（只改 R4 圆角与端面倒角）、`B_full`（下沉屏幕框、胶囊通风槽、齐平螺丝与 fnOS 凹刻）、`C_retro`（参考 [TinyTV 2](https://tinytv.us/About/) 的复古圆角框与前置格栅）、`D1_tv`（小电视内嵌天线浮雕，外廓保持 40×42）、`D2_tv`（小电视外伸短粗 V 天线，顶边 +4 mm）、`E_eva`（初号机风格装甲：中央独角、怒眉目镜、双肩拘束器绿芯、橙进气口与红核心，外廓保持 40×42）；每版均含独立 OpenSCAD、三件打印 STL 与装配预览，六版并排图见 `case/variants/comparison.png`
-- 六版均已带**隐藏式定位结构**：盖子左右侧壁底边各一个朝下半圆凸台（r2 × 厚 1.5，靠屏幕侧），底板顶面对应半圆凹槽（r2.2 × 深 2.2，单边间隙 0.2）；槽外侧不开通，组装后外面看不到，扣合后不拧螺丝也不晃
-- 外壳独立版本线：当前 `stl-v1.3.0`，发布说明与版本策略见 [case/RELEASES.md](case/RELEASES.md)
-- 六版（A/B/C/D1/D2/E）前面板**四角合壳孔**均为 ⌀2.3 通孔 + 正面 ⌀3.5×深 1.2 沉孔（与 B/C 对齐）；屏幕固定孔是背面 4×⌀1.8×深 1 圆坑（M2×3），两组孔位不同。合壳统一用 **M2×8 自攻螺丝**（×6，BOM 与装配步骤见 case/README.md）
-- 配色与款式预览：官网外壳展示区可直接切换 A/B/C/D1/D2/E、360° 旋转、分解和换色（D1/D2 自动推荐蓝青/粉色，E 自动推荐初号机紫绿四色预览或白壳配色）；`case/color-preview/index.html` 为早期 `case/stl/` 三件套装配预览
-- 改模型后：A/B/C 用 OpenSCAD 导出二进制 STL；D1/D2 可运行 `python case/variants/build_d_variants.py`，E 运行 `python case/variants/build_e_variant.py`。随后在 `case/color-preview/` 运行 `python build_variants_data.py` 刷新官网六款独立分包几何（旧 `case/stl/` 三件套预览仍用 `build_data.py`）
-- E 版专用四色/AMS 工作台与三套 160×80 界面布局参考（`ui_eva01_reference.h`、战术数据/初号机面甲/使徒警报）保留在仓库根目录 `eva_preview/`，供后续固件界面布局改造参考；`d_tv_preview/` 为 D 版小电视预研存档
+- 七版外观方案位于 `case/variants/`：`A_shape_only`（只改 R4 圆角与端面倒角）、`B_full`（下沉屏幕框、胶囊通风槽、齐平螺丝与 fnOS 凹刻）、`C_retro`（参考 [TinyTV 2](https://tinytv.us/About/) 的复古圆角框与前置格栅）、`D1_tv`（小电视内嵌天线浮雕，外廓保持 40×42）、`D2_tv`（小电视外伸短粗 V 天线，顶边 +4 mm）、`E_eva`（初号机风格装甲：中央独角、怒眉目镜、双肩拘束器绿芯、橙进气口与红核心，外廓保持 40×42）、`F_tiga`（光之色带：顶部额前水晶切面突起 + 红紫平行折线与蓝点，迪迦色彩风格低浮雕，外廓保持 40×42）；每版均含独立 OpenSCAD、三件打印 STL 与装配预览，七版并排图见 `case/variants/comparison.png`
+- 七版均已带**隐藏式定位结构**：盖子左右侧壁底边各一个朝下半圆凸台（r2 × 厚 1.5，靠屏幕侧），底板顶面对应半圆凹槽（r2.2 × 深 2.2，单边间隙 0.2）；槽外侧不开通，组装后外面看不到，扣合后不拧螺丝也不晃
+- 外壳独立版本线：当前 `stl-v1.4.0`，发布说明与版本策略见 [case/RELEASES.md](case/RELEASES.md)
+- 七版（A/B/C/D1/D2/E/F）前面板**四角合壳孔**均为 ⌀2.3 通孔 + 正面 ⌀3.5×深 1.2 沉孔（与 B/C 对齐）；屏幕固定孔是背面 4×⌀1.8×深 1 圆坑（M2×3），两组孔位不同。合壳统一用 **M2×8 自攻螺丝**（×6，BOM 与装配步骤见 case/README.md）
+- 配色与款式预览：官网外壳展示区可直接切换 A/B/C/D1/D2/E/F、360° 旋转、分解和换色（D1/D2 自动推荐蓝青/粉色，E 自动推荐初号机紫绿，F 自动推荐光之色带或白壳配色）；`case/color-preview/index.html` 为早期 `case/stl/` 三件套装配预览
+- 改模型后：A/B/C 用 OpenSCAD 导出二进制 STL；D1/D2 可运行 `python case/variants/build_d_variants.py`，E 运行 `python case/variants/build_e_variant.py`，F 运行 `python case/variants/build_f_variant.py`。随后在 `case/color-preview/` 运行 `python build_variants_data.py` 刷新官网七款独立分包几何（旧 `case/stl/` 三件套预览仍用 `build_data.py`）
+- E 版四色/AMS 工作台与三套 160×80 界面布局参考保留在根目录 `eva_preview/`；F 版纯外壳设计工作台保留在根目录 `tiga_preview/`（不含自定义固件/屏幕界面代码，F 的固件与界面布局均沿用现状不改）；`d_tv_preview/` 为 D 版预研存档
 
 ## 8. 常见问题
 

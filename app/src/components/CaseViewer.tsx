@@ -15,6 +15,9 @@ type RawScheme = {
   trim: string
   signal?: string
   core?: string
+  red?: string
+  purple?: string
+  dot?: string
 }
 
 interface SchemeColorSet {
@@ -25,7 +28,13 @@ interface SchemeColorSet {
   trim: string
   signal: string
   core: string
+  red: string
+  purple: string
+  dot: string
 }
+
+type OverlayField = 'trim' | 'signal' | 'core' | 'red' | 'purple' | 'dot'
+const OVERLAY_FIELDS: OverlayField[] = ['trim', 'signal', 'core', 'red', 'purple', 'dot']
 
 const SCHEMES: RawScheme[] = [
   { name: '熊猫白', tag: '白壳 + 黑面板，经典熊猫配色，屏幕视觉最聚焦',
@@ -48,16 +57,25 @@ const SCHEMES: RawScheme[] = [
     cover: ['石墨黑', '#262330'], face: ['初号机紫', '#5E2D96'], base: ['石墨黑', '#262330'], accent: '#A6E322', trim: '#A6E322', signal: '#F28A1E', core: '#D9362B' },
   { name: '初号机白壳', tag: '直接沿用 A 云朵白底座/上盖，只换一块紫绿前面板即可',
     cover: ['云朵白', '#ECE9E2'], face: ['初号机紫', '#5E2D96'], base: ['云朵白', '#ECE9E2'], accent: '#A6E322', trim: '#A6E322', signal: '#F28A1E', core: '#D9362B' },
+  { name: '光之色带', tag: '光之色带 F 推荐：钛银灰壳 + 亮银面甲，顶部水晶突起配红紫折线与蓝点',
+    cover: ['钛银灰', '#738196'], face: ['光之银', '#DCE3EC'], base: ['钛银灰', '#738196'], accent: '#25BFF2', trim: '#DCE3EC', red: '#C92330', purple: '#563A96', dot: '#25BFF2' },
+  { name: '色带白壳', tag: '直接沿用 A 云朵白底座/上盖，只换一块四色光之色带前面板',
+    cover: ['云朵白', '#ECE9E2'], face: ['光之银', '#DCE3EC'], base: ['云朵白', '#ECE9E2'], accent: '#25BFF2', trim: '#ECE9E2', red: '#C92330', purple: '#563A96', dot: '#25BFF2' },
 ]
 const CUSTOM_INDEX = SCHEMES.length
 const TV_D1_SCHEME = SCHEMES.findIndex((s) => s.name === '小电视蓝')
 const TV_D2_SCHEME = SCHEMES.findIndex((s) => s.name === '小电视粉')
 const EVA_SCHEME = SCHEMES.findIndex((s) => s.name === '初号机紫绿')
-const THEME_SCHEME: Partial<Record<CaseVariantKey, number>> = { D1: TV_D1_SCHEME, D2: TV_D2_SCHEME, E: EVA_SCHEME }
-const OVERLAY_DEFAULTS = { signal: '#F28A1E', core: '#D9362B' }
+const F_SCHEME = SCHEMES.findIndex((s) => s.name === '光之色带')
+const THEME_SCHEME: Partial<Record<CaseVariantKey, number>> = { D1: TV_D1_SCHEME, D2: TV_D2_SCHEME, E: EVA_SCHEME, F: F_SCHEME }
+const OVERLAY_DEFAULTS = { signal: '#F28A1E', core: '#D9362B', red: '#C92330', purple: '#563A96', dot: '#25BFF2' }
 
 function resolveSchemeColors(s: RawScheme): SchemeColorSet {
-  return { cover: s.cover[1], face: s.face[1], base: s.base[1], accent: s.accent, trim: s.trim, signal: s.signal ?? OVERLAY_DEFAULTS.signal, core: s.core ?? OVERLAY_DEFAULTS.core }
+  return {
+    cover: s.cover[1], face: s.face[1], base: s.base[1], accent: s.accent, trim: s.trim,
+    signal: s.signal ?? OVERLAY_DEFAULTS.signal, core: s.core ?? OVERLAY_DEFAULTS.core,
+    red: s.red ?? OVERLAY_DEFAULTS.red, purple: s.purple ?? OVERLAY_DEFAULTS.purple, dot: s.dot ?? OVERLAY_DEFAULTS.dot,
+  }
 }
 const PART_LABELS = ['盖子', '垫板·前面板', '底面板'] as const
 
@@ -124,12 +142,8 @@ type ThreeBundle = {
   groups: Record<PartKey, import('three').Group>
   meshes: Record<PartKey, import('three').Mesh>
   mats: Record<PartKey, import('three').MeshLambertMaterial>
-  trimMesh: import('three').Mesh
-  trimMat: import('three').MeshLambertMaterial
-  signalMesh: import('three').Mesh
-  signalMat: import('three').MeshLambertMaterial
-  coreMesh: import('three').Mesh
-  coreMat: import('three').MeshLambertMaterial
+  overlayMeshes: Record<OverlayField, import('three').Mesh>
+  overlayMats: Record<OverlayField, import('three').MeshLambertMaterial>
   scrCtx: CanvasRenderingContext2D
   scrTex: import('three').CanvasTexture
   glow: import('three').PointLight
@@ -149,7 +163,7 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [status, setStatus] = useState<Status>('idle')
   const [scheme, setScheme] = useState(2)
-  const [custom, setCustom] = useState({ cover: '#ECE9E2', face: '#26262A', base: '#ECE9E2', accent: '#4F8CFF', trim: '#F7FBFF', signal: '#F28A1E', core: '#D9362B' })
+  const [custom, setCustom] = useState({ cover: '#ECE9E2', face: '#26262A', base: '#ECE9E2', accent: '#4F8CFF', trim: '#F7FBFF', signal: '#F28A1E', core: '#D9362B', red: '#C92330', purple: '#563A96', dot: '#25BFF2' })
   const [explode, setExplode] = useState(false)
   const uiType = useUiType()
   const uiTypeRef = useRef(uiType)
@@ -200,12 +214,8 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
         t.meshes[k].geometry = geo
         t.disposables.push(geo)
       }
-      const overlays = [
-        ['trim', t.trimMesh],
-        ['signal', t.signalMesh],
-        ['core', t.coreMesh],
-      ] as const
-      for (const [field, mesh] of overlays) {
+      for (const field of OVERLAY_FIELDS) {
+        const mesh = t.overlayMeshes[field]
         const b64 = data[field]
         if (b64) {
           const geo = new t.THREE.BufferGeometry()
@@ -350,25 +360,19 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
           scene.add(g)
         }
 
-        // D1/D2/E 顶面分色预览辅助层（不是独立打印件；无辅助层的款式隐藏）
-        const trimGeo = new THREE.BufferGeometry()
-        const trimMat = new THREE.MeshLambertMaterial({ color: 0xf7fbff, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 })
-        const trimMesh = new THREE.Mesh(trimGeo, trimMat)
-        trimMesh.visible = false
-        groups.shim.add(trimMesh)
-
-        const signalGeo = new THREE.BufferGeometry()
-        const signalMat = new THREE.MeshLambertMaterial({ color: 0xf28a1e, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 })
-        const signalMesh = new THREE.Mesh(signalGeo, signalMat)
-        signalMesh.visible = false
-        groups.shim.add(signalMesh)
-
-        const coreGeo = new THREE.BufferGeometry()
-        const coreMat = new THREE.MeshLambertMaterial({ color: 0xd9362b, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 })
-        const coreMesh = new THREE.Mesh(coreGeo, coreMat)
-        coreMesh.visible = false
-        groups.shim.add(coreMesh)
-        disposables.push(trimGeo, trimMat, signalGeo, signalMat, coreGeo, coreMat)
+        // 顶面/嵌件分色预览辅助层（不是独立打印件；按当前款式数据中的字段显示，其余隐藏）
+        const overlayMeshes = {} as Record<OverlayField, import('three').Mesh>
+        const overlayMats = {} as Record<OverlayField, import('three').MeshLambertMaterial>
+        for (const field of OVERLAY_FIELDS) {
+          const geo = new THREE.BufferGeometry()
+          const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 })
+          const mesh = new THREE.Mesh(geo, mat)
+          mesh.visible = false
+          groups.shim.add(mesh)
+          overlayMeshes[field] = mesh
+          overlayMats[field] = mat
+          disposables.push(geo, mat)
+        }
 
         // 模拟屏幕：垫板窗口后的 TFT 画面贴图 + 深色背板 + 屏幕辉光
         // （位置与尺寸复刻 case/color-preview：设备系窗口 X 8.2..31.8, Z 15.7..28.3, Y≈45.3）
@@ -417,7 +421,7 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
 
         threeRef.current = {
           THREE,
-          renderer, scene, camera, controls, groups, meshes, mats, trimMesh, trimMat, signalMesh, signalMat, coreMesh, coreMat,
+          renderer, scene, camera, controls, groups, meshes, mats, overlayMeshes, overlayMats,
           scrCtx: scrCtx as CanvasRenderingContext2D,
           scrTex, glow,
           zAxis: new THREE.Vector3(0, 0, 1),
@@ -570,16 +574,14 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
     t.mats.cover.color.set(colors.cover)
     t.mats.shim.color.set(colors.face)
     t.mats.base.color.set(colors.base)
-    t.trimMat.color.set(colors.trim)
-    t.signalMat.color.set(colors.signal)
-    t.coreMat.color.set(colors.core)
+    for (const field of OVERLAY_FIELDS) t.overlayMats[field].color.set(colors[field])
     drawScreen(t.scrCtx, colors.accent, uiTypeRef.current)
     t.scrTex.needsUpdate = true
     t.glow.color.set(colors.accent)
     apiRef.current?.wake(400)
   }
 
-  // 选中带主题配色的款式（D1/D2/E）时自动落到推荐配色；回到非主题款时恢复之前的配色
+  // 选中带主题配色的款式（D1/D2/E/F）时自动落到推荐配色；回到非主题款时恢复之前的配色
   useEffect(() => {
     const prev = prevVariantRef.current
     prevVariantRef.current = variant
@@ -590,7 +592,7 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
     else if (prevThemed) applyScheme(nonTvSchemeRef.current)
   }, [variant])
 
-  const onCustomPart = (part: 'cover' | 'face' | 'base' | 'accent' | 'trim' | 'signal' | 'core', value: string) => {
+  const onCustomPart = (part: 'cover' | 'face' | 'base' | 'accent' | OverlayField, value: string) => {
     customDirtyRef.current = true
     const next = { ...customRef.current, [part]: value }
     customRef.current = next
@@ -601,14 +603,11 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
         if (part === 'cover') t.mats.cover.color.set(value)
         else if (part === 'face') t.mats.shim.color.set(value)
         else if (part === 'base') t.mats.base.color.set(value)
-        else if (part === 'trim') t.trimMat.color.set(value)
-        else if (part === 'signal') t.signalMat.color.set(value)
-        else if (part === 'core') t.coreMat.color.set(value)
-        else {
+        else if (part === 'accent') {
           drawScreen(t.scrCtx, value, uiTypeRef.current)
           t.scrTex.needsUpdate = true
           t.glow.color.set(value)
-        }
+        } else t.overlayMats[part].color.set(value)
         apiRef.current?.wake(400)
       }
     }
@@ -756,6 +755,40 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
                 </label>
               </>
             )}
+            {variant === 'F' && (
+              <>
+                <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  红折线
+                  <input
+                    type="color"
+                    value={custom.red}
+                    onChange={(e) => onCustomPart('red', e.target.value)}
+                    className="h-6 w-7 cursor-pointer rounded border border-border bg-card p-0.5"
+                    aria-label="红折线颜色"
+                  />
+                </label>
+                <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  紫折线
+                  <input
+                    type="color"
+                    value={custom.purple}
+                    onChange={(e) => onCustomPart('purple', e.target.value)}
+                    className="h-6 w-7 cursor-pointer rounded border border-border bg-card p-0.5"
+                    aria-label="紫折线颜色"
+                  />
+                </label>
+                <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  蓝点
+                  <input
+                    type="color"
+                    value={custom.dot}
+                    onChange={(e) => onCustomPart('dot', e.target.value)}
+                    className="h-6 w-7 cursor-pointer rounded border border-border bg-card p-0.5"
+                    aria-label="蓝点颜色"
+                  />
+                </label>
+              </>
+            )}
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
               屏幕点缀
               <input
@@ -796,6 +829,22 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
                   <span className="inline-flex items-center gap-1.5">
                     <span className="inline-block h-3.5 w-3.5 rounded border border-black/10" style={{ backgroundColor: activeScheme.core ?? OVERLAY_DEFAULTS.core }} aria-hidden />
                     核心 <code className="font-mono-num text-[11px]">{activeScheme.core ?? OVERLAY_DEFAULTS.core}</code>
+                  </span>
+                </>
+              )}
+              {variant === 'F' && (
+                <>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-3.5 w-3.5 rounded border border-black/10" style={{ backgroundColor: activeScheme.red ?? OVERLAY_DEFAULTS.red }} aria-hidden />
+                    红折线 <code className="font-mono-num text-[11px]">{activeScheme.red ?? OVERLAY_DEFAULTS.red}</code>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-3.5 w-3.5 rounded border border-black/10" style={{ backgroundColor: activeScheme.purple ?? OVERLAY_DEFAULTS.purple }} aria-hidden />
+                    紫折线 <code className="font-mono-num text-[11px]">{activeScheme.purple ?? OVERLAY_DEFAULTS.purple}</code>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-3.5 w-3.5 rounded border border-black/10" style={{ backgroundColor: activeScheme.dot ?? OVERLAY_DEFAULTS.dot }} aria-hidden />
+                    蓝点 <code className="font-mono-num text-[11px]">{activeScheme.dot ?? OVERLAY_DEFAULTS.dot}</code>
                   </span>
                 </>
               )}

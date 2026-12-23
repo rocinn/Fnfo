@@ -1,6 +1,6 @@
-# 生成 app 3D 查看器用的 A/B/C/D1/D2/E 外壳变体几何数据
-# 读取 ../variants/{A_shape_only,B_full,C_retro,D1_tv,D2_tv,E_eva}/stl/ 下的三件打印 STL（ASCII 或二进制均可），
-# 以及可选的 render/ 顶面分色预览辅助层（trim，及 E 版 signal/core；均不是额外打印件）。
+# 生成 app 3D 查看器用的 A/B/C/D1/D2/E/F 外壳变体几何数据
+# 读取 ../variants/{A_shape_only,B_full,C_retro,D1_tv,D2_tv,E_eva,F_tiga}/stl/ 下的三件打印 STL（ASCII 或二进制均可），
+# 以及可选的 render/ 分色预览辅助层（D/E 用 trim/signal/core，F 用 red/purple/dot；均不是额外打印件）。
 # 按装配关系变换到设备坐标系（与 build_data.py 一致），
 # 量化为 0.01mm 精度的 int16 后 base64，输出 app/src/lib/caseVariantsData.ts
 # 用法: python build_variants_data.py
@@ -20,10 +20,13 @@ PART_OUT_DIR = OUT_DIR / "caseVariants"
 #   shim : 局部 (x, y, z) -> 设备 (x, 48 - z, y)  竖立为前面板,背面贴 Y=44.8
 CENTER = (20.0, 24.0, 21.0)
 PARTS = [("cover", "esp32c3_cover.stl"), ("base", "esp32c3_base.stl"), ("shim", "display_shim.stl")]
-RENDER_LAYERS = [("trim", "display_shim_trim.stl"), ("signal", "display_shim_signal.stl"), ("core", "display_shim_core.stl")]
+RENDER_LAYERS = [
+    ("trim", "display_shim_trim.stl"), ("signal", "display_shim_signal.stl"), ("core", "display_shim_core.stl"),
+    ("red", "display_shim_red.stl"), ("purple", "display_shim_purple.stl"), ("dot", "display_shim_dot.stl"),
+]
 VARIANTS = [
     ("A", "A_shape_only"), ("B", "B_full"), ("C", "C_retro"),
-    ("D1", "D1_tv"), ("D2", "D2_tv"), ("E", "E_eva"),
+    ("D1", "D1_tv"), ("D2", "D2_tv"), ("E", "E_eva"), ("F", "F_tiga"),
 ]
 
 
@@ -88,9 +91,9 @@ for key, dirname in VARIANTS:
     (PART_OUT_DIR / f"{key}.ts").write_text(part_ts, encoding="utf-8", newline="\n")
 
 ts = (
-    "// A/B/C/D1/D2/E 外壳变体几何加载器：由 case/color-preview/build_variants_data.py 生成，请勿手改\n"
-    "// 每款独立分包，按所选款式按需动态加载；trim/signal/core 为顶面分色预览辅助层（非独立打印件）\n"
-    "export type CaseVariantKey = 'A' | 'B' | 'C' | 'D1' | 'D2' | 'E'\n\n"
+    "// A/B/C/D1/D2/E/F 外壳变体几何加载器：由 case/color-preview/build_variants_data.py 生成，请勿手改\n"
+    "// 每款独立分包，按所选款式按需动态加载；trim/signal/core/red/purple/dot 为分色预览辅助层（非独立打印件）\n"
+    "export type CaseVariantKey = 'A' | 'B' | 'C' | 'D1' | 'D2' | 'E' | 'F'\n\n"
     "export interface CaseVariantGeometry {\n"
     "  cover: string\n"
     "  base: string\n"
@@ -98,6 +101,9 @@ ts = (
     "  trim?: string\n"
     "  signal?: string\n"
     "  core?: string\n"
+    "  red?: string\n"
+    "  purple?: string\n"
+    "  dot?: string\n"
     "}\n\n"
     "export function loadCaseVariant(key: CaseVariantKey): Promise<{ DATA: CaseVariantGeometry }> {\n"
     "  switch (key) {\n"

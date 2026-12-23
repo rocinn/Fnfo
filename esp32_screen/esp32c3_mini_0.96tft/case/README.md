@@ -16,7 +16,7 @@
 | 盖子 | `parts/esp32c3_cover.scad` → `stl/esp32c3_cover.stl` | 盒体总高 42（顶/左/右/后四面 + 内角方柱） | 顶面前沿 2×⌀2 坑、底面后侧 2×⌀2 坑；左右墙各 3 个 20×2.5 横向散热窗；后墙厚 0.8 不遮走线缺口 |
 | 垫板（前面板） | `parts/display_shim.scad` → `stl/display_shim.stl` | 40 × 42 × 3.2 | 屏幕穿透开口 25.5×14.1 四周留唇；屏幕固定圆坑 4×⌀1.8×深1；四角 4×⌀2.3 锁孔（上下排分别对底面板/盖子） |
 
-另附 `stl/esp32c3_cover.3mf`（盖子 3MF 格式）；六版外观变体（A/B/C/D1/D2/E）见 `variants/`（对比图 `variants/comparison.png`，详见第 6–8 节）。
+另附 `stl/esp32c3_cover.3mf`（盖子 3MF 格式）；七版外观变体（A/B/C/D1/D2/E/F）见 `variants/`（对比图 `variants/comparison.png`，详见第 6–9 节）。
 
 ## 2. 打印参数（初稿待实测）
 
@@ -45,7 +45,7 @@
 | ESP32-C3 Super Mini | 1 | 原生 USB | 放入底面板板坑 |
 | 0.96 寸 SPI 彩屏 | 1 | 8 针 ST7735S 80×160 | 锁上垫板前面 |
 
-> A/B/C/D1/D2/E **六版**前面板的**四角外壳合壳锁孔**均为 ⌀2.3 通孔 + 正面 ⌀3.5×深 1.2 沉孔（与 B/C 对齐）；它与背面的屏幕固定圆坑是两组不同孔位。合壳用 **M2×8 自攻螺丝**：沉孔使螺丝座向内移 1.2 mm，尾端位置与现有 B/C 一致，装配时确认角部空腔不压线材。
+> A/B/C/D1/D2/E/F **七版**前面板的**四角外壳合壳锁孔**均为 ⌀2.3 通孔 + 正面 ⌀3.5×深 1.2 沉孔（与 B/C 对齐）；它与背面的屏幕固定圆坑是两组不同孔位。合壳用 **M2×8 自攻螺丝**：沉孔使螺丝座向内移 1.2 mm，尾端位置与现有 B/C 一致，装配时确认角部空腔不压线材。
 
 ## 4. 装配步骤
 
@@ -69,10 +69,10 @@
 
 ## 6. 相关链接
 
-- 六版外观方案对比：`variants/`（A_shape_only / B_full / C_retro / D1_tv / D2_tv / E_eva，并排图 `variants/comparison.png`）；六版盖子侧壁底边均带朝下半圆定位凸台（r2 × 厚 1.5，靠屏幕侧），底板顶面对应半圆凹槽（r2.2 × 深 2.2），槽外侧不开通、组装后不可见
-- 外壳版本线与发布说明：[RELEASES.md](RELEASES.md)（当前 `stl-v1.3.0`）
-- 配色试搭：官网外壳展示区支持 A/B/C/D1/D2/E 360° 旋转、分解与换色；`color-preview/index.html` 为早期三件套基础配色页（几何对应 `case/stl/`）
-- 改模型后：A/B/C 用 OpenSCAD 重导出二进制 STL 到 `variants/<版>/stl/`；D1/D2 可运行 `python variants/build_d_variants.py` 一次导出。E_eva 可运行 `python variants/build_e_variant.py`；随后到 `color-preview/` 运行 `python build_variants_data.py` 刷新官网六款独立几何分包（旧 `case/stl/` 三件套用 `build_data.py`）
+- 七版外观方案对比：`variants/`（A_shape_only / B_full / C_retro / D1_tv / D2_tv / E_eva / F_tiga，并排图 `variants/comparison.png`）；七版盖子侧壁底边均带朝下半圆定位凸台（r2 × 厚 1.5，靠屏幕侧），底板顶面对应半圆凹槽（r2.2 × 深 2.2），槽外侧不开通、组装后不可见
+- 外壳版本线与发布说明：[RELEASES.md](RELEASES.md)（当前 `stl-v1.4.0`）
+- 配色试搭：官网外壳展示区支持 A/B/C/D1/D2/E/F 360° 旋转、分解与换色；`color-preview/index.html` 为早期三件套基础配色页（几何对应 `case/stl/`）
+- 改模型后：A/B/C 用 OpenSCAD 重导出二进制 STL 到 `variants/<版>/stl/`；D1/D2 可运行 `python variants/build_d_variants.py` 一次导出。E_eva 运行 `python variants/build_e_variant.py`，F_tiga 运行 `python variants/build_f_variant.py`；随后到 `color-preview/` 运行 `python build_variants_data.py` 刷新官网七款独立几何分包（旧 `case/stl/` 三件套用 `build_data.py`）
 
 ## 7. D1 / D2 小电视变体
 
@@ -105,3 +105,19 @@
 - **合壳与屏幕螺丝**：与 A 完全一致——合壳用 M2×8 自攻（四角 ⌀2.3 通孔 + 正面 ⌀3.5×深 1.2 沉孔，沉孔外留 0.75 mm 平压环）；屏幕背面 4×⌀1.8×深 1 圆坑用 M2×3 固定。若 M2 螺丝头径大于 3.5 mm 需按实测头径 +0.2 mm 调 `front_cbore_dia`。
 - **验证状态与 IP 边界**：导出脚本做了流形与体积守恒检查，`eva_preview/concept/verify_eva.py` 另做了 16 项尺寸/避让/承托/与 A 一致性检查全部通过；**尚未实物试打**。造型为初号机风格原创装甲化演绎，非官方联名或授权商品；相关作品与角色权利归原权利方（©カラー等）所有，公开售卖或量产前请自行评估授权。
 - **保留的设计 HTML 与后续界面布局参考**：根目录 `eva_preview/` 保留完整 HTML 三维/四色工作台（本地 `cd eva_preview && npm run dev` 打开），其中三套 160×80 界面（战术数据、初号机面甲、使徒警报）与 `firmware/ui_eva01_reference.h` 作为**后续固件界面布局改造参考**；参考头文件已通过交叉编译语法检查，本轮正式固件逻辑未改动。
+
+## 9. F 光之色带变体（F_tiga）
+
+基于当前 A 的底座和上盖，外部结构 **0 改动**（仅内侧版本刻由 `A` 改为 `F`），只重做前面板。设计来源为根目录 `tiga_preview/` 纯外壳预研工作台，现正式收录为第 7 款外壳型号 **F**；**固件与 160×80 屏幕界面布局均不改**。
+
+| 版本目录 | 前面板特点 | 核心外廓 / 含正面浮雕包络 | 推荐配色 |
+| --- | --- | --- | --- |
+| `variants/F_tiga` | 顶部额前水晶式细长六边六棱台切面突起（底宽 3.30×高 6.80 mm、突起高 1.2 mm、顶部晶台按约 46% 收束，银甲本体）；下方 0.6 mm 切角银托台内嵌赤红主折线（宽 1.36 mm）、蓝紫平行副折线（宽 1.16 mm）与一颗 ⌀2.10 mm 蓝点；正面零新增刻字、零新增孔洞 | 40×42；含水晶突起世界包络约 **40×49.2×42 mm**（色带托台仅 0.6 mm 高） | 钛银灰底座/上盖（`#738196`）+ 亮银面甲/水晶（`#DCE3EC`）+ 红紫折线与蓝点（`#C92330`/`#563A96`/`#25BFF2`），或底座上盖直接沿用 A 云朵白壳 |
+
+- **标准三件打印文件**：只打印 `stl/esp32c3_base.stl`、`stl/esp32c3_cover.stl`、`stl/display_shim.stl`（一体前面板，`part="all"`）。`render/` 下的 `display_shim_red.stl`、`display_shim_purple.stl`、`display_shim_dot.stl` 仅供 `assembly.scad` 与官网三维查看器分色叠加显示，**不要单独打印**。
+- **常规 4 槽 AMS（前面板）**：把 `ams_parts/` 下 `body.stl`（背板 + 0.6 mm 银托台 + 1.2 mm 顶部水晶）、`red.stl`、`purple.stl`、`accent.stl` 四个互不重叠分件作为**同一对象的多个零件**一起导入并保持坐标（不要各自自动落床）。依次指定银、红、紫、蓝四个槽位；底座与上盖单独打钛银灰，或直接沿用 A 白壳。
+- **换形态配色只改耗材指派，不改几何**：复合型依次指定银/红/紫/蓝；强力型把 `red`、`purple`（可选 `accent`）都指派给同一个红色耗材；空中型把 `red`、`purple` 指派同一蓝紫耗材、`accent` 指派浅蓝或蓝紫。顶部水晶始终在 `body` 中保持银甲色。四个分件体积和与一体件差 `0.00000%`（导出脚本自检）。**不要把 ams_parts 与一体 display_shim.stl 叠打。**
+- **单色 / 后期补色**：只打一体 `display_shim.stl`，背面 `z=3.2` 贴床、正面朝上，无需支撑也无需中途暂停换色。分色沟槽宽 0.4 mm、深 0.6 mm（止于 `z=0` 原正面），单色靠沟槽阴影与水晶斜坡切面成形，也可在沟槽边界内笔涂补色。所有新增结构都向外生长，**不削薄 A 的 3.2 mm 背板**。
+- **合壳与屏幕螺丝**：与 A 完全一致——合壳 M2×8 自攻（四角 ⌀2.3 通孔 + 正面 ⌀3.5×深 1.2 沉孔，沉孔外 R2.5 禁布留 0.75 mm 平压环）；屏幕背面 4×⌀1.8×深 1 圆坑用 M2×3 固定。若 M2 螺丝头径大于 3.5 mm 需按实测头径 +0.2 mm 调 `front_cbore_dia`。
+- **验证状态与 IP 边界**：导出脚本做了文件集、体积守恒、水晶分层与蓝点范围自检；`tiga_preview/concept/verify_tiga.py` 的 **18 项**流形/避让/背板零削薄/与 A 一致性检查在几何完全相同的网格上全部通过；`ray_check.py` 已覆盖七版。**尚未实物试打**，MakerWorld 在线打印配置需另行同步。造型为迪迦色彩与水晶意象的原创低浮雕演绎，非官方联名或授权商品；奥特曼、迪迦奥特曼 / Ultraman Tiga 相关权利归 ©TSUBURAYA PRODUCTIONS / 圆谷制作等原权利方所有，公开售卖或量产前请自行评估授权。
+- **重新导出与保留工作台**：运行 `python variants/build_f_variant.py` 导出正式 STL/AMS/render 网格，再到 `color-preview/` 运行 `python build_variants_data.py` 刷新官网七款独立分包。根目录 `tiga_preview/` 保留为纯外壳 HTML 三维/配色/工程图工作台（不含自定义固件或屏幕界面代码）。

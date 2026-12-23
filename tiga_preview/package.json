@@ -1,0 +1,9 @@
+{
+  "name": "fnfo-f01-tiga-shell-concept",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node serve.mjs"
+  }
+}

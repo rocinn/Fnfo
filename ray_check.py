@@ -54,7 +54,7 @@ COVER_CASES = [
 ]
 
 total = 0
-for v in ['A_shape_only', 'B_full', 'C_retro', 'D1_tv', 'D2_tv', 'E_eva']:
+for v in ['A_shape_only', 'B_full', 'C_retro', 'D1_tv', 'D2_tv', 'E_eva', 'F_tiga']:
     for part, cases in [('base', BASE_CASES), ('cover', COVER_CASES)]:
         tris = load_stl(f'esp32_screen/esp32c3_mini_0.96tft/case/variants/{v}/stl/esp32c3_{part}.stl')
         print(f'== {v} {part}')
