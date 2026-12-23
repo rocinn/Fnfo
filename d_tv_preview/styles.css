@@ -468,6 +468,22 @@
   .download-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 22px; }
   .tiny-warning { margin: 10px 22px 18px; color: var(--muted); font-size: 11px; }
 
+  .formal-3mf-card { margin-bottom: 22px; scroll-margin-top: 84px; }
+  .formal-3mf-body { padding-top: 14px; }
+  .formal-3mf-lead { margin: 0 22px 14px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+  .formal-3mf-lead strong, .formal-3mf-lead code { color: var(--ink); }
+  .formal-3mf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 0 22px; }
+  .formal-3mf-variant { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: var(--surface-2, #f8fafc); }
+  .variant-tag { display: flex; align-items: center; gap: 7px; font-size: 14px; }
+  .variant-tag .swatch { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.12); flex: 0 0 auto; }
+  .formal-3mf-variant p { margin: 9px 0 12px; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+  .formal-3mf-variant code { font-size: 11.5px; color: var(--ink); }
+  .formal-3mf-links { display: flex; flex-wrap: wrap; gap: 8px; }
+  .formal-3mf-links a, .formal-pack-row a { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: 12.5px; text-align: center; min-height: 38px; }
+  .formal-pack-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 22px 2px; }
+  .tiny-warning code { font-size: 11px; color: var(--ink); }
+  .tiny-warning strong { color: var(--ink); }
+
   .risk-table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); }
   .risk-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
   .risk-table th { padding: 13px 18px; background: #f1f5f9; color: var(--muted); font-size: 12px; font-weight: 700; }
@@ -551,6 +567,10 @@
     .print-steps { margin-inline: 16px; }
     .download-row { padding-inline: 16px; }
     .download-link { flex: 1 1 100%; min-height: 44px; }
+    .formal-3mf-grid { grid-template-columns: 1fr; padding-inline: 16px; }
+    .formal-3mf-lead { margin-inline: 16px; }
+    .formal-pack-row { padding-inline: 16px; }
+    .formal-3mf-links a, .formal-pack-row a { flex: 1 1 100%; min-height: 44px; }
     .tiny-warning { margin-inline: 16px; }
     .risk-table-wrap { border: 0; background: transparent; overflow: visible; }
     .risk-table, .risk-table tbody, .risk-table tr, .risk-table td { display: block; width: 100%; }

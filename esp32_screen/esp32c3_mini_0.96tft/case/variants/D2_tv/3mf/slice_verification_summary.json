@@ -1,0 +1,224 @@
+{
+  "bambu_cli_version": "02.09.02.65",
+  "printer_preset": "Bambu Lab P1S 0.4 nozzle",
+  "process_preset": "0.20mm Standard（0.2 mm 层高/首层，3 层壁 wall_loops=3，15% 填充，PLA，开启擦拭塔，免支撑）",
+  "design": "D1_tv / D2_tv 小电视变体（stl-v1.4.1 现状几何未改动；ams_parts 由 body 与 ams_trim 零重叠互补划分）",
+  "configs": {
+    "D2_tv_front_2color": {
+      "filename": "D2_tv_front_2color.3mf",
+      "size_kb": 151.3,
+      "palette": [
+        "#FB7299",
+        "#FFF8FA"
+      ],
+      "objects_in_slice": 1,
+      "object_bboxes": [
+        {
+          "depth": 46.0,
+          "height": 4.800000190734863,
+          "width": 40.0,
+          "x": 108.0,
+          "y": 103.0,
+          "z": 2.3162840534496354e-09
+        }
+      ],
+      "filaments": [
+        {
+          "filament_id": "GFA00",
+          "id": 1,
+          "main_used_g": 4.391597270965576,
+          "total_used_g": 5.237445831298828
+        },
+        {
+          "filament_id": "GFA00",
+          "id": 2,
+          "main_used_g": 0.11311948299407959,
+          "total_used_g": 0.37758928537368774
+        }
+      ],
+      "filament_changes": 1,
+      "warnings": "",
+      "gcode_filament_colour": [
+        "#FB7299",
+        "#FFF8FA"
+      ],
+      "front_box_xy": [
+        100.0,
+        95.0,
+        156.0,
+        157.0
+      ],
+      "front_box_upper_layers_extrusion_mm": {
+        "3.00": [
+          81.224,
+          0.0
+        ],
+        "3.20": [
+          83.061,
+          0.0
+        ],
+        "3.40": [
+          64.388,
+          0.0
+        ],
+        "3.60": [
+          55.27,
+          0.0
+        ],
+        "3.80": [
+          54.657,
+          0.0
+        ],
+        "4.00": [
+          54.658,
+          0.0
+        ],
+        "4.20": [
+          55.369,
+          0.0
+        ],
+        "4.40": [
+          4.825,
+          10.08
+        ],
+        "4.60": [
+          0.0,
+          13.685
+        ],
+        "4.80": [
+          0.0,
+          13.56
+        ]
+      },
+      "measured_prime_tower_bbox_xy": [
+        2.7,
+        -3.3,
+        144.3,
+        143.4
+      ],
+      "measured_prime_tower_body_bbox_xy": [
+        22.01,
+        20.06,
+        39.01,
+        36.31
+      ],
+      "prime_tower_brim_width_mm": 3.0
+    },
+    "D2_tv_fullset_2color": {
+      "filename": "D2_tv_fullset_2color.3mf",
+      "size_kb": 317.8,
+      "palette": [
+        "#FB7299",
+        "#FFF8FA"
+      ],
+      "objects_in_slice": 3,
+      "object_bboxes": [
+        {
+          "depth": 45.0,
+          "height": 6.299990177154541,
+          "width": 40.0,
+          "x": 48.0,
+          "y": 152.5,
+          "z": 1.4227294897750653e-09
+        },
+        {
+          "depth": 44.80000305175781,
+          "height": 37.70000076293945,
+          "width": 40.0,
+          "x": 168.0,
+          "y": 152.6999969482422,
+          "z": 1.8530272427597083e-08
+        },
+        {
+          "depth": 46.0,
+          "height": 4.800000190734863,
+          "width": 40.0,
+          "x": 108.0,
+          "y": 57.0,
+          "z": 2.3162840534496354e-09
+        }
+      ],
+      "filaments": [
+        {
+          "filament_id": "GFA00",
+          "id": 1,
+          "main_used_g": 4.2964348793029785,
+          "total_used_g": 9.111320495605469
+        },
+        {
+          "filament_id": "GFA00",
+          "id": 2,
+          "main_used_g": 21.242441177368164,
+          "total_used_g": 25.634628295898438
+        }
+      ],
+      "filament_changes": 22,
+      "warnings": "",
+      "gcode_filament_colour": [
+        "#FB7299",
+        "#FFF8FA"
+      ],
+      "front_box_xy": [
+        100.0,
+        49.0,
+        156.0,
+        111.0
+      ],
+      "front_box_upper_layers_extrusion_mm": {
+        "3.00": [
+          81.224,
+          0.0
+        ],
+        "3.20": [
+          83.061,
+          0.0
+        ],
+        "3.40": [
+          64.388,
+          0.0
+        ],
+        "3.60": [
+          55.27,
+          0.0
+        ],
+        "3.80": [
+          54.657,
+          0.0
+        ],
+        "4.00": [
+          54.658,
+          0.0
+        ],
+        "4.20": [
+          55.369,
+          0.0
+        ],
+        "4.40": [
+          4.825,
+          10.08
+        ],
+        "4.60": [
+          0.0,
+          13.685
+        ],
+        "4.80": [
+          0.0,
+          13.56
+        ]
+      },
+      "measured_prime_tower_bbox_xy": [
+        2.7,
+        -3.3,
+        203.0,
+        194.8
+      ],
+      "measured_prime_tower_body_bbox_xy": [
+        20.01,
+        17.64,
+        38.0,
+        35.25
+      ],
+      "prime_tower_brim_width_mm": 3.0
+    }
+  }
+}

@@ -72,7 +72,7 @@
 - 七版外观方案对比：`variants/`（A_shape_only / B_full / C_retro / D1_tv / D2_tv / E_eva / F_tiga，并排图 `variants/comparison.png`）；七版盖子侧壁底边均带朝下半圆定位凸台（r2 × 厚 1.5，靠屏幕侧），底板顶面对应半圆凹槽（r2.2 × 深 2.2），槽外侧不开通、组装后不可见
 - 外壳版本线与发布说明：[RELEASES.md](RELEASES.md)（当前 `stl-v1.4.1`）
 - 配色试搭：官网外壳展示区支持 A/B/C/D1/D2/E/F 360° 旋转、分解与换色；`color-preview/index.html` 为早期三件套基础配色页（几何对应 `case/stl/`）
-- 改模型后：A/B/C 用 OpenSCAD 重导出二进制 STL 到 `variants/<版>/stl/`；D1/D2 可运行 `python variants/build_d_variants.py` 一次导出。E_eva 运行 `python variants/build_e_variant.py`，F_tiga 运行 `python variants/build_f_variant.py`；随后到 `color-preview/` 运行 `python build_variants_data.py` 刷新官网七款独立几何分包（旧 `case/stl/` 三件套用 `build_data.py`）
+- 改模型后：A/B/C 用 OpenSCAD 重导出二进制 STL 到 `variants/<版>/stl/`；D1/D2 可运行 `python variants/build_d_variants.py` 一次导出（含 `ams_parts/`）。E_eva 运行 `python variants/build_e_variant.py`，F_tiga 运行 `python variants/build_f_variant.py`；随后到 `color-preview/` 运行 `python build_variants_data.py` 刷新官网七款独立几何分包（旧 `case/stl/` 三件套用 `build_data.py`）。改 D 版几何后需重新生成对应 3MF，不能只重跑镜像打包脚本
 
 ## 7. D1 / D2 小电视变体
 
@@ -83,12 +83,14 @@
 | `variants/D1_tv` | 34.6×29.2 R6.2 圆角电视框，内嵌 V 天线最高点 40.82 mm，短脚与下巴浅装饰 | 40×42；含 1.6 mm 浮雕约 40×49.6×42 mm | 蓝青面板 + 白色顶面饰圈，或品牌粉面板 |
 | `variants/D2_tv` | 同一电视框，短粗 V 天线伸出顶边 4.0 mm（最高 46.0 mm），与面板全板厚一体 | 核心 40×42；含浮雕与天线约 40×49.6×46 mm | 品牌粉面板 + 白色顶面饰圈 |
 
-- **标准三件打印文件**：每版只打印 `stl/esp32c3_base.stl`、`stl/esp32c3_cover.stl`、`stl/display_shim.stl`。`render/display_shim_trim.stl` 只供 `assembly.scad` 和官网三维预览显示饰圈颜色，**不要单独打印**。
+- **标准三件打印文件**：每版只打印 `stl/esp32c3_base.stl`、`stl/esp32c3_cover.stl`、`stl/display_shim.stl`（一体前面板）。`render/display_shim_trim.stl` 只供 `assembly.scad` 和官网三维预览显示饰圈颜色，它与主体保留了饰圈 0.10 mm / 天线帽 0.05 mm 的咬合重叠，**不要单独打印、也不要与一体前面板叠打**。
+- **AMS 双色分件（`ams_parts/`，2 槽即可打双色）**：`ams_parts/body.stl`（`part="body"`，背板 + 机身/短脚浮雕面 + 天线杆身）与 `ams_parts/trim.stl`（`part="ams_trim"`，已扣除主体咬合重叠的饰圈环 + 天线帽）**零重叠、平面贴合**，作为**同一对象的多个零件**导入并保持坐标即可；体积和与一体 `display_shim.stl` 差 `0.00000%`（导出脚本自检）。饰圈底面坐在 `Z=4.1 mm` 机身浮雕面上、天线帽底面坐在 `Z=4.4 mm` 天线杆身顶面上，免支撑、无需 Z 暂停；正面配色效果与官网查看器「饰圈顶面」分色一致（比单喷头只染顶面 0.4 mm 更饱满）。不要把 `ams_parts/` 与一体 `display_shim.stl` 叠打。
+- **现成双色 3MF 工程（`D1_tv/3mf/`、`D2_tv/3mf/`）**：经 Bambu Studio 原生引擎（02.09.02.65）生成回写并实际 CLI 切片验证（`return_code=0`、`warning_message` 为空），默认 `P1S 0.4` + PLA + 0.2 mm 层高 + 3 层壁 + 擦拭塔。每版各两份：`D1_tv_front_2color.3mf` / `D2_tv_front_2color.3mf`（**仅双色前面板**，D1 槽 1 蓝 `#23ADE5` + 槽 2 白 `#F7FBFF`，D2 槽 1 粉 `#FB7299` + 槽 2 白 `#FFF8FA`，普通 4 槽 AMS 只用其中 2 槽，整盘**实测仅换料 1 次**）与 `D1_tv_fullset_2color.3mf` / `D2_tv_fullset_2color.3mf`（**三件套同盘 2 槽版**，底座/上盖绑 2 号白槽与白色饰圈共料，单 4 槽 AMS 一盘打完白壳三件套）。请用「打开项目 → 加载项目配置」打开（不要选仅导入几何）；详细槽位、换配色注意（非白壳方案壳色与饰圈色需分开槽位）与切片克数见各目录 `3mf/README_打印说明.md`。
 - **装配螺丝与沉孔**：外壳合拢 6 颗 **M2×8 自攻**，屏幕固定 4 颗 **M2×3**（背面屏幕圆坑不变）。A/D1/D2 的四角合壳孔已对齐 B/C：**⌀2.3 通孔 + 正面 ⌀3.5×深 1.2 沉孔**，五款前面板角孔规格现已统一。沉孔使螺丝座内移 1.2 mm（与现有 B/C 相同）；若实际 M2 螺丝头径大于 3.5 mm 可能只能部分沉入，首打前请用实物螺丝试插，需全藏头时可调 `front_cbore_dia`（建议实测头径 +0.2 mm）后重导。
 - **打印方向与免支撑**：前面板在切片器中旋转为背面外框贴床、正面浮雕朝上（局部 z=3.2 面贴床，浮雕向负 z 生长）。电视框、脚垫和天线都在 XY 平面生长，D2 外伸天线也是全板厚平放成形，无需支撑；建议 PETG 或 PLA、3 层壁、0.2 mm 层高。
-- **单喷头换色**：0.2 mm 首层/层高时，在第 23 层开始前（Z≈4.4 mm）暂停换色，最后 2 层（0.4 mm）同时染饰圈顶面与天线顶帽。单色打印同样成立，仅靠浮雕阴影显示轮廓。
+- **单喷头换色（仅对一体 `stl/display_shim.stl`）**：0.2 mm 首层/层高时，在第 23 层开始前（Z≈4.4 mm）暂停换色，最后 2 层（0.4 mm）同时染饰圈顶面与天线顶帽。单色打印同样成立，仅靠浮雕阴影显示轮廓。
 - **D2 使用提示**：天线虽然短粗，但属于外凸件，拿取机身时请捏两侧壳体而不是天线；顶部叠放空间需多预留 4 mm。
-- **重新导出**：运行 `python variants/build_d_variants.py`（非 Windows 默认路径可设 `OPENSCAD` 环境变量），再运行 `python color-preview/build_variants_data.py` 更新官网几何。
+- **重新导出与工作台下载**：运行 `python variants/build_d_variants.py`（非 Windows 默认路径可设 `OPENSCAD` 环境变量）导出 `stl/`、`render/` 与 `ams_parts/` 并自检体积守恒/流形（`stl/`、`render/` 几何不变），再运行 `python color-preview/build_variants_data.py` 更新官网几何。根目录 `d_tv_preview/` 保留为 D 版 HTML 三维/换色预研工作台，页面「正式 3MF」区块与 `d_tv_preview/downloads/` 提供上述 4 份正式 3MF、排布预览图与完整打印包 ZIP 下载（由 `python d_tv_preview/concept/package_3mf_pack.py` 同步镜像与打包）。
 - D1/D2 的造型灵感来自经典小电视，非 bilibili 官方联名产品；公开发售或量产前请自行评估商标与外观授权边界。当前版本尚未实物试打。
 
 ## 8. E 紫绿撞色变体（E_eva）

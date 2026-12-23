@@ -29,6 +29,7 @@
         <a href="#overview">3D 预研</a>
         <a href="#blueprint">正视工程图</a>
         <a href="#engineering">结构与打印</a>
+        <a href="#formal-3mf">正式 3MF</a>
       </nav>
       <div class="pre-tag"><span class="status-dot"></span>D1 / D2 已正式收录</div>
     </div>
@@ -313,6 +314,38 @@
           <p class="tiny-warning">仅供外观与首层装配试打；文件位于独立预研目录，不是正式发行版 STL。</p>
         </article>
       </div>
+
+      <article class="print-card formal-3mf-card" id="formal-3mf">
+        <div class="card-heading"><h3>正式发行版 · D1 / D2 双色 AMS 3MF 工程</h3><span>2 槽即可打双色 · Bambu CLI 实切片零警告</span></div>
+        <div class="formal-3mf-body">
+          <p class="formal-3mf-lead">以下工程直接对应 <code>case/variants/D1_tv</code> 与 <code>D2_tv</code> 的正式几何（<code>stl/</code> 未改动），由 Bambu Studio 原生引擎（02.09.02.65）生成回写并通过实际 CLI 切片验证。打开项目时请选择<strong>「加载项目配置」</strong>（不要选“仅导入模型几何”）。普通 4 槽 AMS 只用前两个槽即可。</p>
+          <div class="formal-3mf-grid">
+            <div class="formal-3mf-variant">
+              <div class="variant-tag"><span class="swatch" style="background:#23ADE5"></span><span class="swatch" style="background:#F7FBFF;border-color:#d5dde6"></span><strong>D1 · 内嵌小电视（蓝青 + 白）</strong></div>
+              <p>槽 1 蓝青 <code>#23ADE5</code>（前板主体）/ 槽 2 白 <code>#F7FBFF</code>（饰圈与天线帽）。仅前板工程整盘<strong>仅换料 1 次</strong>；外廓保持 40×42 mm。</p>
+              <div class="formal-3mf-links">
+                <a class="primary-button" href="./downloads/3mf/D1_tv_front_2color.3mf" download>仅前面板 3MF（推荐首打）</a>
+                <a class="outline-button" href="./downloads/3mf/D1_tv_fullset_2color.3mf" download>三件套同盘 3MF（底座上盖共用白槽）</a>
+                <a class="outline-button subtle-link" href="./downloads/3mf/D1_tv_plate_layout_preview.png" target="_blank" rel="noopener">热床排布预览图</a>
+              </div>
+            </div>
+            <div class="formal-3mf-variant">
+              <div class="variant-tag"><span class="swatch" style="background:#FB7299"></span><span class="swatch" style="background:#FFF8FA;border-color:#d5dde6"></span><strong>D2 · 外伸小电视（品牌粉 + 白）</strong></div>
+              <p>槽 1 粉 <code>#FB7299</code>（前板主体）/ 槽 2 白 <code>#FFF8FA</code>（饰圈与天线帽）。外伸短粗 V 天线全板厚平放成形（含天线包络 40×46 mm），免支撑。</p>
+              <div class="formal-3mf-links">
+                <a class="primary-button" href="./downloads/3mf/D2_tv_front_2color.3mf" download>仅前面板 3MF（推荐首打）</a>
+                <a class="outline-button" href="./downloads/3mf/D2_tv_fullset_2color.3mf" download>三件套同盘 3MF（底座上盖共用白槽）</a>
+                <a class="outline-button subtle-link" href="./downloads/3mf/D2_tv_plate_layout_preview.png" target="_blank" rel="noopener">热床排布预览图</a>
+              </div>
+            </div>
+          </div>
+          <div class="formal-pack-row">
+            <a class="outline-button" href="./downloads/D12_AMS_3MF_print_pack.zip" download>下载 D1+D2 完整打印包 ZIP（正式三件 STL + AMS 分件 + 4 份 3MF）</a>
+            <a class="outline-button" href="./downloads/3mf/README_3MF_打印说明.md" download>3MF 汇总使用说明</a>
+          </div>
+          <p class="tiny-warning">正式 AMS 分件使用 <code>ams_parts/body.stl</code> + <code>ams_parts/trim.stl</code>（已扣除主体咬合重叠，零重叠、体积和与一体件差 0.00000%）；<code>render/display_shim_trim.stl</code> 是含重叠的预览辅助层，<strong>不可单独打印或与一体件叠打</strong>。整套 2 槽版默认壳与饰圈同为白色料；若换暗夜霓虹（壳 #2B313B / 饰圈 #FB7299）或奶油复古（壳 #DED5C4 / 饰圈 #E76F51）等壳色与饰圈色不同的方案，请用 front_2color 或把底座/上盖改到独立空槽。默认 3 层壁、0.2 mm 层高、PLA、擦拭塔开启；尚未实物试打。小电视造型意象创作，非 bilibili 官方联名产品。</p>
+        </div>
+      </article>
 
       <div class="risk-table-wrap">
         <table class="risk-table">

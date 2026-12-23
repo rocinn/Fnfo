@@ -16,7 +16,7 @@ esp32_screen/esp32c3_mini_0.96tft/case/variants/
   F_tiga/stl/         # F 光之色带（红紫平行折线 / 蓝点低浮雕）
 ```
 
-每版 `stl/` 目录严格只有三件打印 STL（`esp32c3_base` / `esp32c3_cover` / `display_shim`）。D 版的 `render/display_shim_trim.stl`、E 版 `render/` 下 trim/core/signal 与 F 版 `render/` 下 red/purple/dot 辅助层仅供三维查看器与装配预览显示分色，**不是额外打印件**。E、F 的 `ams_parts/` 为 AMS 多零件导入分件参考，不要与一体 `display_shim.stl` 叠打。
+每版 `stl/` 目录严格只有三件打印 STL（`esp32c3_base` / `esp32c3_cover` / `display_shim`）。D 版的 `render/display_shim_trim.stl`、E 版 `render/` 下 trim/core/signal 与 F 版 `render/` 下 red/purple/dot 辅助层仅供三维查看器与装配预览显示分色，**不是额外打印件**（D 版预览层与主体含 0.10 / 0.05 mm 咬合重叠，也不可叠打）。D1/D2、E、F 的 `ams_parts/` 为互不重叠的 AMS 多零件导入分件参考（D 版为 `body` + `trim` 两件双色分件），不要与一体 `display_shim.stl` 叠打。D1/D2、E、F 的多色 `.3mf` 工程分别在各自 `3mf/` 目录。
 
 ## stl-v1.4.1（2026-12-23，本地版本线）
 
@@ -29,6 +29,7 @@ esp32_screen/esp32c3_mini_0.96tft/case/variants/
 - **界面只留一套配色参考，去掉 EVA/01 字样**：`eva_preview` 中 P1/P2 界面与眨眼/暴走/倒计时控件全部删除；`firmware/ui_eva01_reference.h` 为单一 `fnfo_eva_ui::drawEvaData(canvas, pal, data)`（紫罗兰顶栏白字 `fnOS`/`SYS`/时钟 + 翠绿 CPU 条 + 暖橙内存条 + IP 与 `SYNC OK`），仅作后续固件界面配色与布局参考。**正式固件逻辑与现有 160×80 界面布局未改动，未在真机刷写。**
 - **官网与查看器**：E 卡片改为「E · 紫绿撞色」（描述「紫罗兰面板 + 翠绿块、浅灰侧条与对角橙点（A 纯平平板）」）；`variant_E.webp`、E 三张预览图与 `variants/comparison.png` 的 E 槽及标签（改为 `E - EVA color scheme`）已重渲，其余六槽像素原样保留。查看器 E 使用 `trim`（翠绿角块）、`core`（浅灰侧条）、`signal`（点缀橙）三个预览层与对应取色器；F 的 `red/purple/dot` 与 `tiga_preview` 完全未动。
 - **配套多色 3MF 工程**：`E_eva/3mf/` 提供三份 Bambu Studio 原生引擎生成回写并经 CLI 实切片验证（零警告）的工程（几何与当前 `stl/`/`ams_parts/` 完全一致）：`E_eva_front_4color.3mf`（四色前面板，1 紫 / 2 翠绿 / 3 浅灰 / 4 暖橙四槽）、`E_eva_fullset_4slot.3mf`（三件套同盘单 4 槽版，侧条并入炭黑槽）、`E_eva_fullset_5color.3mf`（三件套五色完整版，侧条浅灰与黑壳各自独立槽位）。`eva_preview` 页面与概念 ZIP 同步提供下载。
+- **D1/D2 配套双色 3MF 工程（补录，STL 几何不变）**：为 D1/D2 补齐双色 AMS 分件与 Bambu Studio 原生 3MF 工程，`stl/` 与 `render/` 文件保持与 HEAD 逐字节一致。SCAD 新增 `part="ams_trim"` 分支（饰圈环 + 天线帽扣除与主体的咬合重叠），`build_d_variants.py` 同步导出 `D1_tv/ams_parts/` 与 `D2_tv/ams_parts/`（`body.stl` + `trim.stl`）并自检封闭流形、单一正向外壳与体积和等于一体件（D1 `4472.177` / D2 `4571.372 mm³`，差 `0.00000%`）。两版各两份经 Bambu Studio 原生引擎（02.09.02.65）回写并经 CLI 实切片验证（`return_code=0`、`warning_message` 为空、3 层壁）的工程：`D1_tv_front_2color.3mf`（1 蓝青 `#23ADE5` / 2 白 `#F7FBFF`）与 `D1_tv_fullset_2color.3mf`（底座上盖共用 2 号白槽）放在 `D1_tv/3mf/`；`D2_tv_front_2color.3mf`（1 品牌粉 `#FB7299` / 2 白 `#FFF8FA`）与 `D2_tv_fullset_2color.3mf` 放在 `D2_tv/3mf/`。仅前面板工程整盘**实测仅换料 1 次**（G-code 逐层核验前 21 层前板区域 100% 槽 1、最后两层 100% 槽 2）。`d_tv_preview` 页面新增「正式 3MF」下载区，镜像在 `d_tv_preview/downloads/3mf/`，完整打印包为 `d_tv_preview/downloads/D12_AMS_3MF_print_pack.zip`（由 `d_tv_preview/concept/package_3mf_pack.py` 生成并校验 SHA-256）。
 - **验证与边界**：`build_e_variant.py` 自检 `stl/` 严格三件、AMS 四件体积守恒（实测差 `0.00000%`）；`verify_eva.py` **18 项**几何与 A 一致性检查全部通过（含五个 STL 封闭流形、正面纯平零造型高度证明、色块数量与紫面板单连通体、背坑前壁厚 1.40 mm、视窗零遮挡、与 A 背板一致性）；参考头文件交叉编译 `-Werror` 通过，文本与 `tftSim` 像素比对 297 组 0 差异、排版矩阵 192 组零重叠；`ray_check.py` 七版全部通过。**尚未实物试打**，MakerWorld 在线打印配置未同步。本设计为纯色彩组合与几何色块排布演绎，非官方联名或授权商品，公开发售或量产前请自行评估知识产权风险。
 
 ## stl-v1.4.0（2026-12-23）

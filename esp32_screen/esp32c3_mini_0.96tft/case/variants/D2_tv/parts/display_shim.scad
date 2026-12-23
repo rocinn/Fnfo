@@ -1,11 +1,12 @@
 // D2_tv · 外伸天线小电视 前面板：基于 A_shape_only 重做正面，底座与上盖外部结构沿用 A
 // 外伸短粗 V 天线（顶边 +4.0 mm，最高点 46.0 mm，全板厚一体成形）
-// 打印件只有这一件 display_shim.stl（part="all"）；part="trim" 仅供三维分色预览辅助层使用。
+// 标准打印件只有这一件 display_shim.stl（part="all"）；part="trim" 仅供三维分色预览辅助层使用（与主体有饰圈 0.10mm / 天线帽 0.05mm 咬合重叠，勿单独打印或叠打）。
+// AMS 双色打印用 ams_parts/body.stl（part="body"）与 ams_parts/trim.stl（part="ams_trim"，已扣除主体重叠层）：两分件零重叠、体积和等于一体件。
 // 局部坐标与 A 完全一致：x 0..40，y 0..42（装配后向上），z=0 为正面，z=3.2 为背面贴合面。
 // 打印方向：背面外框贴床、正面浮雕朝上；所有浮雕与天线均在 XY 平面生长，无需支撑。
 // 单喷头顶面换色：0.2mm 首层/层高时，在第 23 层前（Z≈4.4mm）暂停换色，最后 0.4mm 同时染饰圈与天线帽。
 
-part = "all";          // "all" 一体打印件（默认）| "trim" 分色预览辅助层（不单独打印）
+part = "all";          // "all" 一体打印件（默认）| "body"/"ams_trim" AMS 双色打印分件 | "trim" 分色预览辅助层（不单独打印）
 antenna_mode = 1;      // D2 固定默认：0 内嵌浮雕天线 | 1 外伸天线
 
 outer_l = 40;
@@ -235,6 +236,15 @@ if (part == "trim") {
 } else if (part == "body") {
     difference() {
         body_geometry();
+        shim_cutouts();
+    }
+} else if (part == "ams_trim") {
+    // AMS 打印分件：饰圈环 + 天线帽，扣除与主体重叠的咬合层（饰圈 0.10mm / 天线帽 0.05mm），与 part="body" 严格互补不重叠
+    difference() {
+        difference() {
+            trim_geometry();
+            body_geometry();
+        }
         shim_cutouts();
     }
 } else {
