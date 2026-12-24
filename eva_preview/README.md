@@ -25,7 +25,7 @@
 
 ## 正式目录与版本
 
-E 是仓库正式型号第 6 款（另有第 7 款 F 光之色带，互不影响），正式文件位于 `../esp32_screen/esp32c3_mini_0.96tft/case/variants/E_eva/`（本地版本线 **`stl-v1.4.1`**）：
+E 是仓库正式型号第 6 款（另有第 7 款 F 光之色带，互不影响），正式文件位于 `../esp32_screen/esp32c3_mini_0.96tft/case/variants/E_eva/`（本地版本线 **`stl-v1.5.0`**）：
 
 - `stl/`：严格三件打印 STL（`esp32c3_base.stl`、`esp32c3_cover.stl`、`display_shim.stl`）。
 - `ams_parts/`：`body`（紫）、`trim`（翠绿）、`core`（浅灰）、`signal`（暖橙）四色 AMS 分件。

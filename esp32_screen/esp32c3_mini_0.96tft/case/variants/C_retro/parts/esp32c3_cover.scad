@@ -11,11 +11,6 @@ left_t = 2.5;   // 左右壁厚对称（薄壁）
 right_t = 2.5;
 front_y = back_t + base_w - shrink_y;
 
-boss_w = 5;     // 前上角内藏角块：承载前部螺丝坑（外观仍为薄壁）
-boss_d = 4.7;
-boss_z0 = box_h - base_t - 3.9;
-boss_h = 4.2;
-
 pit_dia = 2;
 pit_depth = 2;
 pit_edge = 3;
@@ -107,10 +102,7 @@ difference() {
                         translate([-0.1, -tab_r - 0.1, -tab_r - 0.1])
                             cube([tab_th + 0.2, 2 * (tab_r + 0.1), tab_r + 0.11]);
                     }
-            translate([0, front_y - boss_d, boss_z0])
-                cube([boss_w, boss_d, boss_h]);
-            translate([outer_l - boss_w, front_y - boss_d, boss_z0])
-                cube([boss_w, boss_d, boss_h]);
+            // 前上螺丝坑下方二级内藏角块已去除（避免占用屏幕模组及右上固定螺丝装配空间）；坑位由下方一级加厚块承载
             translate([0, 0, box_h - top_t])
                 cube([outer_l, front_y, top_t]);
             // 前上角加厚块（保留原顶板厚度）：顶板减薄后仍完整包络左右前上螺丝坑

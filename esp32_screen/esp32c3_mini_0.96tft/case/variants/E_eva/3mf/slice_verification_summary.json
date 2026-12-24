@@ -2,7 +2,7 @@
   "bambu_cli_version": "02.09.02.65",
   "printer_preset": "Bambu Lab P1S 0.4 nozzle",
   "process_preset": "0.20mm Standard @BBL X1C (0.2mm 层高, PLA, 开启擦拭塔)",
-  "design": "E 纯配色平板 stl-v1.4.1（几何保持现状，未改动 STL）",
+  "design": "E 纯配色平板 stl-v1.5.0（上盖去除前上角二级加固角块，前面板及 ams_parts STL 不变）",
   "configs": {
     "front_4color": {
       "filename": "E_eva_front_4color.3mf",
@@ -28,8 +28,8 @@
         {
           "filament_id": "GFA00",
           "id": 1,
-          "main_used_g": 3.732722282409668,
-          "total_used_g": 5.383990287780762
+          "main_used_g": 3.7327215671539307,
+          "total_used_g": 5.3839898109436035
         },
         {
           "filament_id": "GFA00",
@@ -61,7 +61,7 @@
     },
     "fullset_4slot": {
       "filename": "E_eva_fullset_4slot.3mf",
-      "size_kb": 286.0,
+      "size_kb": 285.7,
       "palette": [
         "#9659E3",
         "#18C96B",
@@ -117,8 +117,8 @@
         {
           "filament_id": "GFA00",
           "id": 4,
-          "main_used_g": 18.912235260009766,
-          "total_used_g": 22.640071868896484
+          "main_used_g": 18.894153594970703,
+          "total_used_g": 22.621990203857422
         }
       ],
       "filament_changes": 22,
@@ -132,7 +132,7 @@
     },
     "fullset_5color": {
       "filename": "E_eva_fullset_5color.3mf",
-      "size_kb": 286.1,
+      "size_kb": 285.9,
       "palette": [
         "#9659E3",
         "#18C96B",
@@ -171,7 +171,7 @@
         {
           "filament_id": "GFA00",
           "id": 1,
-          "main_used_g": 3.637559175491333,
+          "main_used_g": 3.637559652328491,
           "total_used_g": 8.705305099487305
         },
         {
@@ -195,8 +195,8 @@
         {
           "filament_id": "GFA00",
           "id": 5,
-          "main_used_g": 18.882814407348633,
-          "total_used_g": 22.700637817382812
+          "main_used_g": 18.86473274230957,
+          "total_used_g": 22.68255615234375
         }
       ],
       "filament_changes": 24,

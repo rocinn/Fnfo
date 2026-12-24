@@ -5,7 +5,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "downloads" / "E01_concept_pack.zip"
 
-README_TEXT = """E · 紫绿撞色纯配色外壳 概念包（基于 A_shape_only，stl-v1.4.1）
+README_TEXT = """E · 紫绿撞色纯配色外壳 概念包（基于 A_shape_only，stl-v1.5.0）
 ================================================================
 
 一、这是什么（只要配色，不要初号机外形）
@@ -15,7 +15,8 @@ README_TEXT = """E · 紫绿撞色纯配色外壳 概念包（基于 A_shape_onl
   底座与上盖外部几何与 A 0 改动（仅内侧版本刻为 E）。
 - 色块工艺：所有色块为 0.4mm 厚齐平嵌件，顶面与紫罗兰面板统一齐平在局部 z=-0.4；四周 0.4mm 宽 × 0.4mm 深分色沟槽
   精确止于 A 原正面 z=0（沟槽底在 z=0），不向 3.2mm 背板内切削，背坑前最小连续壁厚保持 1.40mm 与 A 完全一致。
-- E 正式目录：esp32_screen/esp32c3_mini_0.96tft/case/variants/E_eva/（版本线 stl-v1.4.1），本包与正式 STL 同源一致。
+- E 正式目录：esp32_screen/esp32c3_mini_0.96tft/case/variants/E_eva/（版本线 stl-v1.5.0），本包与正式 STL 同源一致。
+- 上盖说明：stl-v1.5.0 起去除前上螺丝坑下方二级加固角块（避让屏幕装配），螺丝坑与一级加厚块不变；外部轮廓与 A 一致。
 - 当前状态：已通过 18 项自动几何与 A 一致性检查、射线检查覆盖七版；尚未实物 FDM 试打。
 
 二、打印文件怎么选（二选一，不要叠打！）

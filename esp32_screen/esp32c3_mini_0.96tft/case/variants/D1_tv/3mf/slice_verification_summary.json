@@ -2,7 +2,7 @@
   "bambu_cli_version": "02.09.02.65",
   "printer_preset": "Bambu Lab P1S 0.4 nozzle",
   "process_preset": "0.20mm Standard（0.2 mm 层高/首层，3 层壁 wall_loops=3，15% 填充，PLA，开启擦拭塔，免支撑）",
-  "design": "D1_tv / D2_tv 小电视变体（stl-v1.4.1 现状几何未改动；ams_parts 由 body 与 ams_trim 零重叠互补划分）",
+  "design": "D1_tv / D2_tv 小电视变体（stl-v1.5.0：上盖去除前上角二级加固角块，前面板与 ams_parts 零重叠互补划分不变）",
   "configs": {
     "D1_tv_front_2color": {
       "filename": "D1_tv_front_2color.3mf",
@@ -27,7 +27,7 @@
           "filament_id": "GFA00",
           "id": 1,
           "main_used_g": 4.25466251373291,
-          "total_used_g": 5.100510597229004
+          "total_used_g": 5.100511074066162
         },
         {
           "filament_id": "GFA00",
@@ -89,24 +89,11 @@
           0.0,
           12.11
         ]
-      },
-      "measured_prime_tower_bbox_xy": [
-        2.7,
-        -3.3,
-        143.8,
-        144.3
-      ],
-      "measured_prime_tower_body_bbox_xy": [
-        22.01,
-        20.06,
-        39.01,
-        36.31
-      ],
-      "prime_tower_brim_width_mm": 3.0
+      }
     },
     "D1_tv_fullset_2color": {
       "filename": "D1_tv_fullset_2color.3mf",
-      "size_kb": 291.7,
+      "size_kb": 291.5,
       "palette": [
         "#23ADE5",
         "#F7FBFF"
@@ -148,8 +135,8 @@
         {
           "filament_id": "GFA00",
           "id": 2,
-          "main_used_g": 21.23093605041504,
-          "total_used_g": 25.623123168945312
+          "main_used_g": 21.123022079467773,
+          "total_used_g": 25.515209197998047
         }
       ],
       "filament_changes": 22,
@@ -205,20 +192,7 @@
           0.0,
           12.11
         ]
-      },
-      "measured_prime_tower_bbox_xy": [
-        2.7,
-        -3.3,
-        203.0,
-        195.0
-      ],
-      "measured_prime_tower_body_bbox_xy": [
-        20.01,
-        17.64,
-        38.0,
-        35.25
-      ],
-      "prime_tower_brim_width_mm": 3.0
+      }
     }
   }
 }

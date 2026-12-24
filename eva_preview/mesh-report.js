@@ -190,7 +190,7 @@ export const MESH_REPORT = {
     "aShim": 3768.99,
     "aBase": 8746.44,
     "eBase": 8746.22,
-    "aCover": 14530.27,
-    "eCover": 14529.92
+    "aCover": 14438.62,
+    "eCover": 14438.27
   }
 };
