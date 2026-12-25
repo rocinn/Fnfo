@@ -47,8 +47,8 @@ export default function Protocol() {
           有线求省心，无线求安心：两条通道一套协议，字段全部公开，想自己接入也很轻松。
         </p>
 
-        <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_1.1fr]">
-          <div className="space-y-4">
+        <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+          <div className="min-w-0 space-y-4">
             {CHANNELS.map((c) => (
               <div key={c.title} className="rounded-xl border border-border bg-card p-5 shadow-fluent-card">
                 <div className="flex items-center gap-2.5">
@@ -73,7 +73,7 @@ export default function Protocol() {
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-fluent-card">
+          <div className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-fluent-card">
             <div className="border-b border-border px-5 py-3">
               <h3 className="text-sm font-semibold">数据协议字段（每秒一行 JSON）</h3>
             </div>

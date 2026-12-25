@@ -16,12 +16,12 @@ interface SimState {
 
 type TftSimModule = typeof import('@/lib/tftSim')
 
-const LAYOUT_OPTIONS: { id: UiType; num: string; label: string }[] = [
-  { id: 'default', num: '1', label: '经典布局' },
-  { id: 'card', num: '2', label: '分区卡片' },
-  { id: 'bars', num: '3', label: '进度条卡片' },
-  { id: 'dash', num: '4', label: '深色仪表盘' },
-  { id: 'eva', num: '5', label: 'EVA 参考布局' },
+const LAYOUT_OPTIONS: { id: UiType; num: string; label: string; shortLabel: string }[] = [
+  { id: 'default', num: '1', label: '经典布局', shortLabel: '经典' },
+  { id: 'card', num: '2', label: '分区卡片', shortLabel: '分区' },
+  { id: 'bars', num: '3', label: '进度条卡片', shortLabel: '进度' },
+  { id: 'dash', num: '4', label: '深色仪表盘', shortLabel: '仪表' },
+  { id: 'eva', num: '5', label: 'EVA 参考布局', shortLabel: '紫绿参考' },
 ]
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -43,7 +43,7 @@ function nextState(prev: SimState): SimState {
 
 const MAX_LINES = 6
 
-/** 160×80 TFT 像素级仿真（与固件同字库点阵、同绘制逻辑，实机逐像素一致）+ 串口 JSON 流 */
+/** 五款 160×80 像素级布局同屏平铺实时仿真 + 选中态（不用 Tab 切换）；选中项联动 3D 屏贴图与串口 JSON 流 */
 export default function MiniScreen() {
   const [s, setS] = useState<SimState>(() => ({
     ip: '192.168.5.135',
@@ -60,7 +60,7 @@ export default function MiniScreen() {
   const [simReady, setSimReady] = useState(false)
   const [lines, setLines] = useState<string[]>([])
   const feedRef = useRef<HTMLDivElement | null>(null)
-  const screenRef = useRef<HTMLCanvasElement | null>(null)
+  const canvasRefs = useRef<Record<string, HTMLCanvasElement | null>>({})
   const simModRef = useRef<TftSimModule | null>(null)
 
   useEffect(() => {
@@ -103,76 +103,112 @@ export default function MiniScreen() {
     return () => clearInterval(timer)
   }, [uiType])
 
+  // 5 张卡片各自固定渲染自己的布局，同时刷新；点选只改选中高亮，不隐藏任何屏幕
   useEffect(() => {
-    const canvas = screenRef.current
     const m = simModRef.current
-    if (!canvas || !m || !simReady) return
-    m.drawTftFrameToCanvas(canvas, {
-      ip: s.ip,
-      name: s.name,
-      uiType,
-      cpu: s.cpu,
-      mem: s.mem,
-      cputemp: s.cputemp,
-      uptime: s.uptime,
-      rx: s.rx,
-      tx: s.tx,
-      ts: s.ts,
-      online: true,
-    })
-  }, [s, uiType, simReady])
+    if (!m || !simReady) return
+    for (const opt of LAYOUT_OPTIONS) {
+      const canvas = canvasRefs.current[opt.id]
+      if (!canvas) continue
+      m.drawTftFrameToCanvas(canvas, {
+        ip: s.ip,
+        name: s.name,
+        uiType: opt.id,
+        cpu: s.cpu,
+        mem: s.mem,
+        cputemp: s.cputemp,
+        uptime: s.uptime,
+        rx: s.rx,
+        tx: s.tx,
+        ts: s.ts,
+        online: true,
+      })
+    }
+  }, [s, simReady])
 
   useEffect(() => {
     const el = feedRef.current
     if (el) el.scrollTop = el.scrollHeight
   }, [lines])
 
+  const currentOption = LAYOUT_OPTIONS.find((o) => o.id === uiType) ?? LAYOUT_OPTIONS[0]
+
   return (
-    <div className="mx-auto w-full max-w-[420px]">
-      {/* 布局切换：与固件 uiType 一一对应 */}
-      <div className="mb-3 grid grid-cols-5 gap-1.5" role="group" aria-label="屏幕界面布局">
+    <div className="w-full">
+      {/* 自适应宽度平铺：网格内只放 7 张布局卡，每行卡片数随容器宽度自动增减、等宽铺满每行 */}
+      <div
+        className="grid gap-3"
+        style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 190px), 1fr))' }}
+        data-testid="layout-tiles"
+        role="group"
+        aria-label="屏幕界面布局平铺预览"
+      >
         {LAYOUT_OPTIONS.map((opt) => {
           const active = uiType === opt.id
           return (
             <button
               key={opt.id}
               type="button"
+              data-layout={opt.id}
               aria-pressed={active}
               aria-label={`布局 ${opt.num}（${opt.label}）`}
-              title={opt.label}
               onClick={() => setUiType(opt.id)}
-              className={`h-8 cursor-pointer rounded-md border text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`rounded-xl border p-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 active
-                  ? 'border-primary bg-primary text-primary-foreground shadow-sm'
-                  : 'border-border bg-card text-foreground hover:bg-secondary'
+                  ? 'border-primary bg-card shadow-fluent-card ring-2 ring-primary/25'
+                  : 'border-border bg-card/80 hover:border-primary/40 hover:bg-card'
               }`}
             >
-              {opt.num}
+              <span className="flex items-center justify-between gap-1 px-0.5 text-xs">
+                <span className="flex items-center gap-1.5">
+                  <span
+                    className={`inline-flex h-5 w-5 items-center justify-center rounded font-semibold ${
+                      active ? 'bg-primary text-primary-foreground' : 'bg-secondary text-foreground'
+                    }`}
+                  >
+                    {opt.num}
+                  </span>
+                  <span className={active ? 'font-semibold text-foreground' : 'text-muted-foreground'}>
+                    {opt.shortLabel}
+                  </span>
+                </span>
+                {active && <span className="shrink-0 font-medium text-primary">✓ 选中</span>}
+              </span>
+              <span className="mt-1.5 block overflow-hidden rounded-md border border-black/40 bg-[#141414] p-1">
+                <canvas
+                  ref={(el) => {
+                    canvasRefs.current[opt.id] = el
+                  }}
+                  width={320}
+                  height={160}
+                  data-screen-canvas={opt.id}
+                  className="block aspect-[2/1] w-full"
+                  style={{ imageRendering: 'pixelated' }}
+                  role="img"
+                  aria-label={`布局 ${opt.num}（${opt.label}）实时像素屏`}
+                />
+              </span>
             </button>
           )
         })}
+
       </div>
 
-      {/* 小屏本体：160×80 像素缓冲经最近邻放大显示，与实机逐像素一致 */}
-      <div className="rounded-xl bg-[#2b2b2b] p-3 shadow-fluent-window sm:p-4">
-        <div className="overflow-hidden rounded-md border border-black/40 bg-[#000000]">
-          <canvas
-            ref={screenRef}
-            width={640}
-            height={320}
-            className="block aspect-[2/1] w-full"
-            style={{ imageRendering: 'pixelated' }}
-            role="img"
-            aria-label={`160×80 像素级屏幕仿真（当前布局 ${uiType}）`}
-          />
-        </div>
+      {/* 选中状态说明放在网格外，不占用布局卡片格位 */}
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-secondary/50 px-3 py-1.5 text-xs text-muted-foreground">
+        <span>
+          当前选中：<strong className="font-semibold text-foreground">布局 {currentOption.num} · {currentOption.label}</strong>
+        </span>
+        <span>五屏同屏 · 点击改选中 · 联动 3D 屏与串口流</span>
       </div>
 
-      {/* 串口监视器：JSON 流 */}
+      {/* 串口监视器：选中布局对应的 JSON 流 */}
       <div className="mt-3 rounded-xl border border-border bg-[#1b1e24] shadow-fluent-card">
         <div className="flex items-center gap-2 border-b border-white/10 px-3 py-1.5">
           <span className="h-2 w-2 rounded-full bg-[#107C41]" aria-hidden />
-          <span className="text-xs text-[#9aa2af]">USB 串口 · 115200 · 每秒一行 JSON</span>
+          <span className="text-xs text-[#9aa2af]">
+            USB 串口 · 115200 · 布局 {currentOption.num} 每秒一行 JSON
+          </span>
         </div>
         <div
           ref={feedRef}
