@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
+import { renderD1Pixels, renderD2Pixels, drawPixelsToCanvas, D1_DEFAULTS, D2_DEFAULTS, D1_SLOT_LABELS, D2_SLOT_LABELS } from './screen-engine.js';
 
 const SCHEMES = {
   cyan: {
@@ -75,6 +76,8 @@ function luminance(hex) {
 }
 
 // ---------- 屏幕画面 ----------
+// 与官网 CaseViewer CASE_DEMO_SCREEN 一致的演示输入（ts=52560 → UTC+8 22:36）
+const THEME_DEMO_STATE = { ip: '192.168.1.6', cpu: 23, mem: 41, cputemp: 45, ts: 52560 };
 const baseScreenCanvas = document.createElement('canvas');
 baseScreenCanvas.width = 640;
 baseScreenCanvas.height = 354;
@@ -187,17 +190,25 @@ function drawDanmaku(ctx) {
 }
 
 function renderScreenCanvases() {
+  const isThemeScreen = state.screen === 'theme' && state.mode !== 'a';
   const ctx = baseScreenCanvas.getContext('2d');
-  if (state.screen === 'face') drawFace(ctx, blinking);
+  if (isThemeScreen) {
+    // D1（relief）→ 界面 6 d1，D2（ears）→ 界面 7 d2：直接画生产头文件机械生成场景的像素帧
+    const isD2 = state.mode === 'ears';
+    const r = isD2 ? renderD2Pixels({ state: THEME_DEMO_STATE }) : renderD1Pixels({ state: THEME_DEMO_STATE });
+    drawPixelsToCanvas(r.pixels, baseScreenCanvas, r.hex.bg);
+  } else if (state.screen === 'face') drawFace(ctx, blinking);
   else if (state.screen === 'system') drawSystem(ctx, state.colors.body === '#202632' ? '#23ADE5' : state.colors.body);
   else drawDanmaku(ctx);
 
   const mini = $('#miniScreen');
   const mctx = mini.getContext('2d');
+  mctx.imageSmoothingEnabled = !isThemeScreen;
   mctx.clearRect(0, 0, mini.width, mini.height);
   mctx.drawImage(baseScreenCanvas, 0, 0, mini.width, mini.height);
 
   if (threeState.texture) {
+    threeState.ctx.imageSmoothingEnabled = !isThemeScreen;
     threeState.ctx.drawImage(baseScreenCanvas, 0, 0, threeState.canvas.width, threeState.canvas.height);
     threeState.texture.needsUpdate = true;
   }
@@ -527,7 +538,9 @@ function makeScreenMesh(zLocal) {
   geo.setAttribute('normal', new THREE.Float32BufferAttribute([
     0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1,
   ], 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
+  // 正面相机位于 +Y 看向 -Y（up=+Z）时屏幕右方向为世界 -X，而本网格 u=1 顶点在较大局部 x；
+  // 翻转 U 映射使贴图左缘落在观者左侧，避免 3D 屏幕文字左右镜像（不改变正面绕序与法线）。
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute([1, 1, 0, 1, 0, 0, 1, 0], 2));
   geo.setIndex([0, 1, 2, 0, 2, 3]);
   return geo;
 }
@@ -809,7 +822,16 @@ function syncUI() {
     const on = b.dataset.screen === state.screen;
     b.classList.toggle('is-active', on);
     b.setAttribute('aria-pressed', String(on));
+    if (b.dataset.screen === 'theme') b.disabled = isA;
   });
+  const themeHint = $('#screenThemeHint');
+  if (themeHint) {
+    themeHint.textContent = isA
+      ? 'A 对照组保持原 fnOS 状态示意；切回 D1 或 D2 后可查看专属主题数据屏。'
+      : state.screen === 'theme'
+        ? `当前显示 ${state.mode === 'ears' ? 'D2 专属界面 7（uiType="d2" · 品牌粉信号电平台）' : 'D1 专属界面 6（uiType="d1" · 蓝青复古电视 OSD）'}，与固件 2.3.10+ 同一头文件同源绘制。`
+        : 'D1 配界面 6（蓝青 OSD）/ D2 配界面 7（粉色电平）；点「主题数据屏」与 D1/D2 标签即可在 3D 小电视上切换专属界面。';
+  }
 
   $('#blueDimToggle').classList.toggle('is-active', state.blueDims);
   $('#blueDimToggle').setAttribute('aria-pressed', String(state.blueDims));
@@ -958,7 +980,34 @@ $('#applyRecommended').addEventListener('click', () => {
   showToast('已应用推荐首打组合：D1 内嵌天线 · 经典蓝青 · 无沉孔');
 });
 
+// D1 / D2 专属主题界面大图与 7 槽色板（与固件头文件机械生成场景同源）
+function renderScreenLab() {
+  const r1 = renderD1Pixels({ state: THEME_DEMO_STATE });
+  const r2 = renderD2Pixels({ state: THEME_DEMO_STATE });
+  drawPixelsToCanvas(r1.pixels, $('#d1LabScreen'));
+  drawPixelsToCanvas(r2.pixels, $('#d2LabScreen'));
+  const fillSwatches = (host, defaults, labels) => {
+    if (!host) return;
+    host.innerHTML = Object.keys(defaults).map((key) =>
+      `<div class="lab-swatch" title="槽位 ${key}"><span class="lab-swatch-dot" style="background:${defaults[key]}"></span><span class="lab-swatch-name">${labels[key] || key}</span><code>${defaults[key]}</code></div>`
+    ).join('');
+  };
+  fillSwatches($('#d1LabSwatches'), D1_DEFAULTS, D1_SLOT_LABELS);
+  fillSwatches($('#d2LabSwatches'), D2_DEFAULTS, D2_SLOT_LABELS);
+}
+
+function jumpToThemeScreen(mode) {
+  state.screen = 'theme';
+  state.lastDScreen = 'theme';
+  setMode(mode);
+  $('#overview').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+  showToast(mode === 'ears' ? '已把 D2 主题屏（界面 7 · d2）投到上方 3D 小电视' : '已把 D1 主题屏（界面 6 · d1）投到上方 3D 小电视');
+}
+
+$$('[data-lab-jump]').forEach((b) => b.addEventListener('click', () => jumpToThemeScreen(b.dataset.labJump)));
+
 // 初始渲染 + 加载实网格
+renderScreenLab();
 renderMiniCards();
 renderScreenCanvases();
 renderBlueprint();
@@ -992,6 +1041,7 @@ window.__dPreview = {
   ready: readyPromise,
   state,
   setMode: (m) => setMode(m),
+  jumpToThemeScreen: (m) => jumpToThemeScreen(m),
   setView: (v, instant = true) => setCameraView(v, instant),
   setExplode: (v) => { state.explode = v; syncUI(); },
   triggerBlink,

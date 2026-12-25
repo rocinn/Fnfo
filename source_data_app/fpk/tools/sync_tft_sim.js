@@ -53,7 +53,7 @@ const py = `#!/usr/bin/env python3
 
 与官网 app/src/lib/tftSim.ts、u8g2Fonts.ts 及固件 fnfo20.ino 同源：
 浏览器端 canvas 直接解码同款 U8g2 原始字库点阵，按真机坐标绘制 default / card /
-bars / dash / eva 五种界面，用于状态页布局缩略图与选中后的仿真屏幕预览。
+bars / dash / eva / d1 / d2 七种界面，用于状态页布局缩略图与选中后的仿真屏幕预览。
 """
 
 import json

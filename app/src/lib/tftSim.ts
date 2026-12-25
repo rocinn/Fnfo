@@ -60,6 +60,20 @@ let COL_EVA_LIME = col565(24, 201, 107)
 let COL_EVA_ORANGE = col565(245, 146, 22)
 let COL_EVA_TEXT = col565(255, 255, 255)
 let COL_EVA_DIM = col565(66, 40, 99)
+// 2.3.10 d1 / d2 专用：分别与 ui_d1_tv.h 的 D1Pal（6 字段）、ui_d2_tv.h 的 D2Pal（7 字段）一一对应
+let COL_D1_BG = col565(7, 28, 41)
+let COL_D1_PANEL = col565(14, 44, 64)
+let COL_D1_CYAN = col565(35, 173, 229)
+let COL_D1_LABEL = col565(124, 214, 247)
+let COL_D1_TEXT = col565(247, 251, 255)
+let COL_D1_DIM = col565(22, 67, 92)
+let COL_D2_BG = col565(26, 13, 23)
+let COL_D2_PANEL = col565(51, 23, 43)
+let COL_D2_PINK = col565(251, 114, 153)
+let COL_D2_CYAN = col565(35, 173, 229)
+let COL_D2_LABEL = col565(243, 184, 203)
+let COL_D2_TEXT = col565(255, 248, 250)
+let COL_D2_TRACK = col565(61, 33, 56)
 
 /** 每布局配色默认表（唯一事实源；与固件 fnfo20.ino 的 UI_COLOR_KEYS 同构，
  * 由 source_data_app/fpk/tools/check_ui_colors.py 校验防漂移） */
@@ -69,6 +83,8 @@ export const UI_COLOR_DEFAULTS: Record<string, Record<string, string>> = {
   bars: { head: '#1C54BB', foot: '#2E2E2E', text: '#FFFFFF', mid: '#FFFFFF', track: '#DEDEDE', label: '#66686C', cpu: '#1C9854', membar: '#0F6CBD', temp: '#303030', net: '#66686C' },
   dash: { bg: '#000000', accent: '#4F8CFF', value: '#4F8CFF', label: '#9EA0A4', net: '#9EA0A4', time: '#8C8E94', name: '#FAFAFA', track: '#2C2E32' },
   eva: { bg: '#1B1028', panel: '#2D1A44', purple: '#9359E2', lime: '#18C96B', orange: '#F59216', text: '#FFFFFF', dim: '#422863' },
+  d1: { bg: '#071C29', panel: '#0E2C40', cyan: '#23ADE5', label: '#7CD6F7', text: '#F7FBFF', dim: '#16435C' },
+  d2: { bg: '#1A0D17', panel: '#33172B', pink: '#FB7299', cyan: '#23ADE5', label: '#F3B8CB', text: '#FFF8FA', track: '#3D2138' },
 }
 
 export type TftColorsOverride = Record<string, string>
@@ -98,6 +114,15 @@ const PALETTE_APPLIERS: Record<string, Record<string, (v: number) => void>> = {
     bg: v => { COL_EVA_BG = v }, panel: v => { COL_EVA_PANEL = v }, purple: v => { COL_EVA_PURPLE = v },
     lime: v => { COL_EVA_LIME = v }, orange: v => { COL_EVA_ORANGE = v }, text: v => { COL_EVA_TEXT = v },
     dim: v => { COL_EVA_DIM = v },
+  },
+  d1: {
+    bg: v => { COL_D1_BG = v }, panel: v => { COL_D1_PANEL = v }, cyan: v => { COL_D1_CYAN = v },
+    label: v => { COL_D1_LABEL = v }, text: v => { COL_D1_TEXT = v }, dim: v => { COL_D1_DIM = v },
+  },
+  d2: {
+    bg: v => { COL_D2_BG = v }, panel: v => { COL_D2_PANEL = v }, pink: v => { COL_D2_PINK = v },
+    cyan: v => { COL_D2_CYAN = v }, label: v => { COL_D2_LABEL = v }, text: v => { COL_D2_TEXT = v },
+    track: v => { COL_D2_TRACK = v },
   },
 }
 
@@ -365,6 +390,10 @@ class TftCanvas {
 
   setTextColor(c: number): void {
     this.color = c
+  }
+
+  setTextWrap(w: boolean): void {
+    this.wrap = w
   }
 
   setCursor(x: number, y: number): void {
@@ -781,18 +810,157 @@ function drawEvaData(c: TftCanvas, st: SimState): void {
   if (ipLarge) c.fillRect(78, 70, 4, 4, COL_EVA_ORANGE)
 }
 
+// uiType=d1：D1 内嵌小电视「蓝青复古电视 OSD」布局（坐标/字库与 ui_d1_tv.h 一致，
+// 由 test_d_sim.mjs 与从该头文件机械生成的 screen-d1-scenes.js 逐像素比对）
+function d1InnerFrame(c: TftCanvas, col: number): void {
+  c.fillRect(2, 1, 156, 1, col)
+  c.fillRect(2, 78, 156, 1, col)
+  c.fillRect(1, 2, 1, 76, col)
+  c.fillRect(158, 2, 1, 76, col)
+  c.fillRect(2, 2, 1, 1, col)
+  c.fillRect(157, 2, 1, 1, col)
+  c.fillRect(2, 77, 1, 1, col)
+  c.fillRect(157, 77, 1, 1, col)
+}
+
+function d1TinyArrow(c: TftCanvas, x: number, y: number, down: boolean, col: number): void {
+  if (down) {
+    c.fillRect(x + 2, y, 1, 6, col)
+    c.fillRect(x, y + 5, 5, 1, col)
+    c.fillRect(x + 1, y + 6, 3, 1, col)
+    c.fillRect(x + 2, y + 7, 1, 1, col)
+  } else {
+    c.fillRect(x + 2, y + 2, 1, 6, col)
+    c.fillRect(x, y + 2, 5, 1, col)
+    c.fillRect(x + 1, y + 1, 3, 1, col)
+    c.fillRect(x + 2, y, 1, 1, col)
+  }
+}
+
+function d1HeroIpFont(c: TftCanvas, s: string): string {
+  c.setFont('u8g2_font_10x20_tf')
+  if (measureInk(c, s).w <= 148) return 'u8g2_font_10x20_tf'
+  c.setFont('u8g2_font_6x13B_tf')
+  if (measureInk(c, s).w <= 140) return 'u8g2_font_6x13B_tf'
+  return 'u8g2_font_5x8_tf'
+}
+
+function d1OsdMeterRow(c: TftCanvas, label: string, valText: string, pct: number, yBand: number, barY: number): void {
+  c.setFont('u8g2_font_6x10_tf')
+  printInkLeft(c, label, 10, yBand, 10, COL_D1_LABEL)
+  c.setFont('u8g2_font_6x13B_tf')
+  printInkRight(c, valText, 150, yBand, 10, COL_D1_TEXT)
+  const pc = Math.min(100, Math.max(0, pct))
+  const w = Math.trunc((86 * pc + 50) / 100)
+  c.fillRect(34, barY, 86, 6, COL_D1_DIM)
+  if (w > 0) c.fillRect(34, barY, w, 6, COL_D1_CYAN)
+  c.fillRect(56, barY, 1, 6, COL_D1_BG)
+  c.fillRect(77, barY, 1, 6, COL_D1_BG)
+  c.fillRect(98, barY, 1, 6, COL_D1_BG)
+}
+
+function drawD1Data(c: TftCanvas, st: SimState): void {
+  c.setTextWrap(false)
+  c.fillRect(0, 0, 160, 80, COL_D1_BG)
+  d1InnerFrame(c, COL_D1_CYAN)
+
+  c.setFont('u8g2_font_7x13B_tf')
+  printInkLeft(c, 'fnOS', 10, 4, 11, COL_D1_TEXT)
+  c.setFont('u8g2_font_6x13B_tf')
+  printInkRight(c, formatClock(st.tsSec), 150, 4, 11, COL_D1_TEXT)
+  c.fillRect(10, 17, 140, 1, COL_D1_DIM)
+  c.fillRect(10, 17, 24, 1, COL_D1_CYAN)
+
+  const ipFont = d1HeroIpFont(c, st.ip)
+  c.setFont(ipFont)
+  printInkCenter(c, st.ip, 0, 160, 20, 21, COL_D1_TEXT)
+
+  d1OsdMeterRow(c, 'CPU', st.cpuS, Math.trunc(st.cpuVal + 0.5), 43, 45)
+  d1OsdMeterRow(c, 'MEM', st.memS, Math.trunc(st.memVal + 0.5), 55, 57)
+
+  c.fillRect(4, 66, 152, 11, COL_D1_PANEL)
+  const tempText = st.hasTemp ? `${Math.trunc(st.cpuTemp + 0.5)}°C` : '--'
+  c.setFont('u8g2_font_6x10_tf')
+  printInkLeft(c, tempText, 10, 66, 11, COL_D1_TEXT)
+  const rxS = fmtRate(st.rxBps)
+  const txS = fmtRate(st.txBps)
+  c.setFont('u8g2_font_5x8_tf')
+  const rb = measureInk(c, rxS)
+  const tb = measureInk(c, txS)
+  const netX = 150 - rb.w - tb.w - 19
+  const upX = netX + 8 + rb.w + 4
+  d1TinyArrow(c, netX, 67, true, COL_D1_TEXT)
+  c.setFont('u8g2_font_5x8_tf')
+  printInkLeft(c, rxS, netX + 8, 66, 11, COL_D1_TEXT)
+  d1TinyArrow(c, upX, 67, false, COL_D1_TEXT)
+  c.setFont('u8g2_font_5x8_tf')
+  printInkLeft(c, txS, upX + 8, 66, 11, COL_D1_TEXT)
+
+  c.setTextWrap(true)
+}
+
+// uiType=d2：D2 外伸小电视「品牌粉信号电平台」布局（坐标/字库与 ui_d2_tv.h 一致，
+// 由 test_d_sim.mjs 与从该头文件机械生成的 screen-d2-scenes.js 逐像素比对）
+function d2VuColumn(c: TftCanvas, x: number, segs: number, onCol: number, offCol: number): void {
+  for (let i = 0; i < 10; i++) {
+    const fromBottom = 9 - i
+    c.fillRect(x, 16 + i * 5, 13, 4, fromBottom < segs ? onCol : offCol)
+  }
+}
+
+function drawD2Data(c: TftCanvas, st: SimState): void {
+  c.setTextWrap(false)
+  c.fillRect(0, 0, 160, 80, COL_D2_BG)
+
+  c.setFont('u8g2_font_5x8_tf')
+  printInkCenter(c, 'CPU', 0, 30, 4, 11, COL_D2_LABEL)
+  printInkCenter(c, 'MEM', 22, 30, 4, 11, COL_D2_LABEL)
+  const cpu = Math.min(100, Math.max(0, Math.trunc(st.cpuVal + 0.5)))
+  const mem = Math.min(100, Math.max(0, Math.trunc(st.memVal + 0.5)))
+  const segsC = Math.min(10, Math.max(0, Math.trunc((cpu * 10 + 50) / 100)))
+  const segsM = Math.min(10, Math.max(0, Math.trunc((mem * 10 + 50) / 100)))
+  d2VuColumn(c, 9, segsC, COL_D2_PINK, COL_D2_TRACK)
+  d2VuColumn(c, 31, segsM, COL_D2_CYAN, COL_D2_TRACK)
+
+  const tempText = st.hasTemp ? `${Math.trunc(st.cpuTemp + 0.5)}°C` : '--'
+  c.setFont('u8g2_font_6x10_tf')
+  printInkCenter(c, tempText, 0, 52, 67, 11, COL_D2_TEXT)
+  c.fillRect(53, 5, 1, 71, COL_D2_TRACK)
+
+  c.setFont('u8g2_font_7x13B_tf')
+  printInkLeft(c, 'fnOS', 60, 4, 12, COL_D2_PINK)
+  c.setFont('u8g2_font_6x13B_tf')
+  printInkRight(c, formatClock(st.tsSec), 156, 4, 12, COL_D2_TEXT)
+  c.fillRect(60, 18, 97, 1, COL_D2_TRACK)
+
+  c.setFont('u8g2_font_10x20_tf')
+  printInkLeft(c, st.cpuS, 60, 22, 20, COL_D2_PINK)
+  printInkLeft(c, st.memS, 60, 43, 20, COL_D2_CYAN)
+
+  c.fillRect(58, 65, 100, 14, COL_D2_PANEL)
+  c.fillRect(58, 65, 3, 14, COL_D2_PINK)
+  c.setFont('u8g2_font_6x13B_tf')
+  const ipFont = measureInk(c, st.ip).w > 90 ? 'u8g2_font_5x8_tf' : 'u8g2_font_6x13B_tf'
+  c.setFont(ipFont)
+  printInkLeft(c, st.ip, 64, 65, 14, COL_D2_TEXT)
+
+  c.setTextWrap(true)
+}
+
 /** 计算当前输入在真机上应显示的 160×80 RGB565 像素帧 */
 export function renderTftFrame(input: TftInput, accentOverride?: string, colorsOverride?: TftColorsOverride): Uint16Array {
   preloadTftFonts()
   const st = buildState(input)
   const c = new TftCanvas()
   const u = input.uiType
-  const uiType = u === 'default' || u === 'bars' || u === 'dash' || u === 'eva' ? u : 'card'
+  const uiType = u === 'default' || u === 'bars' || u === 'dash' || u === 'eva' || u === 'd1' || u === 'd2' ? u : 'card'
   applyPalette(uiType, accentOverride, colorsOverride)
   if (uiType === 'default') drawClassicData(c, st)
   else if (uiType === 'bars') drawBarsData(c, st)
   else if (uiType === 'dash') drawDashData(c, st)
   else if (uiType === 'eva') drawEvaData(c, st)
+  else if (uiType === 'd1') drawD1Data(c, st)
+  else if (uiType === 'd2') drawD2Data(c, st)
   else drawCardData(c, st)
   return c.buf
 }

@@ -70,6 +70,8 @@ const TV_D2_SCHEME = SCHEMES.findIndex((s) => s.name === '小电视粉')
 const EVA_SCHEME = SCHEMES.findIndex((s) => s.name === '紫绿灰橙')
 const F_SCHEME = SCHEMES.findIndex((s) => s.name === '光之色带')
 const THEME_SCHEME: Partial<Record<CaseVariantKey, number>> = { D1: TV_D1_SCHEME, D2: TV_D2_SCHEME, E: EVA_SCHEME, F: F_SCHEME }
+/** 主题外壳对应的专属界面（D1→界面 6 d1，D2→界面 7 d2，E→界面 5 eva）；离开自动切换且用户未手改时恢复原布局 */
+const THEME_UI: Partial<Record<CaseVariantKey, UiType>> = { D1: 'd1', D2: 'd2', E: 'eva' }
 const OVERLAY_DEFAULTS = { signal: '#F28A1E', core: '#D9362B', red: '#C92330', purple: '#563A96', dot: '#25BFF2' }
 
 function resolveSchemeColors(s: RawScheme): SchemeColorSet {
@@ -109,7 +111,7 @@ async function loadTftSim(): Promise<TftSimModule> {
   return tftSimMod
 }
 
-/** 3D 屏幕贴图：与真机同一份像素渲染（160×80 像素缓冲最近邻放大，accent 联动外壳点缀色；布局随 Hero 1/2/3/4/5 切换） */
+/** 3D 屏幕贴图：与真机同一份像素渲染（160×80 像素缓冲最近邻放大，accent 仅联动 dash 点缀色；布局随 Hero 平铺卡片选中项变化） */
 const CASE_DEMO_SCREEN = {
   ip: '192.168.1.6',
   name: 'fnos',
@@ -190,8 +192,8 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
   const swapTokenRef = useRef(0)
   const prevVariantRef = useRef<CaseVariantKey>(variant)
   const nonTvSchemeRef = useRef(2)
-  const nonEvaUiTypeRef = useRef<UiType>('bars')
-  const evaAutoAppliedRef = useRef(false)
+  const savedUserUiRef = useRef<UiType>('bars')
+  const autoThemeUiRef = useRef<UiType | null>(null)
 
   schemeRef.current = scheme
   customRef.current = custom
@@ -548,7 +550,7 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
     apiRef.current?.wake(1500)
   }, [explode])
 
-  /** Hero 布局切换联动：重绘 3D 屏贴图（与首屏 1/2/3/4/5 同步） */
+  /** Hero 布局选中联动：重绘 3D 屏贴图（与首屏平铺选中项同步） */
   useEffect(() => {
     uiTypeRef.current = uiType
     const t = threeRef.current
@@ -594,22 +596,30 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
     if (!prevThemed && nextScheme !== undefined) nonTvSchemeRef.current = schemeRef.current
     if (nextScheme !== undefined) applyScheme(nextScheme)
     else if (prevThemed) applyScheme(nonTvSchemeRef.current)
-    // E 外壳联动其唯一参考布局（界面 5）：只恢复“由 E 自动切换”的布局。
-    // 进入 E 前已是 eva、或在 E 期间手动改过其它布局时，离开 E 保持用户选择不覆盖。
-    if (variant === 'E') {
-      if (uiTypeRef.current !== 'eva') {
-        nonEvaUiTypeRef.current = uiTypeRef.current
-        evaAutoAppliedRef.current = true
-        setUiType('eva')
-      } else if (prev !== 'E') {
-        evaAutoAppliedRef.current = false
-      }
-    } else if (prev === 'E') {
-      if (evaAutoAppliedRef.current && uiTypeRef.current === 'eva') {
-        setUiType(nonEvaUiTypeRef.current)
-      }
-      evaAutoAppliedRef.current = false
+  }, [variant])
+
+  // 主题外壳联动专属界面（D1→d1 界面 6，D2→d2 界面 7，E→eva 界面 5）：
+  // 只恢复“由主题外壳自动切换且用户期间未手改”的布局；进入前已是目标布局时不标记为自动，
+  // 离开外壳保持用户选择。D1↔D2↔E 之间直接切换时保留最初保存的用户非自动布局。
+  useEffect(() => {
+    if (autoThemeUiRef.current !== null && uiType !== autoThemeUiRef.current) {
+      autoThemeUiRef.current = null
     }
+  }, [uiType])
+
+  useEffect(() => {
+    const target = THEME_UI[variant]
+    if (target !== undefined) {
+      if (uiTypeRef.current === target) return
+      if (autoThemeUiRef.current === null) savedUserUiRef.current = uiTypeRef.current
+      autoThemeUiRef.current = target
+      setUiType(target)
+      return
+    }
+    if (autoThemeUiRef.current !== null && uiTypeRef.current === autoThemeUiRef.current) {
+      setUiType(savedUserUiRef.current)
+    }
+    autoThemeUiRef.current = null
   }, [variant])
 
   const onCustomPart = (part: 'cover' | 'face' | 'base' | 'accent' | OverlayField, value: string) => {

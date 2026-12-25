@@ -6,7 +6,9 @@
  *   default 经典三段式（CPU/内存 → 大号居中 IP → 已运行，单色版同款布局）/
  *   bars 进度条卡片（蓝顶 IP + CPU/内存进度条 + 温度/网速 + 设备名/运行时间页脚）/
  *   dash 深色仪表盘（圆点 + 设备名 name + 时钟 + 双进度条 + 网速/IP，无「在线」字样）；
- *   eva E 型号唯一参考数据屏（紫顶 fnOS/时钟 + 翠绿/暖橙 12 段条 + 底部 IP，固定参考配色，无 SYS/SYNC OK）；
+ *   eva E 型号唯一参考数据屏（紫顶 fnOS/时钟 + 翠绿/暖橙 12 段条 + 底部 IP，固定参考配色，无 SYS/SYNC OK）/
+ *   d1 D1 内嵌小电视蓝青复古电视 OSD 屏（内嵌细框 + 大 IP + OSD 仪表 + 温度网速）/
+ *   d2 D2 外伸小电视品牌粉信号电平台（双 10 段竖直电平柱 + 同色大百分比 + 粉色页签 IP 卡）；
  *   字段缺失或非法值一律按 card 处理，收到新值即时切换
  *
  * 硬件接线（彩屏 8 针 -> ESP32-C3 Super Mini）:
@@ -36,6 +38,8 @@
 #include <Arduino_GFX_Library.h>
 #include <ArduinoJson.h>
 #include "ui_eva01_reference.h"           // E 型号唯一参考数据屏（与 fnfo20 / 网页预览同源）
+#include "ui_d1_tv.h"                     // D1 小电视主题屏（界面 6，与 fnfo20 同源共享头文件）
+#include "ui_d2_tv.h"                     // D2 小电视主题屏（界面 7，与 fnfo20 同源共享头文件）
 
 // dash 布局顶栏时钟时区偏移（秒）：推送 ts 为 UTC Unix 时间戳，默认东八区 UTC+8
 #define FNFO_UTC_OFFSET_SEC (8L * 3600L)
@@ -98,6 +102,8 @@ void drawClassicData();
 void drawBarsData();
 void drawDashData();
 void drawEvaData();
+void drawD1Data();
+void drawD2Data();
 void draw();
 void drawArrow(int x, int yTop, bool down, uint16_t color);
 String fmtRate(long bps);
@@ -109,7 +115,7 @@ InkBox printInkCenter(const String& s, int x0, int w, int y0, int h, uint16_t co
 void drawFooterSplit(const String& name, const String& up, int y0, int h, int leftX, int rightX, uint16_t color);
 
 String ip = "--", upStr = "--", cpuS = "--", memS = "--";
-String uiType = "card";                       // 数据显示界面：card / default / bars / dash / eva（由串口 JSON 的 uiType 控制）
+String uiType = "card";                       // 数据显示界面：card / default / bars / dash / eva / d1 / d2（由串口 JSON 的 uiType 控制）
 String devName = "--";                        // 设备名称：串口 JSON 的 name 字段（bars 页脚左侧与 dash 顶栏显示）
 float cpuVal = 0, memVal = 0, cpuTemp = 0;    // 进度条百分比数值与 CPU 温度（bars/dash 用）
 bool hasTemp = false;                         // cputemp 是否有效（null 时为 false，显示 --）
@@ -191,7 +197,7 @@ void parseLine(String line) {
   everOnline = true;
 
   uiType = doc["uiType"] | "card";      // 数据界面样式；缺失/非法值回退卡片布局
-  if (uiType != "default" && uiType != "bars" && uiType != "dash" && uiType != "eva") uiType = "card";
+  if (uiType != "default" && uiType != "bars" && uiType != "dash" && uiType != "eva" && uiType != "d1" && uiType != "d2") uiType = "card";
   devName = doc["name"] | "--";
 
   ip   = doc["ip"].as<String>();
@@ -495,6 +501,46 @@ void drawEvaData() {
   fnfo_eva_ui::drawEvaData(canvas, pal, d);
 }
 
+// uiType=d1 / d2：与 fnfo20 共用 ui_d1_tv.h / ui_d2_tv.h；纯串口固件使用固定参考配色（不解析 DIY colors）。
+void drawD1Data() {
+  fnfo_d1_ui::D1Pal pal = {
+    COL565(7, 28, 41), COL565(14, 44, 64), COL565(35, 173, 229), COL565(124, 214, 247),
+    COL565(247, 251, 255), COL565(22, 67, 92)
+  };
+  char clockBuf[6] = "";
+  if (tsSec > 0) {
+    long t = (tsSec + FNFO_UTC_OFFSET_SEC) % 86400L;
+    if (t < 0) t += 86400L;
+    snprintf(clockBuf, sizeof(clockBuf), "%02d:%02d", (int)(t / 3600), (int)((t % 3600) / 60));
+  }
+  String tempText = hasTemp ? String((int)(cpuTemp + 0.5f)) + "°C" : String("--");
+  String rxText = fmtRate(rxBps), txText = fmtRate(txBps);
+  fnfo_d1_ui::D1Data d = {
+    ip.c_str(), clockBuf, tempText.c_str(), rxText.c_str(), txText.c_str(),
+    cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f)
+  };
+  fnfo_d1_ui::drawD1Data(canvas, pal, d);
+}
+
+void drawD2Data() {
+  fnfo_d2_ui::D2Pal pal = {
+    COL565(26, 13, 23), COL565(51, 23, 43), COL565(251, 114, 153), COL565(35, 173, 229),
+    COL565(243, 184, 203), COL565(255, 248, 250), COL565(61, 33, 56)
+  };
+  char clockBuf[6] = "";
+  if (tsSec > 0) {
+    long t = (tsSec + FNFO_UTC_OFFSET_SEC) % 86400L;
+    if (t < 0) t += 86400L;
+    snprintf(clockBuf, sizeof(clockBuf), "%02d:%02d", (int)(t / 3600), (int)((t % 3600) / 60));
+  }
+  String tempText = hasTemp ? String((int)(cpuTemp + 0.5f)) + "°C" : String("--");
+  fnfo_d2_ui::D2Data d = {
+    ip.c_str(), clockBuf, tempText.c_str(),
+    cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f)
+  };
+  fnfo_d2_ui::drawD2Data(canvas, pal, d);
+}
+
 // 数据页用 INVON 极性（与仿真同色）；「等待NAS数据」待机页切回 INVOFF 极性，保持原显示效果
 void setPanelPolarity(bool forIdle) {
   if (!TFT_IPS) return;
@@ -514,6 +560,8 @@ void draw() {
   else if (uiType == "bars") drawBarsData();
   else if (uiType == "dash") drawDashData();
   else if (uiType == "eva") drawEvaData();
+  else if (uiType == "d1") drawD1Data();
+  else if (uiType == "d2") drawD2Data();
   else drawCardData();
   canvas->flush();
 }

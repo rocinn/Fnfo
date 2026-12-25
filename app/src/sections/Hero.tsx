@@ -86,7 +86,7 @@ export default function Hero() {
         <div ref={rightRef} className="reveal w-full min-w-0">
           <MiniScreen />
           <p className="mt-3 text-center text-xs text-muted-foreground">
-            像素级仿真：自适应宽度平铺同屏实时渲染（160×80 真机字库点阵，不用 Tab 切换），点选高亮项联动下方 3D 屏幕与串口流
+            像素级仿真：自适应宽度平铺同屏实时渲染（160×80 真机字库点阵，含 D1/D2 小电视主题与 E 参考布局，不用 Tab 切换），点选高亮项联动下方 3D 屏幕与串口流
           </p>
         </div>
       </div>

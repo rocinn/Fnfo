@@ -24,8 +24,10 @@ ESP32 OLED 状态屏桥接（fnOS fpk 应用版，Fnfo 2.1）
 推送 JSON 中的 uiType 字段决定 ESP32 的数据显示界面：
 default 经典三段式 / card 分区卡片式 / bars 进度条卡片（温度 + 网速）/
 dash 深色仪表盘（设备名 + 时钟 + 双进度条 + 网速/IP，无「在线」字样）/
-eva E 型号唯一参考数据屏（紫顶栏 fnOS/时钟 + 翠绿/暖橙 12 段条 + 底部 IP，需固件 2.3.9+）；
-固件收到缺失或非法值时回退为 card；旧版 fnfo20/robot_card 收到 eva 回退 card，
+eva E 型号唯一参考数据屏（紫顶栏 fnOS/时钟 + 翠绿/暖橙 12 段条 + 底部 IP，需固件 2.3.9+）/
+d1 D1 内嵌小电视蓝青复古电视 OSD 屏（内嵌细框 + 大 IP + OSD 仪表 + 温度网速，需固件 2.3.10+）/
+d2 D2 外伸小电视品牌粉信号电平台（双 10 段竖直电平柱 + 同色大百分比 + 粉色页签 IP 卡，需固件 2.3.10+）；
+固件收到缺失或非法值时回退为 card；旧版 fnfo20/robot_card 收到 eva / d1 / d2 回退 card，
 更旧固件直接忽略 uiType / colors 字段。
 """
 
@@ -72,7 +74,7 @@ try:
 except Exception:
     tft_sim = None
 
-UI_TYPES = ("default", "card", "bars", "dash", "eva")
+UI_TYPES = ("default", "card", "bars", "dash", "eva", "d1", "d2")
 
 # ---- 数据界面 DIY 配色（2.4.0）：默认表与固件 UI_COLOR_KEYS / tftSim.ts UI_COLOR_DEFAULTS 同构 ----
 UI_COLOR_DEFAULTS = {
@@ -86,6 +88,10 @@ UI_COLOR_DEFAULTS = {
              "net": "#9EA0A4", "time": "#8C8E94", "name": "#FAFAFA", "track": "#2C2E32"},
     "eva": {"bg": "#1B1028", "panel": "#2D1A44", "purple": "#9359E2", "lime": "#18C96B",
             "orange": "#F59216", "text": "#FFFFFF", "dim": "#422863"},
+    "d1": {"bg": "#071C29", "panel": "#0E2C40", "cyan": "#23ADE5", "label": "#7CD6F7",
+           "text": "#F7FBFF", "dim": "#16435C"},
+    "d2": {"bg": "#1A0D17", "panel": "#33172B", "pink": "#FB7299", "cyan": "#23ADE5",
+           "label": "#F3B8CB", "text": "#FFF8FA", "track": "#3D2138"},
 }
 UI_COLORS_LIMIT = 64
 _HEX_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
@@ -517,7 +523,7 @@ STATUS_PAGE = """<!doctype html>
               -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;
               overscroll-behavior-x: contain; user-select: none; -webkit-user-select: none; }
   .ui-strip::-webkit-scrollbar { display: none; }
-  .ui-strip.fits { justify-content: center; }   /* 5 款缩略图完整放得下时在卡片内居中，溢出时左对齐并显示箭头 */
+  .ui-strip.fits { justify-content: center; }   /* 缩略图完整放得下时在卡片内居中（最多 7 款），溢出时左对齐并显示箭头 */
   .ui-opt { flex: 0 0 auto; padding: 0; border: 0; background: transparent; cursor: pointer;
             font: inherit; color: var(--text-2); text-align: center; border-radius: 8px; }
   .ui-thumb { position: relative; display: block; width: 160px; aspect-ratio: 2/1;
@@ -727,6 +733,18 @@ STATUS_PAGE = """<!doctype html>
             <span class="ui-check"><svg viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg></span>
           </span>
           <span class="ui-name">5</span>
+        </button>
+        <button type="button" class="ui-opt" role="option" data-value="d1" aria-selected="false" aria-label="布局 6">
+          <span class="ui-thumb"><canvas width="160" height="80"></canvas>
+            <span class="ui-check"><svg viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg></span>
+          </span>
+          <span class="ui-name">6</span>
+        </button>
+        <button type="button" class="ui-opt" role="option" data-value="d2" aria-selected="false" aria-label="布局 7">
+          <span class="ui-thumb"><canvas width="160" height="80"></canvas>
+            <span class="ui-check"><svg viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg></span>
+          </span>
+          <span class="ui-name">7</span>
         </button>
       </div>
       <button type="button" class="ui-arrow" id="ui_next" aria-label="向右切换数据界面">
@@ -1002,7 +1020,7 @@ function refresh(force) {
   });
 }
 /* ---------------- 数据界面：仿真缩略图即按钮，横向选择 ---------------- */
-var UI_LAYOUT_NAMES = { default: "1", card: "2", bars: "3", dash: "4", eva: "5" };   // 界面只标序号 1–5，不显示布局中文名
+var UI_LAYOUT_NAMES = { default: "1", card: "2", bars: "3", dash: "4", eva: "5", d1: "6", d2: "7" };   // 界面只标序号 1–7，不显示布局中文名
 var currentUiType = "default";
 var lastServerUiType = "default";
 var uiPendingValue = null;               // 点击切换进行中，避免 2 秒轮询把选中态画回旧值
@@ -1141,7 +1159,9 @@ var UI_COLOR_LABELS = {
   card: { head: "顶栏", foot: "页脚", text: "顶栏/页脚文字", mid: "中间", div: "竖直中缝", label: "CPU/内存文字", cpu: "CPU值", mem: "内存值" },
   bars: { head: "顶栏", foot: "页脚", text: "顶栏/页脚文字", mid: "中间", track: "进度条右半部分", label: "CPU/内存/温度文字", cpu: "CPU进度条", membar: "内存进度条", temp: "温度值", net: "上传/下载" },
   dash: { bg: "背景", accent: "进度条颜色", value: "CPU/内存值", label: "CPU/内存文字", net: "上传/下载", time: "时钟", name: "设备名/IP", track: "进度条右半部分" },
-  eva: { bg: "背景", panel: "底部状态条", purple: "顶栏/分隔线紫", lime: "翠绿强调", orange: "暖橙强调", text: "文字/数值/IP", dim: "暗槽/中缝" }
+  eva: { bg: "背景", panel: "底部状态条", purple: "顶栏/分隔线紫", lime: "翠绿强调", orange: "暖橙强调", text: "文字/数值/IP", dim: "暗槽/中缝" },
+  d1: { bg: "背景", panel: "底部信息条", cyan: "内框/进度条", label: "CPU/MEM 标签", text: "文字/数值/IP", dim: "轨道/分隔线" },
+  d2: { bg: "背景", panel: "IP 卡片底色", pink: "品牌粉/CPU", cyan: "信号青/内存", label: "柱顶标签", text: "时钟/IP/温度", track: "暗槽/分隔线" }
 };
 var uiColors = {};                // 服务器快照（覆盖集）
 var uiColorsEdit = {};            // 编辑中本地态 {layout:{key:hex}}（优先于快照显示）
@@ -2658,7 +2678,7 @@ def main():
         threading.Thread(target=push_loop, daemon=True).start()
         try:
             import webview
-            # 默认窗口宽 960：视口扣除滚动条与内边距后单行放下 5 款布局缩略图，不出现左右箭头
+            # 默认窗口宽 960：单行显示前 5 款缩略图，第 6/7 款用悬浮箭头/滑动/方向键查看；加宽窗口可单行居中全部 7 款
             webview.create_window("Fnfo", f"http://127.0.0.1:{STATUS_PORT}/",
                                   width=960, height=760, min_size=(420, 480))
             webview.start()

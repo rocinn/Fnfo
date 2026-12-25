@@ -37,6 +37,9 @@
  * 2.3.9 串口修复：USB 串口 RX 队列在 Serial.begin 前由默认 256B 扩至 2048B，修复多槽 DIY 配色等 >256B
  *   JSON 行在刷屏期间溢出丢尾字节被整行丢弃的固有问题（HWCDC / TinyUSB CDC 通用）；TX 超时扩至 1000ms
  *   并在 screenshot 25KB 回传后 flush，修复 USB Serial-JTAG 下截图偶发短写/连环超时
+ * 2.3.10 界面：新增 d1（界面 6，D1 内嵌小电视「蓝青复古电视 OSD」uiType="d1"）与 d2（界面 7，
+ *   D2 外伸小电视「品牌粉信号电平台」uiType="d2"），直接调用共享规范头文件 ui_d1_tv.h / ui_d2_tv.h
+ *   （与 d_tv_preview 同源生成），d1 支持 6 槽、d2 支持 7 槽 DIY 配色；旧固件收到 d1/d2 回退 card
  *
  * 2.1 数据通道（相对 2.0 移除全部 Wi-Fi/配网逻辑）：
  *   - 串口（第 1 通道，默认）：每行一条 JSON，115200，插上 USB 即始终可用
@@ -91,6 +94,8 @@
 #include <Arduino_GFX_Library.h>
 #include <ArduinoJson.h>
 #include "ui_eva01_reference.h"           // E 型号唯一参考数据屏（与 eva_preview 共用同一绘制源码）
+#include "ui_d1_tv.h"                     // D1 内嵌小电视主题数据屏（界面 6，与 d_tv_preview 同源）
+#include "ui_d2_tv.h"                     // D2 外伸小电视主题数据屏（界面 7，与 d_tv_preview 同源）
 #include <esp_mac.h>                    // esp_read_mac：取蓝牙 MAC 生成唯一广播名
 #include <protocomm.h>
 #include <protocomm_ble.h>
@@ -100,7 +105,7 @@
 #include <freertos/semphr.h>
 
 // ---- 配置宏（按需修改后重新烧录）----
-#define FNFO_FW_VERSION   "2.3.9"
+#define FNFO_FW_VERSION   "2.3.10"
 // dash 布局顶栏时钟时区偏移（秒）：推送 ts 为 UTC Unix 时间戳，默认东八区 UTC+8
 #define FNFO_UTC_OFFSET_SEC (8L * 3600L)
 // BLE 广播名前缀（≤29 字符约束见 protocomm_ble.h MAX_BLE_DEVNAME_LEN）：运行期拼接
@@ -182,6 +187,20 @@ uint16_t COL_EVA_LIME   = COL565(24, 201, 107);   // #18C96B 翠绿强调（键�
 uint16_t COL_EVA_ORANGE = COL565(245, 146, 22);   // #F59216 暖橙强调
 uint16_t COL_EVA_TEXT   = COL565(255, 255, 255);  // #FFFFFF 亮白文字/数值/IP
 uint16_t COL_EVA_DIM    = COL565(66, 40, 99);     // #422863 分段条暗槽与中缝
+// 2.3.10 d1 / d2 专用：分别与 ui_d1_tv.h D1Pal（6 字段）、ui_d2_tv.h D2Pal（7 字段）一一对应
+uint16_t COL_D1_BG    = COL565(7, 28, 41);       // #071C29 D1 深海蓝背景
+uint16_t COL_D1_PANEL = COL565(14, 44, 64);      // #0E2C40 D1 底部信息条
+uint16_t COL_D1_CYAN  = COL565(35, 173, 229);    // #23ADE5 D1 蓝青内框与进度条
+uint16_t COL_D1_LABEL = COL565(124, 214, 247);   // #7CD6F7 D1 浅青 CPU/MEM 标签
+uint16_t COL_D1_TEXT  = COL565(247, 251, 255);   // #F7FBFF D1 柔白文字/数值/IP
+uint16_t COL_D1_DIM   = COL565(22, 67, 92);      // #16435C D1 轨道与分隔线
+uint16_t COL_D2_BG    = COL565(26, 13, 23);      // #1A0D17 D2 深莓背景
+uint16_t COL_D2_PANEL = COL565(51, 23, 43);      // #33172B D2 IP 卡片底色
+uint16_t COL_D2_PINK  = COL565(251, 114, 153);   // #FB7299 D2 品牌粉（CPU/页签）
+uint16_t COL_D2_CYAN  = COL565(35, 173, 229);    // #23ADE5 D2 信号青（内存/信号格）
+uint16_t COL_D2_LABEL = COL565(243, 184, 203);   // #F3B8CB D2 柱顶标签
+uint16_t COL_D2_TEXT  = COL565(255, 248, 250);   // #FFF8FA D2 时钟/IP/温度
+uint16_t COL_D2_TRACK = COL565(61, 33, 56);      // #3D2138 D2 暗槽与分隔线
 
 // ---- 数据界面 DIY 配色（2.3.5）----
 // (布局, 键) → 颜色变量 + 默认值。与官网 tftSim.ts 的 UI_COLOR_DEFAULTS 同构，
@@ -225,6 +244,19 @@ static UiColorKey UI_COLOR_KEYS[] = {
   {"eva", "orange", &COL_EVA_ORANGE, COL565(245, 146, 22)},
   {"eva", "text",   &COL_EVA_TEXT,   COL565(255, 255, 255)},
   {"eva", "dim",    &COL_EVA_DIM,    COL565(66, 40, 99)},
+  {"d1", "bg",     &COL_D1_BG,    COL565(7, 28, 41)},
+  {"d1", "panel",  &COL_D1_PANEL, COL565(14, 44, 64)},
+  {"d1", "cyan",   &COL_D1_CYAN,  COL565(35, 173, 229)},
+  {"d1", "label",  &COL_D1_LABEL, COL565(124, 214, 247)},
+  {"d1", "text",   &COL_D1_TEXT,  COL565(247, 251, 255)},
+  {"d1", "dim",    &COL_D1_DIM,   COL565(22, 67, 92)},
+  {"d2", "bg",     &COL_D2_BG,    COL565(26, 13, 23)},
+  {"d2", "panel",  &COL_D2_PANEL, COL565(51, 23, 43)},
+  {"d2", "pink",   &COL_D2_PINK,  COL565(251, 114, 153)},
+  {"d2", "cyan",   &COL_D2_CYAN,  COL565(35, 173, 229)},
+  {"d2", "label",  &COL_D2_LABEL, COL565(243, 184, 203)},
+  {"d2", "text",   &COL_D2_TEXT,  COL565(255, 248, 250)},
+  {"d2", "track",  &COL_D2_TRACK, COL565(61, 33, 56)},
 };
 
 // 待机页顶栏固定蓝：不参与 DIY 配色（保持 2.3.4 及以前待机页观感不变）
@@ -283,7 +315,7 @@ Arduino_Canvas *canvas = new Arduino_Canvas(160, 80, gfx);   // 整帧缓冲，�
 
 // ---- 显示状态（沿用 1.x 语义）----
 String ip = "--", upStr = "--", cpuS = "--", memS = "--";
-String uiType = "card";                       // 数据显示界面：card / default / bars / dash / eva（由 JSON 的 uiType 控制）
+String uiType = "card";                       // 数据显示界面：card / default / bars / dash / eva / d1 / d2（由 JSON 的 uiType 控制）
 String devName = "--";                        // 设备名称：主机推送的 name 字段（主机名），bars 页脚左侧与 dash 顶栏显示
 float cpuVal = 0, memVal = 0, cpuTemp = 0;    // 进度条百分比数值与 CPU 温度（bars/dash 用）
 bool hasTemp = false;                         // cputemp 是否有效（无传感器推送 null 时为 false，显示 --）
@@ -419,6 +451,8 @@ void drawClassicData();
 void drawBarsData();
 void drawDashData();
 void drawEvaData();
+void drawD1Data();
+void drawD2Data();
 void drawArrow(int x, int yTop, bool down, uint16_t color);
 String fmtRate(long bps);
 InkBox measureInk(const String& s);
@@ -509,7 +543,7 @@ void applyJson(JsonDocument& doc, uint8_t channel) {
   if (!online) { draw(); return; }
 
   uiType = doc["uiType"] | "card";            // 数据界面样式；缺失/非法值回退卡片布局
-  if (uiType != "default" && uiType != "bars" && uiType != "dash" && uiType != "eva") uiType = "card";
+  if (uiType != "default" && uiType != "bars" && uiType != "dash" && uiType != "eva" && uiType != "d1" && uiType != "d2") uiType = "card";
   colorsApplied = applyUiColors(doc, uiType.c_str());   // DIY 配色：先恢复默认再叠加本帧 colors
   devName = doc["name"] | "--";               // 设备名称（推送 name 字段）；旧版桥无此字段时保持 --
 
@@ -610,6 +644,8 @@ void draw() {
   else if (uiType == "bars") drawBarsData();
   else if (uiType == "dash") drawDashData();
   else if (uiType == "eva") drawEvaData();
+  else if (uiType == "d1") drawD1Data();
+  else if (uiType == "d2") drawD2Data();
   else drawCardData();
   canvas->flush();
 }
@@ -893,6 +929,48 @@ void drawEvaData() {
     (int)(cpuVal + 0.5f), (int)(memVal + 0.5f)
   };
   fnfo_eva_ui::drawEvaData(canvas, pal, d);
+}
+
+// uiType=d1：D1 内嵌小电视「蓝青复古电视 OSD」——直接调用 ui_d1_tv.h（与 d_tv_preview 机械生成场景同源），
+// 颜色经 D1Pal 由当前帧 DIY 配色变量提供；温度/网速格式化与 bars 一致，时钟沿用 UTC+8 规则。
+void drawD1Data() {
+  fnfo_d1_ui::D1Pal pal = {
+    COL_D1_BG, COL_D1_PANEL, COL_D1_CYAN, COL_D1_LABEL,
+    COL_D1_TEXT, COL_D1_DIM
+  };
+  char clockBuf[6] = "";
+  if (tsSec > 0) {
+    long t = (tsSec + FNFO_UTC_OFFSET_SEC) % 86400L;
+    if (t < 0) t += 86400L;
+    snprintf(clockBuf, sizeof(clockBuf), "%02d:%02d", (int)(t / 3600), (int)((t % 3600) / 60));
+  }
+  String tempText = hasTemp ? String((int)(cpuTemp + 0.5f)) + "°C" : String("--");
+  String rxText = fmtRate(rxBps), txText = fmtRate(txBps);
+  fnfo_d1_ui::D1Data d = {
+    ip.c_str(), clockBuf, tempText.c_str(), rxText.c_str(), txText.c_str(),
+    cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f)
+  };
+  fnfo_d1_ui::drawD1Data(canvas, pal, d);
+}
+
+// uiType=d2：D2 外伸小电视「品牌粉信号电平台」——直接调用 ui_d2_tv.h（与 d_tv_preview 机械生成场景同源）。
+void drawD2Data() {
+  fnfo_d2_ui::D2Pal pal = {
+    COL_D2_BG, COL_D2_PANEL, COL_D2_PINK, COL_D2_CYAN,
+    COL_D2_LABEL, COL_D2_TEXT, COL_D2_TRACK
+  };
+  char clockBuf[6] = "";
+  if (tsSec > 0) {
+    long t = (tsSec + FNFO_UTC_OFFSET_SEC) % 86400L;
+    if (t < 0) t += 86400L;
+    snprintf(clockBuf, sizeof(clockBuf), "%02d:%02d", (int)(t / 3600), (int)((t % 3600) / 60));
+  }
+  String tempText = hasTemp ? String((int)(cpuTemp + 0.5f)) + "°C" : String("--");
+  fnfo_d2_ui::D2Data d = {
+    ip.c_str(), clockBuf, tempText.c_str(),
+    cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f)
+  };
+  fnfo_d2_ui::drawD2Data(canvas, pal, d);
 }
 
 // 动画状态键：天线灯相位 + 眨眼相位 + 等待页布局/文案相关状态位。

@@ -22,6 +22,8 @@ const LAYOUT_OPTIONS: { id: UiType; num: string; label: string; shortLabel: stri
   { id: 'bars', num: '3', label: '进度条卡片', shortLabel: '进度' },
   { id: 'dash', num: '4', label: '深色仪表盘', shortLabel: '仪表' },
   { id: 'eva', num: '5', label: 'EVA 参考布局', shortLabel: '紫绿参考' },
+  { id: 'd1', num: '6', label: 'D1 蓝青电视 OSD', shortLabel: '蓝青电视' },
+  { id: 'd2', num: '7', label: 'D2 粉色信号电平', shortLabel: '粉色电平' },
 ]
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -43,7 +45,7 @@ function nextState(prev: SimState): SimState {
 
 const MAX_LINES = 6
 
-/** 五款 160×80 像素级布局同屏平铺实时仿真 + 选中态（不用 Tab 切换）；选中项联动 3D 屏贴图与串口 JSON 流 */
+/** 七款 160×80 像素级布局同屏平铺实时仿真 + 选中态（不用 Tab 切换）；选中项联动 3D 屏贴图与串口 JSON 流 */
 export default function MiniScreen() {
   const [s, setS] = useState<SimState>(() => ({
     ip: '192.168.5.135',
@@ -103,7 +105,7 @@ export default function MiniScreen() {
     return () => clearInterval(timer)
   }, [uiType])
 
-  // 5 张卡片各自固定渲染自己的布局，同时刷新；点选只改选中高亮，不隐藏任何屏幕
+  // 7 张卡片各自固定渲染自己的布局，同时刷新；点选只改选中高亮，不隐藏任何屏幕
   useEffect(() => {
     const m = simModRef.current
     if (!m || !simReady) return
@@ -199,7 +201,7 @@ export default function MiniScreen() {
         <span>
           当前选中：<strong className="font-semibold text-foreground">布局 {currentOption.num} · {currentOption.label}</strong>
         </span>
-        <span>五屏同屏 · 点击改选中 · 联动 3D 屏与串口流</span>
+        <span>七屏同屏 · 点击改选中 · 联动 3D 屏与串口流</span>
       </div>
 
       {/* 串口监视器：选中布局对应的 JSON 流 */}

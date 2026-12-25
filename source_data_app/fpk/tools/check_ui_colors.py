@@ -20,6 +20,17 @@ HEADER_MIRRORS = [
     ROOT / "esp32_screen" / "esp32c3_mini_0.96tft" / "firmware" / "robot_card" / "ui_eva01_reference.h",
     ROOT / "eva_preview" / "firmware" / "ui_eva01_reference.h",
 ]
+D_ENGINE = ROOT / "d_tv_preview" / "screen-engine.js"
+D_HEADERS = {
+    "d1": ROOT / "esp32_screen" / "esp32c3_mini_0.96tft" / "firmware" / "fnfo20" / "ui_d1_tv.h",
+    "d2": ROOT / "esp32_screen" / "esp32c3_mini_0.96tft" / "firmware" / "fnfo20" / "ui_d2_tv.h",
+}
+D_HEADER_MIRRORS = [
+    (D_HEADERS["d1"], ROOT / "esp32_screen" / "esp32c3_mini_0.96tft" / "firmware" / "robot_card" / "ui_d1_tv.h"),
+    (D_HEADERS["d1"], ROOT / "d_tv_preview" / "firmware" / "ui_d1_tv.h"),
+    (D_HEADERS["d2"], ROOT / "esp32_screen" / "esp32c3_mini_0.96tft" / "firmware" / "robot_card" / "ui_d2_tv.h"),
+    (D_HEADERS["d2"], ROOT / "d_tv_preview" / "firmware" / "ui_d2_tv.h"),
+]
 
 
 def ts_defaults():
@@ -64,6 +75,14 @@ def eva_classic_theme():
     return {k: "#" + v.upper() for k, v in re.findall(r"(\w+):\s*'#([0-9A-Fa-f]{6})'", m.group(1))}
 
 
+def d_engine_defaults(const_name):
+    src = D_ENGINE.read_text(encoding="utf-8")
+    m = re.search(rf"\b{const_name}\s*=\s*\{{([^}}]*)\}}", src)
+    if not m:
+        raise SystemExit(f"screen-engine.js 未找到 {const_name}")
+    return {k: "#" + v.upper() for k, v in re.findall(r"(\w+):\s*'#([0-9A-Fa-f]{6})'", m.group(1))}
+
+
 def compare_tables(name_a, a, name_b, b, errors):
     for layout in sorted(set(a) | set(b)):
         for key in sorted(set(a.get(layout, {})) | set(b.get(layout, {}))):
@@ -100,13 +119,40 @@ def main():
             elif mirror.read_bytes() != canon_bytes:
                 errors.append(f"EVA 头文件镜像与规范源不一致: {mirror.relative_to(ROOT)}")
 
+    for layout, const_name in (("d1", "D1_DEFAULTS"), ("d2", "D2_DEFAULTS")):
+        if layout not in ts:
+            errors.append(f"缺少 {layout} 布局默认配色")
+        else:
+            want_n = 6 if layout == 'd1' else 7
+            if len(ts[layout]) != want_n:
+                errors.append(f"{layout} 配色槽位应为 {want_n} 个，实际 {len(ts[layout])}")
+            compare_tables(f"tftSim.{layout}", {layout: ts[layout]},
+                           f"D_ENGINE.{const_name}", {layout: d_engine_defaults(const_name)}, errors)
+        canon = D_HEADERS[layout]
+        if not canon.is_file():
+            errors.append(f"缺少生产 D 头文件: {canon.relative_to(ROOT)}")
+
+    for canon, mirror in D_HEADER_MIRRORS:
+        if not mirror.is_file():
+            errors.append(f"缺少 D 头文件镜像: {mirror.relative_to(ROOT)}")
+        elif canon.is_file() and mirror.read_bytes() != canon.read_bytes():
+            errors.append(f"D 头文件镜像与规范源不一致: {mirror.relative_to(ROOT)}")
+
+    total_slots = sum(len(v) for v in ts.values())
+    mlim = re.search(r"^UI_COLORS_LIMIT\s*=\s*(\d+)", BRIDGE.read_text(encoding="utf-8"), re.M)
+    limit = int(mlim.group(1)) if mlim else 0
+    if total_slots > limit:
+        errors.append(f"配色槽位总数 {total_slots} 超过 UI_COLORS_LIMIT={limit}")
+
     for sketch in (INO, ROBOT_INO):
         src = sketch.read_text(encoding="utf-8")
         rel = sketch.relative_to(ROOT)
-        if '#include "ui_eva01_reference.h"' not in src:
-            errors.append(f"{rel} 未包含 ui_eva01_reference.h")
-        if 'uiType != "eva"' not in src or 'uiType == "eva"' not in src:
-            errors.append(f"{rel} 未接入 uiType=eva 白名单与绘制分派")
+        for hdr in ("ui_eva01_reference.h", "ui_d1_tv.h", "ui_d2_tv.h"):
+            if f'#include "{hdr}"' not in src:
+                errors.append(f"{rel} 未包含 {hdr}")
+        for u in ("eva", "d1", "d2"):
+            if f'uiType != "{u}"' not in src or f'uiType == "{u}"' not in src:
+                errors.append(f"{rel} 未接入 uiType={u} 白名单与绘制分派")
 
     node_bin = shutil.which("node.exe") or shutil.which("node")
     if not node_bin:
@@ -126,7 +172,7 @@ def main():
             print(e)
         return 1
     n = sum(len(v) for v in ts.values())
-    print(f"配色默认表、EVA 头文件镜像与状态页仿真生成文件一致（{len(ts)} 布局 / {n} 槽位 / 3 套默认表 / 2 份镜像）")
+    print(f"配色默认表、E/D 头文件镜像与状态页仿真生成文件一致（{len(ts)} 布局 / {n} 槽位 / 3 套默认表 + D 工作台表 / 6 份镜像）")
     return 0
 
 
