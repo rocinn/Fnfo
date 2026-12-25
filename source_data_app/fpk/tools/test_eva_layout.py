@@ -95,9 +95,9 @@ def check_static_sources():
         check(ui_types == EXPECTED_UI_TYPES, f"{rel} UI_TYPES 应为 {EXPECTED_UI_TYPES}，实际 {ui_types}")
 
     manifest = (ROOT / "source_data_app/fpk/fnfo/manifest").read_text(encoding="utf-8")
-    check(re.search(r"^version=2\.4\.2\s*$", manifest, re.M) is not None, "manifest 版本应为 2.4.2")
+    check(re.search(r"^version=2\.4\.3\s*$", manifest, re.M) is not None, "manifest 版本应为 2.4.3")
     cfg = (ROOT / "app/src/config.ts").read_text(encoding="utf-8")
-    check("APP_VERSION = '2.4.2'" in cfg and "FW_VERSION = '2.3.10'" in cfg, "官网 config.ts 版本未同步")
+    check("APP_VERSION = '2.4.3'" in cfg and "FW_VERSION = '2.3.10'" in cfg, "官网 config.ts 版本未同步")
 
 
 def main():

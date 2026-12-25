@@ -516,17 +516,14 @@ STATUS_PAGE = """<!doctype html>
   .setitem-full { flex: 1 1 100%; }                                 /* 独占整行（蓝牙环境检测） */
   .theme-wrap { display: inline-flex; align-items: center; gap: 10px; }
   .theme-label { font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
-  /* ---------------- 数据界面：横向仿真图选择（圆形悬浮箭头 + 触摸滑动） ---------------- */
+  /* ---------------- 数据界面：自适应平铺仿真图选择（超出自动换行） ---------------- */
   .ui-picker { position: relative; margin-top: 10px; }
-  .ui-strip { position: relative; display: flex; gap: 12px; overflow-x: auto;
-              scroll-behavior: smooth; scrollbar-width: none; padding: 2px;
-              -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;
-              overscroll-behavior-x: contain; user-select: none; -webkit-user-select: none; }
-  .ui-strip::-webkit-scrollbar { display: none; }
-  .ui-strip.fits { justify-content: center; }   /* 缩略图完整放得下时在卡片内居中（最多 7 款），溢出时左对齐并显示箭头 */
-  .ui-opt { flex: 0 0 auto; padding: 0; border: 0; background: transparent; cursor: pointer;
+  .ui-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+              gap: 12px; width: 100%; padding: 2px;
+              user-select: none; -webkit-user-select: none; }
+  .ui-opt { min-width: 0; padding: 0; border: 0; background: transparent; cursor: pointer;
             font: inherit; color: var(--text-2); text-align: center; border-radius: 8px; }
-  .ui-thumb { position: relative; display: block; width: 160px; aspect-ratio: 2/1;
+  .ui-thumb { position: relative; display: block; width: 100%; aspect-ratio: 2/1;
               border-radius: 6px; overflow: hidden; border: 2px solid var(--stroke-hi);
               background: #000; transition: border-color .15s ease, box-shadow .15s ease; }
   .ui-thumb canvas { display: block; width: 100%; height: 100%;
@@ -577,20 +574,6 @@ STATUS_PAGE = """<!doctype html>
   .ui-color-hexin.bad { border-color: var(--err); color: var(--err); }
   .ui-color-final { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--stroke-hi); flex: 0 0 auto; }
   .ui-color-done { font-size: 12px; padding: 4px 10px; flex: 0 0 auto; }
-  .ui-arrow { position: absolute; top: 42px; z-index: 5; width: 28px; height: 28px; padding: 0;
-              display: none; align-items: center; justify-content: center;
-              border-radius: 50%; cursor: pointer; border: 1px solid var(--stroke-hi);
-              background: var(--popup-bg); color: var(--text-1);
-              box-shadow: 0 2px 8px rgba(0,0,0,.28);
-              backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-              transform: translateY(-50%);
-              transition: background .15s, color .15s, opacity .15s, border-color .15s; }
-  #ui_prev { left: -12px; }               /* 圆形按钮一半叠在左侧图区，一半落在卡片内边距，不占布局宽度 */
-  #ui_next { right: -12px; }              /* 圆形按钮一半叠在右侧图区，一半落在卡片内边距 */
-  .ui-picker.has-overflow .ui-arrow { display: flex; }
-  .ui-arrow:hover:not(:disabled) { background: var(--card-hover); border-color: var(--accent); }
-  .ui-arrow:disabled { opacity: .35; cursor: default; }
-  .ui-arrow svg { width: 15px; height: 15px; }
   h2 { font-size: 13px; font-weight: 600; color: var(--text-3); margin: 10px 0 5px;
        letter-spacing: .5px; }
   h2::before { content: ""; display: inline-block; width: 3px; height: 12px; border-radius: 2px;
@@ -700,9 +683,6 @@ STATUS_PAGE = """<!doctype html>
   <div class="card setcard" style="margin-bottom:9px">
     <div class="k">数据界面<span class="k-hint">点击仿真图切换布局（与固件同字库点阵实时绘制），选择即生效并保存，重启后保留</span></div>
     <div class="ui-picker" id="ui_picker">
-      <button type="button" class="ui-arrow" id="ui_prev" aria-label="向左切换数据界面">
-        <svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
       <div class="ui-strip" id="ui_strip" role="listbox" aria-label="数据界面">
         <button type="button" class="ui-opt" role="option" data-value="default" aria-selected="false" aria-label="布局 1">
           <span class="ui-thumb"><canvas width="160" height="80"></canvas>
@@ -747,9 +727,6 @@ STATUS_PAGE = """<!doctype html>
           <span class="ui-name">7</span>
         </button>
       </div>
-      <button type="button" class="ui-arrow" id="ui_next" aria-label="向右切换数据界面">
-        <svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
     </div>
     <div class="ui-colors" id="ui_colors">
       <div class="ui-colors-head">
@@ -962,7 +939,7 @@ function refresh(force) {
       renderColorRows();
     }
     if (s.metrics) latestMetrics = s.metrics;
-    if (!uiPendingValue && s.ui_type !== currentUiType) selectUiType(s.ui_type, true);
+    if (!uiPendingValue && s.ui_type !== currentUiType) selectUiType(s.ui_type);
     else renderSimCanvases();
     const serSel = document.getElementById("ser_sel");
     if (serSel && (force || !serSel.matches(":focus-within"))) {
@@ -1019,7 +996,7 @@ function refresh(force) {
     badge.className = "infobadge";
   });
 }
-/* ---------------- 数据界面：仿真缩略图即按钮，横向选择 ---------------- */
+/* ---------------- 数据界面：仿真缩略图即按钮，自适应平铺换行 ---------------- */
 var UI_LAYOUT_NAMES = { default: "1", card: "2", bars: "3", dash: "4", eva: "5", d1: "6", d2: "7" };   // 界面只标序号 1–7，不显示布局中文名
 var currentUiType = "default";
 var lastServerUiType = "default";
@@ -1041,30 +1018,13 @@ function renderSimCanvases() {
     window.FnfoTftSim.drawTftFrameToCanvas(opt.querySelector("canvas"), simInputFor(opt.dataset.value), undefined, simColorsFor(opt.dataset.value));
   });
 }
-function updateUiPickerScroll() {
-  const strip = document.getElementById("ui_strip");
-  const overflow = strip.scrollWidth > strip.clientWidth + 2;
-  strip.classList.toggle("fits", !overflow);
-  document.getElementById("ui_picker").classList.toggle("has-overflow", overflow);
-  if (!overflow) return;
-  const maxLeft = strip.scrollWidth - strip.clientWidth;
-  document.getElementById("ui_prev").disabled = strip.scrollLeft <= 2;
-  document.getElementById("ui_next").disabled = strip.scrollLeft >= maxLeft - 2;
-}
-function selectUiType(uiType, scrollIntoView) {
+function selectUiType(uiType) {
   if (!UI_LAYOUT_NAMES[uiType]) uiType = "card";
   if (popCtx) closeColorPop();
   currentUiType = uiType;
   document.querySelectorAll("#ui_strip .ui-opt").forEach(function (opt) {
-    const active = opt.dataset.value === uiType;
-    opt.setAttribute("aria-selected", String(active));
-    if (active && scrollIntoView) {
-      const strip = document.getElementById("ui_strip");
-      const left = opt.offsetLeft - (strip.clientWidth - opt.offsetWidth) / 2;
-      strip.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
-    }
+    opt.setAttribute("aria-selected", String(opt.dataset.value === uiType));
   });
-  updateUiPickerScroll();
   renderColorRows();
 }
 function requestUiType(uiType) {
@@ -1077,7 +1037,7 @@ function requestUiType(uiType) {
     uiPendingValue = null;
     if (!resp.ok) {
       toast("设置失败，请查看日志", true);
-      selectUiType(lastServerUiType, true);
+      selectUiType(lastServerUiType);
     } else {
       lastServerUiType = uiType;
       toast("数据界面已切换并保存");
@@ -1085,14 +1045,14 @@ function requestUiType(uiType) {
     refresh();
   }).catch(() => {
     uiPendingValue = null;
-    selectUiType(lastServerUiType, true);
+    selectUiType(lastServerUiType);
     toast("设置失败：无法连接", true);
   });
 }
 document.querySelectorAll("#ui_strip .ui-opt").forEach(function (opt) {
   opt.addEventListener("click", function () {
     const v = opt.dataset.value;
-    selectUiType(v, false);
+    selectUiType(v);
     requestUiType(v);
   });
 });
@@ -1102,57 +1062,11 @@ document.getElementById("ui_strip").addEventListener("keydown", function (e) {
   const idx = (keys.indexOf(currentUiType) + (e.key === "ArrowRight" ? 1 : -1) + keys.length) % keys.length;
   const next = keys[idx];
   e.preventDefault();
-  selectUiType(next, true);
+  selectUiType(next);
   requestUiType(next);
   const el = document.querySelector('#ui_strip .ui-opt[data-value="' + next + '"]');
   if (el) el.focus();
 });
-document.getElementById("ui_prev").addEventListener("click", function () {
-  const strip = document.getElementById("ui_strip");
-  strip.scrollBy({ left: -Math.max(172, strip.clientWidth * 0.75), behavior: "smooth" });
-});
-document.getElementById("ui_next").addEventListener("click", function () {
-  const strip = document.getElementById("ui_strip");
-  strip.scrollBy({ left: Math.max(172, strip.clientWidth * 0.75), behavior: "smooth" });
-});
-document.getElementById("ui_strip").addEventListener("scroll", updateUiPickerScroll, { passive: true });
-window.addEventListener("resize", updateUiPickerScroll);
-if (window.ResizeObserver) new ResizeObserver(updateUiPickerScroll).observe(document.getElementById("ui_strip"));
-// 鼠标/触控笔按住左右拖拽滚动（触摸屏走原生 overflow-x 惯性滑动，互不冲突；超过 5px 才视为拖拽）
-(function () {
-  const strip = document.getElementById("ui_strip");
-  let startX = 0, startScroll = 0, dragging = false, moved = false;
-  strip.addEventListener("pointerdown", function (e) {
-    if (e.pointerType === "touch" || e.button !== 0) return;
-    startX = e.clientX;
-    startScroll = strip.scrollLeft;
-    dragging = true;
-    moved = false;
-  });
-  strip.addEventListener("pointermove", function (e) {
-    if (!dragging) return;
-    const dx = e.clientX - startX;
-    if (!moved && Math.abs(dx) > 5) {
-      moved = true;
-      strip.style.scrollBehavior = "auto";
-    }
-    if (moved) {
-      strip.scrollLeft = startScroll - dx;
-      e.preventDefault();
-    }
-  });
-  function endDrag() {
-    if (!dragging) return;
-    dragging = false;
-    strip.style.scrollBehavior = "";
-    if (moved) setTimeout(function () { moved = false; }, 0);
-  }
-  strip.addEventListener("pointerup", endDrag);
-  strip.addEventListener("pointercancel", endDrag);
-  strip.addEventListener("click", function (e) {
-    if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; }
-  }, true);
-})();
 /* ---------------- 数据界面配色（DIY）：与 /api/ui_colors 对账 ---------------- */
 var UI_COLOR_LABELS = {
   default: { bg: "背景", text: "文字", line: "分隔线" },
@@ -1439,7 +1353,7 @@ function initTftSim() {
   if (simReady || !window.FnfoTftSim) return;
   window.FnfoTftSim.preloadTftFonts();
   simReady = true;
-  selectUiType(currentUiType, false);
+  selectUiType(currentUiType);
 }
 if (window.FnfoTftSim) initTftSim();
 else window.addEventListener("load", initTftSim);
@@ -2678,7 +2592,7 @@ def main():
         threading.Thread(target=push_loop, daemon=True).start()
         try:
             import webview
-            # 默认窗口宽 960：单行显示前 5 款缩略图，第 6/7 款用悬浮箭头/滑动/方向键查看；加宽窗口可单行居中全部 7 款
+            # 默认窗口宽 960：布局缩略图按可用宽度自适应平铺，放不下的自动换行展示
             webview.create_window("Fnfo", f"http://127.0.0.1:{STATUS_PORT}/",
                                   width=960, height=760, min_size=(420, 480))
             webview.start()
