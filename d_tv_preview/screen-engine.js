@@ -237,6 +237,7 @@ export function renderD1Pixels({ colors, state = {} } = {}) {
     memText: `${mem}%`,
     cpu,
     mem,
+    nameText: state.name === undefined || state.name === null ? '--' : String(state.name),
   });
   return {
     pixels: g.buf, textBoxes: g._textBoxes, overlaps: findTextOverlaps(g._textBoxes),
@@ -261,6 +262,7 @@ export function renderD2Pixels({ colors, state = {} } = {}) {
     memText: `${mem}%`,
     cpu,
     mem,
+    nameText: state.name === undefined || state.name === null ? '--' : String(state.name),
   });
   return {
     pixels: g.buf, textBoxes: g._textBoxes, overlaps: findTextOverlaps(g._textBoxes),

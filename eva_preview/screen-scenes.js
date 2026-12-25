@@ -30,6 +30,18 @@ export function ipFontFor(g, s) {
   return b.w <= 70 ? F_6X13B : F_5X8;
 }
 
+function measureW(g, s, fontId) {
+  g.setFontById(fontId);
+  return measureInk(g, s).w;
+}
+function textLFit(g, s, maxW, leftX, bandY, bandH, color, fontId) {
+  if (!s || maxW <= 0) return;
+  g.setFontById(fontId);
+  let chars = Array.from(String(s)).slice(0, 63);
+  while (chars.length > 0 && measureInk(g, chars.join('')).w > maxW) chars.pop();
+  if (chars.length) textL(g, chars.join(''), leftX, bandY, bandH, color, fontId);
+}
+
 export function textL(g, s, leftX, bandY, bandH, color, fontId) {
   g.setFontById(fontId);
   const b = measureInk(g, s);
@@ -93,7 +105,11 @@ function drawEvaData(g, pal, d) {
   
   box(g, 0, 0, 160, 15, pal.purple);
   box(g, 0, 0, 3, 15, pal.lime);
-  textL(g, "fnOS", 6, 0, 15, pal.text, F_7X13B);
+  let clockW = measureW(g, d.clockText, F_6X13B);
+  let clockLeft = clockW > 0 ? (154 - clockW + 1) : 155;
+  let maxNameW = clockLeft - 8 - 6;
+  if (maxNameW < 24) maxNameW = 24;
+  textLFit(g, d.nameText ? d.nameText : "--", maxNameW, 6, 0, 15, pal.text, F_7X13B);
   textR(g, d.clockText, 154, 0, 15, pal.text, F_6X13B);
 
   

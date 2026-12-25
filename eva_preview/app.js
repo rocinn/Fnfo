@@ -130,7 +130,7 @@ function renderScreen(force = false) {
   const nextRefSig = [screenThemeKey(), sim.cpu, sim.mem, sim.clock].join('|');
   if (nextRefSig !== refSig) {
     refSig = nextRefSig;
-    const refR = renderEvaPixels({ theme: screenThemeKey(), state: { cpu: sim.cpu, mem: sim.mem, ip: sim.ip, clock: sim.clock } });
+    const refR = renderEvaPixels({ theme: screenThemeKey(), state: { cpu: sim.cpu, mem: sim.mem, ip: sim.ip, clock: sim.clock, name: 'fnos' } });
     putPixelsTo160(refR.pixels);
     blit160($('#refScreen'), 640, 320);
   }
@@ -143,7 +143,7 @@ function renderScreen(force = false) {
   if (state.variant === 'a') {
     mainBuf = drawStockDash();
   } else {
-    const r = renderEvaPixels({ theme: screenThemeKey(), state: { cpu: sim.cpu, mem: sim.mem, ip: sim.ip, clock: sim.clock } });
+    const r = renderEvaPixels({ theme: screenThemeKey(), state: { cpu: sim.cpu, mem: sim.mem, ip: sim.ip, clock: sim.clock, name: 'fnos' } });
     lastAudit = r;
     mainBuf = r.pixels;
   }

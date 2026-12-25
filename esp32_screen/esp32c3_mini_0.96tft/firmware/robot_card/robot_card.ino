@@ -496,7 +496,7 @@ void drawEvaData() {
   }
   fnfo_eva_ui::EvaData d = {
     cpuS.c_str(), memS.c_str(), ip.c_str(), clockBuf,
-    (int)(cpuVal + 0.5f), (int)(memVal + 0.5f)
+    (int)(cpuVal + 0.5f), (int)(memVal + 0.5f), devName.c_str()
   };
   fnfo_eva_ui::drawEvaData(canvas, pal, d);
 }
@@ -517,7 +517,7 @@ void drawD1Data() {
   String rxText = fmtRate(rxBps), txText = fmtRate(txBps);
   fnfo_d1_ui::D1Data d = {
     ip.c_str(), clockBuf, tempText.c_str(), rxText.c_str(), txText.c_str(),
-    cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f)
+    cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f), devName.c_str()
   };
   fnfo_d1_ui::drawD1Data(canvas, pal, d);
 }
@@ -536,7 +536,7 @@ void drawD2Data() {
   String tempText = hasTemp ? String((int)(cpuTemp + 0.5f)) + "°C" : String("--");
   fnfo_d2_ui::D2Data d = {
     ip.c_str(), clockBuf, tempText.c_str(),
-    cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f)
+    cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f), devName.c_str()
   };
   fnfo_d2_ui::drawD2Data(canvas, pal, d);
 }

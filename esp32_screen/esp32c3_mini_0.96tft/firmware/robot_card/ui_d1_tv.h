@@ -54,6 +54,7 @@ struct D1Data {
   const char* memText;
   int cpu;   // 0..100 四舍五入百分比
   int mem;   // 0..100 四舍五入百分比
+  const char* nameText;   // 实时设备名（推送 name 字段），顶行左侧替代写死的 fnOS
 };
 
 struct TvInk {
@@ -104,6 +105,29 @@ inline void textL(Arduino_GFX* g, const char* s, int leftX, int bandY, int bandH
   g->setTextColor(color);
   g->setCursor(leftX - b.left, bandY + (bandH - b.h) / 2 - b.top);
   g->print(s);
+}
+
+// 左对齐绘制并按最大墨迹宽 UTF-8 整字截断（设备名防超长撞时钟）
+inline void textLFit(Arduino_GFX* g, const char* s, int maxW, int leftX, int bandY, int bandH, uint16_t color, int fontId) {
+  if (!s || s[0] == '\0' || maxW <= 0) return;
+  char buf[64];
+  int n = 0;
+  while (s[n] != '\0' && n < 63) { buf[n] = s[n]; n++; }
+  buf[n] = '\0';
+  g->setFont(fontPtr(fontId));
+  while (n > 0 && measureInk(g, buf).w > maxW) {
+    int cut = n - 1;
+    while (cut > 0 && (static_cast<uint8_t>(buf[cut]) & 0xC0) == 0x80) cut--;
+    buf[cut] = '\0';
+    n = cut;
+  }
+  if (buf[0] != '\0') textL(g, buf, leftX, bandY, bandH, color, fontId);
+}
+
+// 用指定字库量取字符串墨迹宽（不改变后续 textL/textR 各自设字库的绘制结果）
+inline int measureW(Arduino_GFX* g, const char* s, int fontId) {
+  g->setFont(fontPtr(fontId));
+  return measureInk(g, s).w;
 }
 
 inline void textR(Arduino_GFX* g, const char* s, int rightX, int bandY, int bandH, uint16_t color, int fontId) {
@@ -193,8 +217,12 @@ inline void drawD1Data(Arduino_GFX* g, D1Pal pal, D1Data d) {
   box(g, 0, 0, 160, 80, pal.bg);
   innerFrame(g, pal.cyan);
 
-  // 顶行：左 fnOS / 右时钟（与下方标签 x=10、数值右缘 x=150 对齐），下接分隔线与蓝青短线
-  textL(g, "fnOS", 10, 4, 11, pal.text, F_7X13B);
+  // 顶行：左实时设备名（推送 name，与下方标签 x=10 对齐）/ 右时钟（右缘 x=150），下接分隔线与蓝青短线
+  int clockW = measureW(g, d.clockText, F_6X13B);
+  int clockLeft = clockW > 0 ? (150 - clockW + 1) : 151;
+  int maxNameW = clockLeft - 8 - 10;
+  if (maxNameW < 24) maxNameW = 24;
+  textLFit(g, d.nameText ? d.nameText : "--", maxNameW, 10, 4, 11, pal.text, F_7X13B);
   textR(g, d.clockText, 150, 4, 11, pal.text, F_6X13B);
   box(g, 10, 17, 140, 1, pal.dim);
   box(g, 10, 17, 24, 1, pal.cyan);

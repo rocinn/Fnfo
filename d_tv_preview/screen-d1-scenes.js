@@ -42,6 +42,17 @@ function textL(g, s, leftX, bandY, bandH, color, fontId) {
   g.print(s);
   g._textBoxes.push({ left: cx + b.left, top: cy + b.top, right: cx + b.right, bottom: cy + b.top + b.h - 1, text: s });
 }
+function measureW(g, s, fontId) {
+  g.setFontById(fontId);
+  return measureInk(g, s).w;
+}
+function textLFit(g, s, maxW, leftX, bandY, bandH, color, fontId) {
+  if (!s || maxW <= 0) return;
+  g.setFontById(fontId);
+  let chars = Array.from(String(s)).slice(0, 63);
+  while (chars.length > 0 && measureInk(g, chars.join('')).w > maxW) chars.pop();
+  if (chars.length) textL(g, chars.join(''), leftX, bandY, bandH, color, fontId);
+}
 function textR(g, s, rightX, bandY, bandH, color, fontId) {
   g.setFont(fontPtr(fontId));
   const b = measureInk(g, s);
@@ -130,7 +141,11 @@ function drawD1Data(g, pal, d) {
   innerFrame(g, pal.cyan);
 
   
-  textL(g, "fnOS", 10, 4, 11, pal.text, F_7X13B);
+  let clockW = measureW(g, d.clockText, F_6X13B);
+  let clockLeft = clockW > 0 ? (150 - clockW + 1) : 151;
+  let maxNameW = clockLeft - 8 - 10;
+  if (maxNameW < 24) maxNameW = 24;
+  textLFit(g, d.nameText ? d.nameText : "--", maxNameW, 10, 4, 11, pal.text, F_7X13B);
   textR(g, d.clockText, 150, 4, 11, pal.text, F_6X13B);
   box(g, 10, 17, 140, 1, pal.dim);
   box(g, 10, 17, 24, 1, pal.cyan);

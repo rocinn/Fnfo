@@ -77,7 +77,7 @@ function luminance(hex) {
 
 // ---------- 屏幕画面 ----------
 // 与官网 CaseViewer CASE_DEMO_SCREEN 一致的演示输入（ts=52560 → UTC+8 22:36）
-const THEME_DEMO_STATE = { ip: '192.168.1.6', cpu: 23, mem: 41, cputemp: 45, ts: 52560 };
+const THEME_DEMO_STATE = { ip: '192.168.1.6', name: 'fnos', cpu: 23, mem: 41, cputemp: 45, ts: 52560 };
 const baseScreenCanvas = document.createElement('canvas');
 baseScreenCanvas.width = 640;
 baseScreenCanvas.height = 354;

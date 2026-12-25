@@ -53,6 +53,7 @@ struct D2Data {
   const char* memText;
   int cpu;   // 0..100 四舍五入百分比
   int mem;   // 0..100 四舍五入百分比
+  const char* nameText;   // 实时设备名（推送 name 字段），右区顶行替代写死的 fnOS
 };
 
 struct TvInk {
@@ -102,6 +103,29 @@ inline void textL(Arduino_GFX* g, const char* s, int leftX, int bandY, int bandH
   g->setTextColor(color);
   g->setCursor(leftX - b.left, bandY + (bandH - b.h) / 2 - b.top);
   g->print(s);
+}
+
+// 左对齐绘制并按最大墨迹宽 UTF-8 整字截断（设备名防超长撞时钟）
+inline void textLFit(Arduino_GFX* g, const char* s, int maxW, int leftX, int bandY, int bandH, uint16_t color, int fontId) {
+  if (!s || s[0] == '\0' || maxW <= 0) return;
+  char buf[64];
+  int n = 0;
+  while (s[n] != '\0' && n < 63) { buf[n] = s[n]; n++; }
+  buf[n] = '\0';
+  g->setFont(fontPtr(fontId));
+  while (n > 0 && measureInk(g, buf).w > maxW) {
+    int cut = n - 1;
+    while (cut > 0 && (static_cast<uint8_t>(buf[cut]) & 0xC0) == 0x80) cut--;
+    buf[cut] = '\0';
+    n = cut;
+  }
+  if (buf[0] != '\0') textL(g, buf, leftX, bandY, bandH, color, fontId);
+}
+
+// 用指定字库量取字符串墨迹宽（不改变后续 textL/textR 各自设字库的绘制结果）
+inline int measureW(Arduino_GFX* g, const char* s, int fontId) {
+  g->setFont(fontPtr(fontId));
+  return measureInk(g, s).w;
 }
 
 inline void textR(Arduino_GFX* g, const char* s, int rightX, int bandY, int bandH, uint16_t color, int fontId) {
@@ -163,8 +187,12 @@ inline void drawD2Data(Arduino_GFX* g, D2Pal pal, D2Data d) {
   textC(g, d.tempText, 0, 52, 67, 11, pal.text, F_6X10);
   box(g, 53, 5, 1, 71, pal.track);
 
-  // 右区顶行：粉色 fnOS + 白色时钟（无中间信号格图标）
-  textL(g, "fnOS", 60, 4, 12, pal.pink, F_7X13B);
+  // 右区顶行：粉色实时设备名（推送 name）+ 白色时钟（无中间信号格图标）
+  int clockW = measureW(g, d.clockText, F_6X13B);
+  int clockLeft = clockW > 0 ? (156 - clockW + 1) : 157;
+  int maxNameW = clockLeft - 8 - 60;
+  if (maxNameW < 24) maxNameW = 24;
+  textLFit(g, d.nameText ? d.nameText : "--", maxNameW, 60, 4, 12, pal.pink, F_7X13B);
   textR(g, d.clockText, 156, 4, 12, pal.text, F_6X13B);
   box(g, 60, 18, 97, 1, pal.track);
 

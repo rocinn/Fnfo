@@ -41,7 +41,7 @@ SOURCES = [
 
 SKIP_FUNCS = {
     "fontPtr", "measureInk", "textL", "textR", "textC",
-    "divI", "minI", "maxI",
+    "divI", "minI", "maxI", "textLFit", "measureW",
 }
 
 FONT_KEY_MAP = {
@@ -265,6 +265,17 @@ function textL(g, s, leftX, bandY, bandH, color, fontId) {{
   g.print(s);
   g._textBoxes.push({{ left: cx + b.left, top: cy + b.top, right: cx + b.right, bottom: cy + b.top + b.h - 1, text: s }});
 }}
+function measureW(g, s, fontId) {{
+  g.setFontById(fontId);
+  return measureInk(g, s).w;
+}}
+function textLFit(g, s, maxW, leftX, bandY, bandH, color, fontId) {{
+  if (!s || maxW <= 0) return;
+  g.setFontById(fontId);
+  let chars = Array.from(String(s)).slice(0, 63);
+  while (chars.length > 0 && measureInk(g, chars.join('')).w > maxW) chars.pop();
+  if (chars.length) textL(g, chars.join(''), leftX, bandY, bandH, color, fontId);
+}}
 function textR(g, s, rightX, bandY, bandH, color, fontId) {{
   g.setFont(fontPtr(fontId));
   const b = measureInk(g, s);
@@ -358,9 +369,9 @@ public:
 #include "ui_d2_tv.h"
 int run_check(Arduino_GFX* g) {
   fnfo_d1_ui::D1Pal p1 = {0x0001, 0x0002, 0x0003, 0x0004, 0xFFFF, 0x2222};
-  fnfo_d1_ui::D1Data d1 = {"192.168.1.6", "22:36", "45°C", "3.2M", "480K", "23%", "41%", 23, 41};
+  fnfo_d1_ui::D1Data d1 = {"192.168.1.6", "22:36", "45°C", "3.2M", "480K", "23%", "41%", 23, 41, "my-nas"};
   fnfo_d2_ui::D2Pal p2 = {0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0xFFFF, 0x2222};
-  fnfo_d2_ui::D2Data d2 = {"192.168.1.6", "22:36", "45°C", "23%", "41%", 23, 41};
+  fnfo_d2_ui::D2Data d2 = {"192.168.1.6", "22:36", "45°C", "23%", "41%", 23, 41, "my-nas"};
   for (int i = 0; i < 11; i++) {
     d1.cpu = i * 10; d1.mem = 100 - i * 10;
     d2.cpu = i * 10; d2.mem = 100 - i * 10;

@@ -176,6 +176,7 @@ export function renderEvaPixels({ theme = 'classic', state }) {
     clockText: state.clock || '22:36',
     cpu: Math.round(state.cpu ?? 23),
     mem: Math.round(state.mem ?? 41),
+    nameText: state.name === undefined || state.name === null ? '--' : String(state.name),
   };
   runEvaScene(g, pal, d);
   const overlaps = findTextOverlaps(g._textBoxes);

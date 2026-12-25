@@ -50,6 +50,7 @@ struct EvaData {
   const char* clockText;
   int cpu;   // 0..100
   int mem;   // 0..100
+  const char* nameText;   // 实时设备名（推送 name 字段），顶栏左侧替代写死的 fnOS
 };
 
 struct EvaInk {
@@ -130,6 +131,29 @@ inline void textC(Arduino_GFX* g, const char* s, int x0, int w, int y0, int h, u
   g->print(s);
 }
 
+// 左对齐绘制并按最大墨迹宽 UTF-8 整字截断（设备名防超长撞时钟）
+inline void textLFit(Arduino_GFX* g, const char* s, int maxW, int leftX, int bandY, int bandH, uint16_t color, int fontId) {
+  if (!s || s[0] == '\0' || maxW <= 0) return;
+  char buf[64];
+  int n = 0;
+  while (s[n] != '\0' && n < 63) { buf[n] = s[n]; n++; }
+  buf[n] = '\0';
+  g->setFont(fontPtr(fontId));
+  while (n > 0 && measureInk(g, buf).w > maxW) {
+    int cut = n - 1;
+    while (cut > 0 && (static_cast<uint8_t>(buf[cut]) & 0xC0) == 0x80) cut--;
+    buf[cut] = '\0';
+    n = cut;
+  }
+  if (buf[0] != '\0') textL(g, buf, leftX, bandY, bandH, color, fontId);
+}
+
+// 用指定字库量取字符串墨迹宽（不改变后续 textL/textR 各自设字库的绘制结果）
+inline int measureW(Arduino_GFX* g, const char* s, int fontId) {
+  g->setFont(fontPtr(fontId));
+  return measureInk(g, s).w;
+}
+
 inline uint16_t col565(int r, int g, int b) {
   return (uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3));
 }
@@ -150,10 +174,14 @@ inline void box(Arduino_GFX* g, int x, int y, int w, int h, int c) {
 inline void drawEvaData(Arduino_GFX* g, EvaPal pal, EvaData d) {
   box(g, 0, 0, 160, 80, pal.bg);
 
-  // 顶栏：紫罗兰底 + 左侧翠绿识别条 + 白字 fnOS / 时钟
+  // 顶栏：紫罗兰底 + 左侧翠绿识别条 + 实时设备名（推送 name）/ 时钟
   box(g, 0, 0, 160, 15, pal.purple);
   box(g, 0, 0, 3, 15, pal.lime);
-  textL(g, "fnOS", 6, 0, 15, pal.text, F_7X13B);
+  int clockW = measureW(g, d.clockText, F_6X13B);
+  int clockLeft = clockW > 0 ? (154 - clockW + 1) : 155;
+  int maxNameW = clockLeft - 8 - 6;
+  if (maxNameW < 24) maxNameW = 24;
+  textLFit(g, d.nameText ? d.nameText : "--", maxNameW, 6, 0, 15, pal.text, F_7X13B);
   textR(g, d.clockText, 154, 0, 15, pal.text, F_6X13B);
 
   // 左列 CPU（翠绿分段能量条，末两段高负载区用暖橙提醒）

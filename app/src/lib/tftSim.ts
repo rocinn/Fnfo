@@ -772,10 +772,16 @@ function drawEvaData(c: TftCanvas, st: SimState): void {
 
   c.fillRect(0, 0, 160, 15, COL_EVA_PURPLE)
   c.fillRect(0, 0, 3, 15, COL_EVA_LIME)
-  c.setFont('u8g2_font_7x13B_tf')
-  printInkLeft(c, 'fnOS', 6, 0, 15, COL_EVA_TEXT)
+  const evaClock = formatClock(st.tsSec)
   c.setFont('u8g2_font_6x13B_tf')
-  printInkRight(c, formatClock(st.tsSec), 154, 0, 15, COL_EVA_TEXT)
+  const evaClockW = evaClock ? measureInk(c, evaClock).w : 0
+  const evaClockLeft = evaClockW > 0 ? 154 - evaClockW + 1 : 155
+  let maxEvaNameW = evaClockLeft - 8 - 6
+  if (maxEvaNameW < 24) maxEvaNameW = 24
+  c.setFont('u8g2_font_7x13B_tf')
+  printInkLeft(c, fitInkW(c, st.devName, maxEvaNameW), 6, 0, 15, COL_EVA_TEXT)
+  c.setFont('u8g2_font_6x13B_tf')
+  printInkRight(c, evaClock, 154, 0, 15, COL_EVA_TEXT)
 
   c.setFont('u8g2_font_6x10_tf')
   printInkLeft(c, 'CPU', 5, 17, 11, COL_EVA_LIME)
@@ -864,10 +870,16 @@ function drawD1Data(c: TftCanvas, st: SimState): void {
   c.fillRect(0, 0, 160, 80, COL_D1_BG)
   d1InnerFrame(c, COL_D1_CYAN)
 
-  c.setFont('u8g2_font_7x13B_tf')
-  printInkLeft(c, 'fnOS', 10, 4, 11, COL_D1_TEXT)
+  const d1Clock = formatClock(st.tsSec)
   c.setFont('u8g2_font_6x13B_tf')
-  printInkRight(c, formatClock(st.tsSec), 150, 4, 11, COL_D1_TEXT)
+  const d1ClockW = d1Clock ? measureInk(c, d1Clock).w : 0
+  const d1ClockLeft = d1ClockW > 0 ? 150 - d1ClockW + 1 : 151
+  let maxD1NameW = d1ClockLeft - 8 - 10
+  if (maxD1NameW < 24) maxD1NameW = 24
+  c.setFont('u8g2_font_7x13B_tf')
+  printInkLeft(c, fitInkW(c, st.devName, maxD1NameW), 10, 4, 11, COL_D1_TEXT)
+  c.setFont('u8g2_font_6x13B_tf')
+  printInkRight(c, d1Clock, 150, 4, 11, COL_D1_TEXT)
   c.fillRect(10, 17, 140, 1, COL_D1_DIM)
   c.fillRect(10, 17, 24, 1, COL_D1_CYAN)
 
@@ -927,10 +939,16 @@ function drawD2Data(c: TftCanvas, st: SimState): void {
   printInkCenter(c, tempText, 0, 52, 67, 11, COL_D2_TEXT)
   c.fillRect(53, 5, 1, 71, COL_D2_TRACK)
 
-  c.setFont('u8g2_font_7x13B_tf')
-  printInkLeft(c, 'fnOS', 60, 4, 12, COL_D2_PINK)
+  const d2Clock = formatClock(st.tsSec)
   c.setFont('u8g2_font_6x13B_tf')
-  printInkRight(c, formatClock(st.tsSec), 156, 4, 12, COL_D2_TEXT)
+  const d2ClockW = d2Clock ? measureInk(c, d2Clock).w : 0
+  const d2ClockLeft = d2ClockW > 0 ? 156 - d2ClockW + 1 : 157
+  let maxD2NameW = d2ClockLeft - 8 - 60
+  if (maxD2NameW < 24) maxD2NameW = 24
+  c.setFont('u8g2_font_7x13B_tf')
+  printInkLeft(c, fitInkW(c, st.devName, maxD2NameW), 60, 4, 12, COL_D2_PINK)
+  c.setFont('u8g2_font_6x13B_tf')
+  printInkRight(c, d2Clock, 156, 4, 12, COL_D2_TEXT)
   c.fillRect(60, 18, 97, 1, COL_D2_TRACK)
 
   c.setFont('u8g2_font_10x20_tf')

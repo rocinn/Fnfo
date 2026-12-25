@@ -23,7 +23,7 @@ HEADER_MIRRORS = [
 ]
 OUT_JS = ROOT / "screen-scenes.js"
 
-SKIP_FUNCS = {"fontPtr", "measureInk", "ipFontFor", "textL", "textR", "textC", "divI"}
+SKIP_FUNCS = {"fontPtr", "measureInk", "ipFontFor", "textL", "textR", "textC", "divI", "textLFit", "measureW"}
 
 FONT_KEY_MAP = {
     "F_5X8": "u8g2_font_5x8_tf",
@@ -149,6 +149,18 @@ export function ipFontFor(g, s) {{
   return b.w <= 70 ? F_6X13B : F_5X8;
 }}
 
+function measureW(g, s, fontId) {{
+  g.setFontById(fontId);
+  return measureInk(g, s).w;
+}}
+function textLFit(g, s, maxW, leftX, bandY, bandH, color, fontId) {{
+  if (!s || maxW <= 0) return;
+  g.setFontById(fontId);
+  let chars = Array.from(String(s)).slice(0, 63);
+  while (chars.length > 0 && measureInk(g, chars.join('')).w > maxW) chars.pop();
+  if (chars.length) textL(g, chars.join(''), leftX, bandY, bandH, color, fontId);
+}}
+
 export function textL(g, s, leftX, bandY, bandH, color, fontId) {{
   g.setFontById(fontId);
   const b = measureInk(g, s);
@@ -223,7 +235,7 @@ public:
 #include "ui_eva01_reference.h"
 int run_check(Arduino_GFX* g) {{
   fnfo_eva_ui::EvaPal pal = {{0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0xFFFF, 0x2222}};
-  fnfo_eva_ui::EvaData d = {{"23%", "41%", "192.168.1.6", "22:36", 23, 41}};
+  fnfo_eva_ui::EvaData d = {{"23%", "41%", "192.168.1.6", "22:36", 23, 41, "my-nas"}};
   for (int i = 0; i < 4; i++) {{
     d.cpu = i * 33;
     d.mem = 100 - i * 20;

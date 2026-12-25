@@ -80,16 +80,17 @@ let checkedD2 = 0;
 
 function compareD1(label, input, opts = {}) {
   const clock = expectedClock(input.ts);
+  const nameVal = input.name === undefined ? 'fnos' : input.name;
   const ref = renderD1Pixels({
     colors: input.__colors,
     state: {
-      ip: input.ip, cpu: input.cpu, mem: input.mem, cputemp: input.cputemp,
+      ip: input.ip, name: nameVal, cpu: input.cpu, mem: input.mem, cputemp: input.cputemp,
       rx: input.rx, tx: input.tx, clock,
     },
   });
   const got = sim.renderTftFrame(
     {
-      name: 'fnos', cputemp: 45, uptime: 3600, rx: 1234, tx: 5678, online: true,
+      name: nameVal, cputemp: 45, uptime: 3600, rx: 1234, tx: 5678, online: true,
       ...input, clock: undefined, uiType: 'd1', ts: input.ts,
     },
     opts.accentOverride,
@@ -109,8 +110,10 @@ function compareD1(label, input, opts = {}) {
   }
   const cpu = expectedPct(input.cpu);
   const mem = expectedPct(input.mem);
+  const nameBox = ref.textBoxes.find((b) => b.left === 10 && b.top < 18);
+  const nameShown = nameBox ? nameBox.text : null;
   const wantTexts = [
-    'fnOS', ...(clock ? [clock] : []), input.ip, 'CPU', `${cpu}%`, 'MEM', `${mem}%`,
+    ...(nameShown ? [nameShown] : []), ...(clock ? [clock] : []), input.ip, 'CPU', `${cpu}%`, 'MEM', `${mem}%`,
     expectedTempText(input.cputemp), refFmtRate(input.rx), refFmtRate(input.tx),
   ];
   assert(
@@ -123,15 +126,16 @@ function compareD1(label, input, opts = {}) {
 
 function compareD2(label, input, opts = {}) {
   const clock = expectedClock(input.ts);
+  const nameVal = input.name === undefined ? 'fnos' : input.name;
   const ref = renderD2Pixels({
     colors: input.__colors,
     state: {
-      ip: input.ip, cpu: input.cpu, mem: input.mem, cputemp: input.cputemp, clock,
+      ip: input.ip, name: nameVal, cpu: input.cpu, mem: input.mem, cputemp: input.cputemp, clock,
     },
   });
   const got = sim.renderTftFrame(
     {
-      name: 'fnos', cputemp: 45, uptime: 3600, rx: 1234, tx: 5678, online: true,
+      name: nameVal, cputemp: 45, uptime: 3600, rx: 1234, tx: 5678, online: true,
       ...input, uiType: 'd2', ts: input.ts,
     },
     opts.accentOverride,
@@ -150,8 +154,10 @@ function compareD2(label, input, opts = {}) {
   }
   const cpu = expectedPct(input.cpu);
   const mem = expectedPct(input.mem);
+  const nameBox = ref.textBoxes.find((b) => b.left === 60 && b.top < 18);
+  const nameShown = nameBox ? nameBox.text : null;
   const wantTexts = [
-    'CPU', 'MEM', expectedTempText(input.cputemp), 'fnOS',
+    'CPU', 'MEM', expectedTempText(input.cputemp), ...(nameShown ? [nameShown] : []),
     ...(clock ? [clock] : []), `${cpu}%`, `${mem}%`, input.ip,
   ];
   assert(
@@ -194,9 +200,9 @@ assert(refFormatClock(52560) === expectedClock(52560) && refFormatClock(0) === '
   let pinkCount = 0;
   for (const v of got) if (v === pink565) pinkCount++;
   assert(pinkCount === 0, `D1 默认配色画面仍残留 ${pinkCount} 个粉色像素（应为 0）`);
-  // 剩余文字对齐契约：fnOS 左缘 x=10，时钟右缘 x=150，温度左缘 x=10
+  // 剩余文字对齐契约：设备名（默认 fnos）左缘 x=10，时钟右缘 x=150，温度左缘 x=10
   const boxOf = (t) => ref.textBoxes.find((b) => b.text === t);
-  assert(boxOf('fnOS').left === 10, 'D1 fnOS 未左对齐到 x=10');
+  assert(boxOf('fnos').left === 10, 'D1 设备名未左对齐到 x=10');
   assert(boxOf(expectedClock(BASE.ts)).right === 150, 'D1 时钟右缘未对齐 x=150');
   assert(boxOf('45°C').left === 10, 'D1 温度未左对齐到 x=10');
   assert(!('pink' in sim.UI_COLOR_DEFAULTS.d1), 'D1 pink 空色槽应已移除');
@@ -279,7 +285,7 @@ for (const [ip, wantLarge] of [
   const pink565 = hexToRgb565(D2_DEFAULTS.pink);
   const track565 = hexToRgb565(D2_DEFAULTS.track);
   const panel565 = hexToRgb565(D2_DEFAULTS.panel);
-  // 原信号格所在矩形 x=96..115, y=4..14（fnOS 右缘 ≤86、时钟左缘 ≥127 之间）必须全部为纯背景
+  // 原信号格所在矩形 x=96..115, y=4..14（默认短设备名 fnos 右缘 ≤86、时钟左缘 ≥127 之间）必须全部为纯背景
   for (let y = 4; y <= 14; y++) {
     for (let x = 96; x <= 115; x++) {
       assert(got[y * 160 + x] === bg565, `D2 顶栏信号格未去干净 (${x},${y})`);
@@ -291,6 +297,27 @@ for (const [ip, wantLarge] of [
   assert(tbox.left === 14 && tbox.right === 36, `D2 温度应居中于左区 x=14..36，实际 ${tbox.left}..${tbox.right}`);
   assert(got[70 * 160 + 59] === pink565 && got[70 * 160 + 155] === panel565, 'D2 IP 卡左页签或底色错误（页签应保留）');
   assert(got[10 * 160 + 53] === track565, 'D2 左右分区竖分隔线缺失');
+}
+
+// 实时设备名契约（界面 6 / 7）：顶栏显示推送 name 而非写死 fnOS，超长截断不撞时钟，像素随 name 改变
+{
+  const baseIn = { ...BASE, ts: 52560 };
+  for (const [fn, leftX, clockRight] of [
+    [(inp, o) => compareD1('D1 设备名', inp, o), 10, 150],
+    [(inp, o) => compareD2('D2 设备名', inp, o), 60, 156],
+  ]) {
+    const refFnos = fn({ ...baseIn, name: 'fnOS' }, {});
+    for (const name of ['my-nas', 'fnos', 'pc-01', 'a-very-long-hostname-for-nas-device.example', null]) {
+      const { got, ref } = fn({ ...baseIn, name }, {});
+      if (ref.texts.includes('fnOS')) throw new Error(`name=${name} 时屏幕仍出现写死的 fnOS`);
+      const nameBox = ref.textBoxes.find((b) => b.left === leftX && b.top < 18);
+      const clockBox = ref.textBoxes.find((b) => b.right === clockRight && b.top < 18);
+      assert(nameBox && clockBox, '顶栏缺少设备名或时钟文本框');
+      assert(nameBox.right + 8 < clockBox.left, `设备名与时钟间隙不足: ${nameBox.right} vs ${clockBox.left}`);
+      if (typeof name === 'string') { assert(name.startsWith(nameBox.text) && nameBox.text.length >= Math.min(name.length, 8), `设备名显示不符: ${nameBox.text} 应非空截断自 ${name}`); if (!name.startsWith('a-very')) assert(nameBox.text === name, `设备名应完整显示: ${nameBox.text} != ${name}`); }
+      assert(diffCount(got, refFnos.got).n > 0, `name=${name} 画面未随设备名改变`);
+    }
+  }
 }
 
 // ---------- 配色覆盖、非法回默认、防跨帧残留与 accentOverride 隔离 ----------

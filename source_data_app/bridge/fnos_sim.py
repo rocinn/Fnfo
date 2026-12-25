@@ -17,7 +17,9 @@ fnOS 模拟器 —— 在电脑上模拟 NAS 串口推送，测试 ESP32 OLED �
 Ctrl+C 停止后，屏幕应在 3 秒内显示"NAS离线，重连中..."（超时逻辑验证）。
 """
 
-import json, random, sys, time
+import json, random, socket, sys, time
+
+DEVICE_NAME = (socket.gethostname() or "NAS").strip()[:20] or "NAS"   # 模拟推送实时本机主机名
 
 import serial
 from serial.tools import list_ports
@@ -90,7 +92,7 @@ def main():
                 cpu=st["cpu"], mem=st["mem"], cputemp=st["temp"],
                 uptime=st["up"], rx=int(st["rx"]), tx=int(st["tx"]),
                 ts=int(time.time()), online=True, uiType=ui_type,
-                name="fnos", colors=colors,
+                name=DEVICE_NAME, colors=colors,
             ), separators=(",", ":"))
             try:
                 ser.write((line + "\n").encode())

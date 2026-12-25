@@ -72,8 +72,9 @@ function referenceFrame(input, baseTheme = 'classic') {
     clockText: expectedClock(input.ts),
     cpu,
     mem,
+    nameText: input.name === undefined || input.name === null ? '--' : String(input.name),
   });
-  return { pixels: g.buf, overlaps: findTextOverlaps(g._textBoxes), missing: [...g.missingChars], pal, hex: base, texts: g._textBoxes.map(b => b.text) };
+  return { pixels: g.buf, overlaps: findTextOverlaps(g._textBoxes), missing: [...g.missingChars], pal, hex: base, texts: g._textBoxes.map(b => b.text), textBoxes: g._textBoxes };
 }
 
 function diffCount(a, b) {
@@ -92,7 +93,7 @@ let checked = 0;
 function compare(label, input, opts = {}) {
   const ref = referenceFrame(input, opts.baseTheme || 'classic');
   const got = sim.renderTftFrame(
-    { cputemp: 45, uptime: 3600, rx: 1234, tx: 5678, online: true, ...input, uiType: 'eva' },
+    { cputemp: 45, uptime: 3600, rx: 1234, tx: 5678, online: true, name: '--', ...input, uiType: 'eva' },
     opts.accentOverride,
     input.__colors
   );
@@ -114,9 +115,9 @@ const THRESHOLD_VALS = [0, 4, 5, 12, 13, 20, 21, 29, 30, 37, 38, 45, 46, 54, 55,
 const IPS = ['192.168.1.6', '192.168.100.200', '--', '10.0.0.1', '255.255.255.255', '172.16.1.2'];
 const CLOCK_TS = [0, 1789830666, 1799819999, 1799820001]; // ts=0 空时钟 + UTC+8 常规/跨日边界
 
-// 0. 文案精简契约：去掉 SYS 与 SYNC OK（顶栏只留 fnOS + 时钟，底栏只留 IP + 指示块）
+// 0. 文案精简契约：去掉 SYS 与 SYNC OK（顶栏只留设备名 + 时钟，底栏只留 IP + 指示块）
 for (const ip of ['192.168.1.6', '255.255.255.255']) {
-  const input = { cpu: 23, mem: 41, ip, ts: CLOCK_TS[1] };
+  const input = { cpu: 23, mem: 41, ip, ts: CLOCK_TS[1], name: 'fnOS' };
   const { got, ref } = compare(`去掉 SYS / SYNC OK 契约 ip=${ip}`, input);
   const wantTexts = ['fnOS', expectedClock(input.ts), 'CPU', '23%', '内存', '41%', ip];
   if (JSON.stringify(ref.texts) !== JSON.stringify(wantTexts)) {
@@ -133,6 +134,25 @@ for (const ip of ['192.168.1.6', '255.255.255.255']) {
   };
   checkSolid(46, 2, 106, 13, ref.pal.purple, '顶栏中段（原 SYS 区域）');
   checkSolid(110, 66, 158, 79, ref.pal.panel, '底栏右段（原 SYNC OK 区域）');
+}
+
+// 0b. 实时设备名契约：显示推送 name 而非写死 fnOS；超长截断且与时钟留 ≥8px；name 变化改变像素
+{
+  const baseIn = { cpu: 23, mem: 41, ip: '192.168.1.6', ts: CLOCK_TS[1] };
+  const fixed = compare('设备名写死 fnOS 基准', { ...baseIn, name: 'fnOS' });
+  for (const name of ['my-nas', 'fnos', 'home-server-01', 'this-is-a-very-long-nas-hostname.example', '--', null]) {
+    const { got, ref } = compare(`设备名实时显示 name=${JSON.stringify(name)}`, { ...baseIn, name });
+    const nameBox = ref.textBoxes.find((b) => b.left === 6 && b.top < 15);
+    const clockBox = ref.textBoxes.find((b) => b.right === 154 && b.top < 15);
+    if (!nameBox || !clockBox) throw new Error(`顶栏缺少设备名或时钟文本框: ${JSON.stringify(ref.textBoxes)}`);
+    if (nameBox.right + 8 >= clockBox.left) throw new Error(`设备名与时钟间隙不足 8px: name.right=${nameBox.right} clock.left=${clockBox.left}`);
+    if (typeof name === 'string' && !name.startsWith('this-is')) {
+      if (ref.texts[0] !== name) throw new Error(`设备名未按推送显示: got=${ref.texts[0]} want=${name}`);
+    }
+    if (name !== 'fnOS' && diffCount(got, fixed.got).n === 0) {
+      throw new Error(`name=${name} 与写死 fnOS 画面无差异（疑似未生效）`);
+    }
+  }
 }
 
 THRESHOLD_VALS.forEach((v, i) => {

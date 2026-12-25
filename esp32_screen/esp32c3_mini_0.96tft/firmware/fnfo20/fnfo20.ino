@@ -40,6 +40,8 @@
  * 2.3.10 界面：新增 d1（界面 6，D1 内嵌小电视「蓝青复古电视 OSD」uiType="d1"）与 d2（界面 7，
  *   D2 外伸小电视「品牌粉信号电平台」uiType="d2"），直接调用共享规范头文件 ui_d1_tv.h / ui_d2_tv.h
  *   （与 d_tv_preview 同源生成），d1 支持 6 槽、d2 支持 7 槽 DIY 配色；旧固件收到 d1/d2 回退 card
+ * 2.3.11 界面：eva（5）/ d1（6）/ d2（7）顶栏左侧写死的 fnOS 改为实时设备名（推送 name 字段 devName），
+ *   超宽按 7x13B 墨迹自动整字截断并与右侧时钟保留 ≥8px 间隙（dash 4 本就用 devName）
  *
  * 2.1 数据通道（相对 2.0 移除全部 Wi-Fi/配网逻辑）：
  *   - 串口（第 1 通道，默认）：每行一条 JSON，115200，插上 USB 即始终可用
@@ -105,7 +107,7 @@
 #include <freertos/semphr.h>
 
 // ---- 配置宏（按需修改后重新烧录）----
-#define FNFO_FW_VERSION   "2.3.10"
+#define FNFO_FW_VERSION   "2.3.11"
 // dash 布局顶栏时钟时区偏移（秒）：推送 ts 为 UTC Unix 时间戳，默认东八区 UTC+8
 #define FNFO_UTC_OFFSET_SEC (8L * 3600L)
 // BLE 广播名前缀（≤29 字符约束见 protocomm_ble.h MAX_BLE_DEVNAME_LEN）：运行期拼接
@@ -926,7 +928,7 @@ void drawEvaData() {
   }
   fnfo_eva_ui::EvaData d = {
     cpuS.c_str(), memS.c_str(), ip.c_str(), clockBuf,
-    (int)(cpuVal + 0.5f), (int)(memVal + 0.5f)
+    (int)(cpuVal + 0.5f), (int)(memVal + 0.5f), devName.c_str()
   };
   fnfo_eva_ui::drawEvaData(canvas, pal, d);
 }
@@ -948,7 +950,7 @@ void drawD1Data() {
   String rxText = fmtRate(rxBps), txText = fmtRate(txBps);
   fnfo_d1_ui::D1Data d = {
     ip.c_str(), clockBuf, tempText.c_str(), rxText.c_str(), txText.c_str(),
-    cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f)
+    cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f), devName.c_str()
   };
   fnfo_d1_ui::drawD1Data(canvas, pal, d);
 }
@@ -968,7 +970,7 @@ void drawD2Data() {
   String tempText = hasTemp ? String((int)(cpuTemp + 0.5f)) + "°C" : String("--");
   fnfo_d2_ui::D2Data d = {
     ip.c_str(), clockBuf, tempText.c_str(),
-    cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f)
+    cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f), devName.c_str()
   };
   fnfo_d2_ui::drawD2Data(canvas, pal, d);
 }
