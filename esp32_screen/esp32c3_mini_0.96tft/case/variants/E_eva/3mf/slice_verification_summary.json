@@ -2,11 +2,11 @@
   "bambu_cli_version": "02.09.02.65",
   "printer_preset": "Bambu Lab P1S 0.4 nozzle",
   "process_preset": "0.20mm Standard @BBL X1C (0.2mm 层高, PLA, 开启擦拭塔)",
-  "design": "E 纯配色平板 stl-v1.5.0（上盖去除前上角二级加固角块，前面板及 ams_parts STL 不变）",
+  "design": "E 纯配色平板 stl-v1.5.1（前面板色块加宽、橙三角加大重排；上盖延续 stl-v1.5.0 去除前上角二级加固）",
   "configs": {
     "front_4color": {
       "filename": "E_eva_front_4color.3mf",
-      "size_kb": 147.7,
+      "size_kb": 141.6,
       "palette": [
         "#9659E3",
         "#18C96B",
@@ -28,26 +28,26 @@
         {
           "filament_id": "GFA00",
           "id": 1,
-          "main_used_g": 3.7327215671539307,
-          "total_used_g": 5.3839898109436035
+          "main_used_g": 3.720424175262451,
+          "total_used_g": 5.371692657470703
         },
         {
           "filament_id": "GFA00",
           "id": 2,
-          "main_used_g": 0.029959026724100113,
-          "total_used_g": 0.8256037831306458
+          "main_used_g": 0.038687072694301605,
+          "total_used_g": 0.8343318104743958
         },
         {
           "filament_id": "GFA00",
           "id": 3,
-          "main_used_g": 0.02942041866481304,
-          "total_used_g": 0.6902452111244202
+          "main_used_g": 0.03758443146944046,
+          "total_used_g": 0.6984091997146606
         },
         {
           "filament_id": "GFA00",
           "id": 4,
-          "main_used_g": 0.003360329894348979,
-          "total_used_g": 0.40118271112442017
+          "main_used_g": 0.011067952960729599,
+          "total_used_g": 0.40889033675193787
         }
       ],
       "filament_changes": 6,
@@ -61,7 +61,7 @@
     },
     "fullset_4slot": {
       "filename": "E_eva_fullset_4slot.3mf",
-      "size_kb": 285.7,
+      "size_kb": 267.3,
       "palette": [
         "#9659E3",
         "#18C96B",
@@ -99,26 +99,26 @@
         {
           "filament_id": "GFA00",
           "id": 1,
-          "main_used_g": 3.637559652328491,
-          "total_used_g": 8.458439826965332
+          "main_used_g": 3.6252615451812744,
+          "total_used_g": 8.446141242980957
         },
         {
           "filament_id": "GFA00",
           "id": 2,
-          "main_used_g": 0.029959026724100113,
-          "total_used_g": 0.8256037831306458
+          "main_used_g": 0.038687072694301605,
+          "total_used_g": 0.8343318104743958
         },
         {
           "filament_id": "GFA00",
           "id": 3,
-          "main_used_g": 0.003360329894348979,
-          "total_used_g": 0.40118271112442017
+          "main_used_g": 0.011067952960729599,
+          "total_used_g": 0.40889033675193787
         },
         {
           "filament_id": "GFA00",
           "id": 4,
-          "main_used_g": 18.894153594970703,
-          "total_used_g": 22.621990203857422
+          "main_used_g": 18.902318954467773,
+          "total_used_g": 22.63015365600586
         }
       ],
       "filament_changes": 22,
@@ -132,7 +132,7 @@
     },
     "fullset_5color": {
       "filename": "E_eva_fullset_5color.3mf",
-      "size_kb": 285.9,
+      "size_kb": 267.5,
       "palette": [
         "#9659E3",
         "#18C96B",
@@ -171,26 +171,26 @@
         {
           "filament_id": "GFA00",
           "id": 1,
-          "main_used_g": 3.637559652328491,
-          "total_used_g": 8.705305099487305
+          "main_used_g": 3.6252615451812744,
+          "total_used_g": 8.693007469177246
         },
         {
           "filament_id": "GFA00",
           "id": 2,
-          "main_used_g": 0.029959026724100113,
-          "total_used_g": 0.8304970860481262
+          "main_used_g": 0.038687072694301605,
+          "total_used_g": 0.8392251133918762
         },
         {
           "filament_id": "GFA00",
           "id": 3,
-          "main_used_g": 0.02942041866481304,
-          "total_used_g": 0.8299584984779358
+          "main_used_g": 0.03758443146944046,
+          "total_used_g": 0.8381224870681763
         },
         {
           "filament_id": "GFA00",
           "id": 4,
-          "main_used_g": 0.003360329894348979,
-          "total_used_g": 0.4036293625831604
+          "main_used_g": 0.011067952960729599,
+          "total_used_g": 0.4113369584083557
         },
         {
           "filament_id": "GFA00",

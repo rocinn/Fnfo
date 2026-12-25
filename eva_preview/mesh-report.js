@@ -16,17 +16,17 @@ export const MESH_REPORT = {
     {
       "name": "网格封闭流形 · trim",
       "pass": true,
-      "detail": "112 面，非流形边 0，包络 [2.6, 8.6, -0.4] ~ [37.4, 34.2, 0.0]"
+      "detail": "112 面，非流形边 0，包络 [2.1, 8.6, -0.4] ~ [37.9, 34.2, 0.0]"
     },
     {
       "name": "网格封闭流形 · core",
       "pass": true,
-      "detail": "56 面，非流形边 0，包络 [2.6, 16.2, -0.4] ~ [37.4, 26.6, 0.0]"
+      "detail": "56 面，非流形边 0，包络 [2.1, 16.2, -0.4] ~ [37.9, 26.6, 0.0]"
     },
     {
       "name": "网格封闭流形 · signal",
       "pass": true,
-      "detail": "16 面，非流形边 0，包络 [7.8, 10.0, -0.4] ~ [32.2, 34.0, 0.0]"
+      "detail": "16 面，非流形边 0，包络 [8.781, 10.0, -0.4] ~ [31.219, 34.0, 0.0]"
     },
     {
       "name": "整体外廓保持 A 的 40×42（无越界造型）",
@@ -36,7 +36,7 @@ export const MESH_REPORT = {
     {
       "name": "四色分件体积守恒（互不重叠/无遗漏）",
       "pass": true,
-      "detail": "一体件 4197.045 mm³ vs 四件和 4197.045 mm³，相对差 0.00000%"
+      "detail": "一体件 4193.190 mm³ vs 四件和 4193.190 mm³，相对差 0.00000%"
     },
     {
       "name": "正面纯平齐平（无独角/肩甲/面甲浮雕）",
@@ -97,7 +97,7 @@ export const MESH_REPORT = {
   "meshes": {
     "all": {
       "triangles": 7548,
-      "volumeMm3": 4197.04,
+      "volumeMm3": 4193.19,
       "bboxMin": [
         0.0,
         0.0,
@@ -113,7 +113,7 @@ export const MESH_REPORT = {
     },
     "body": {
       "triangles": 7332,
-      "volumeMm3": 4144.61,
+      "volumeMm3": 4120.48,
       "bboxMin": [
         0.0,
         0.0,
@@ -129,14 +129,14 @@ export const MESH_REPORT = {
     },
     "trim": {
       "triangles": 112,
-      "volumeMm3": 25.0,
+      "volumeMm3": 32.17,
       "bboxMin": [
-        2.6,
+        2.1,
         8.6,
         -0.4
       ],
       "bboxMax": [
-        37.4,
+        37.9,
         34.2,
         0.0
       ],
@@ -145,14 +145,14 @@ export const MESH_REPORT = {
     },
     "core": {
       "triangles": 56,
-      "volumeMm3": 24.45,
+      "volumeMm3": 31.1,
       "bboxMin": [
-        2.6,
+        2.1,
         16.2,
         -0.4
       ],
       "bboxMax": [
-        37.4,
+        37.9,
         26.6,
         0.0
       ],
@@ -161,14 +161,14 @@ export const MESH_REPORT = {
     },
     "signal": {
       "triangles": 16,
-      "volumeMm3": 2.99,
+      "volumeMm3": 9.44,
       "bboxMin": [
-        7.8,
+        8.781,
         10.0,
         -0.4
       ],
       "bboxMax": [
-        32.2,
+        31.219,
         34.0,
         0.0
       ],

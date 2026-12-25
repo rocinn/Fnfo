@@ -104,9 +104,9 @@ module panel_blank() {
 // 紫罗兰主面板在相邻色块外框之间始终保有 >= 1.2mm 连续紫桥，连通不断开。
 
 module green_outer_left_2d() {
-    // 四块翠绿角块（左右两列，上下各两块；外框 3.8×6.4，嵌件 3.0×5.6）
+    // 四块翠绿角块加宽（左右两列，上下各两块；外框 4.6×6.4，嵌件 3.8×5.6）
     for (y0 = [8.2, 28.2])
-        translate([2.2, y0]) polygon(chamfer_pts(0, 0, 3.8, 6.4, 1.0));
+        translate([1.7, y0]) polygon(chamfer_pts(0, 0, 4.6, 6.4, 1.0));
 }
 
 module green_outer_2d() {
@@ -114,13 +114,15 @@ module green_outer_2d() {
 }
 
 module grey_outer_2d() {
-    // 左右两条浅灰侧条（外框 3.8×11.2，嵌件 3.0×10.4）
+    // 左右两条浅灰侧条同步加宽（外框 4.6×11.2，嵌件 3.8×10.4）
     symmetric_x()
-        translate([2.2, 15.8]) polygon(chamfer_pts(0, 0, 3.8, 11.2, 0.8));
+        translate([1.7, 15.8]) polygon(chamfer_pts(0, 0, 4.6, 11.2, 0.8));
 }
 
-orange_1_outer_pts = [[28.4, 34.4], [32.6, 34.4], [32.6, 30.4]]; // 右上：直角靠外右上，斜边朝左下视窗角
-orange_2_outer_pts = center_sym(orange_1_outer_pts);                 // 左下：点对称镜像，斜边朝右上视窗角
+// 正视图左上（局部高 x 侧）暖橙三角（上下翻转版）：长底边（斜边）在外侧水平，顶角朝下指向屏幕顶边并留间距；
+// 外框长底边 y=34.4（与上排翠绿外框顶齐平），底宽 8.8mm、高 4.4mm，顶角 y=30.0（距视窗顶边 29.05 留 0.95mm 紫桥）。
+orange_1_outer_pts = [[23.4, 34.4], [32.2, 34.4], [27.7, 30.0]];
+orange_2_outer_pts = center_sym(orange_1_outer_pts);                 // 正视图右下：关于视窗中心 (20,22) 点对称，长底边在下、顶角朝屏幕底边
 
 module orange_outer_2d() {
     polygon(orange_1_outer_pts);

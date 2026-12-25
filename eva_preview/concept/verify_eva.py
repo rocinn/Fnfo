@@ -282,8 +282,8 @@ def main() -> int:
             if not inside_vote(meshes["body"], float(cx) + 1e-5, float(cy) + 1e-5, 0.2):
                 unsupported += 1
 
-    # 代表性沟槽点（左灰外框 x=2.2..6.0 内缩 0.4 → 嵌件左边 x=2.6，沟槽中心 x≈2.4，y=21.4）：z=-0.2 空、z=+0.2 实
-    groove_pts = [(2.4, 21.4), (5.8, 21.4), (34.2, 21.4), (37.6, 21.4), (4.1, 28.4), (4.1, 14.4)]
+    # 代表性沟槽点（左灰外框 x=1.7..6.3 内缩 0.4 → 嵌件左边 x=2.1，沟槽中心 x≈1.9，y=21.4）：z=-0.2 空、z=+0.2 实
+    groove_pts = [(1.9, 21.4), (6.1, 21.4), (33.9, 21.4), (38.1, 21.4), (4.0, 28.4), (4.0, 14.4)]
     groove_ok = all(
         (not inside_vote(meshes["all"], gx, gy, -0.2)) and inside_vote(meshes["all"], gx, gy, 0.2)
         for gx, gy in groove_pts
