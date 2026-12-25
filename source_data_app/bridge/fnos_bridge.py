@@ -16,7 +16,8 @@ fnOS -> ESP32 OLED 桥接脚本（USB 串口版 / 本机数据直读版）
 UI_TYPE 决定 ESP32 的数据显示界面：default（缺省，经典三段式，IP 大字居中）/
 card（分区卡片式，蓝顶 IP + CPU/内存分区 + 深色页脚）/
 bars（进度条卡片：CPU/内存进度条 + 温度/网速 + 设备名页脚）/
-dash（深色仪表盘：设备名 + 时钟 + 双进度条 + 网速/IP，无「在线」字样）；
+dash（深色仪表盘：设备名 + 时钟 + 双进度条 + 网速/IP，无「在线」字样）/
+eva（E 型号唯一参考数据屏，需 fnfo20 2.3.9+ 固件，旧固件回退 card）；
 非法值按 default 处理。
 配合 systemd 常驻见方案文档。
 """
@@ -24,7 +25,7 @@ dash（深色仪表盘：设备名 + 时钟 + 双进度条 + 网速/IP，无「�
 import json, os, re, socket, time
 import serial
 
-UI_TYPES  = ("default", "card", "bars", "dash")
+UI_TYPES  = ("default", "card", "bars", "dash", "eva")
 UI_TYPE   = os.environ.get("UI_TYPE", "default").strip().lower()
 if UI_TYPE not in UI_TYPES:
     UI_TYPE = "default"

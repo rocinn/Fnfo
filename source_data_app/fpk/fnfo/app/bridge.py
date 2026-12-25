@@ -22,9 +22,11 @@ ESP32 OLED 状态屏桥接（fnOS fpk 应用版，Fnfo 2.1）
     推送状态、串口/蓝牙通道卡片和日志尾部
 
 推送 JSON 中的 uiType 字段决定 ESP32 的数据显示界面：
-default 经典三段式 / card 分区卡片式（本应用默认）/ bars 进度条卡片（温度 + 网速）/
-dash 深色仪表盘（设备名 + 时钟 + 双进度条 + 网速/IP，无「在线」字样）；
-固件收到缺失或非法值时回退为 card，更旧固件直接忽略该字段。
+default 经典三段式 / card 分区卡片式 / bars 进度条卡片（温度 + 网速）/
+dash 深色仪表盘（设备名 + 时钟 + 双进度条 + 网速/IP，无「在线」字样）/
+eva E 型号唯一参考数据屏（紫顶栏 fnOS/时钟 + 翠绿/暖橙 12 段条 + 底部 IP，需固件 2.3.9+）；
+固件收到缺失或非法值时回退为 card；旧版 fnfo20/robot_card 收到 eva 回退 card，
+更旧固件直接忽略 uiType / colors 字段。
 """
 
 import base64
@@ -70,7 +72,7 @@ try:
 except Exception:
     tft_sim = None
 
-UI_TYPES = ("default", "card", "bars", "dash")
+UI_TYPES = ("default", "card", "bars", "dash", "eva")
 
 # ---- 数据界面 DIY 配色（2.4.0）：默认表与固件 UI_COLOR_KEYS / tftSim.ts UI_COLOR_DEFAULTS 同构 ----
 UI_COLOR_DEFAULTS = {
@@ -82,6 +84,8 @@ UI_COLOR_DEFAULTS = {
              "temp": "#303030", "net": "#66686C"},
     "dash": {"bg": "#000000", "accent": "#4F8CFF", "value": "#4F8CFF", "label": "#9EA0A4",
              "net": "#9EA0A4", "time": "#8C8E94", "name": "#FAFAFA", "track": "#2C2E32"},
+    "eva": {"bg": "#1B1028", "panel": "#2D1A44", "purple": "#9359E2", "lime": "#18C96B",
+            "orange": "#F59216", "text": "#FFFFFF", "dim": "#422863"},
 }
 UI_COLORS_LIMIT = 64
 _HEX_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
@@ -513,7 +517,7 @@ STATUS_PAGE = """<!doctype html>
               -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;
               overscroll-behavior-x: contain; user-select: none; -webkit-user-select: none; }
   .ui-strip::-webkit-scrollbar { display: none; }
-  .ui-strip.fits { justify-content: center; }   /* 4 款缩略图完整放得下时在卡片内居中，溢出时左对齐并显示箭头 */
+  .ui-strip.fits { justify-content: center; }   /* 5 款缩略图完整放得下时在卡片内居中，溢出时左对齐并显示箭头 */
   .ui-opt { flex: 0 0 auto; padding: 0; border: 0; background: transparent; cursor: pointer;
             font: inherit; color: var(--text-2); text-align: center; border-radius: 8px; }
   .ui-thumb { position: relative; display: block; width: 160px; aspect-ratio: 2/1;
@@ -717,6 +721,12 @@ STATUS_PAGE = """<!doctype html>
             <span class="ui-check"><svg viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg></span>
           </span>
           <span class="ui-name">4</span>
+        </button>
+        <button type="button" class="ui-opt" role="option" data-value="eva" aria-selected="false" aria-label="布局 5">
+          <span class="ui-thumb"><canvas width="160" height="80"></canvas>
+            <span class="ui-check"><svg viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg></span>
+          </span>
+          <span class="ui-name">5</span>
         </button>
       </div>
       <button type="button" class="ui-arrow" id="ui_next" aria-label="向右切换数据界面">
@@ -992,7 +1002,7 @@ function refresh(force) {
   });
 }
 /* ---------------- 数据界面：仿真缩略图即按钮，横向选择 ---------------- */
-var UI_LAYOUT_NAMES = { default: "1", card: "2", bars: "3", dash: "4" };   // 2.4.0 起界面只标序号，不显示布局中文名
+var UI_LAYOUT_NAMES = { default: "1", card: "2", bars: "3", dash: "4", eva: "5" };   // 界面只标序号 1–5，不显示布局中文名
 var currentUiType = "default";
 var lastServerUiType = "default";
 var uiPendingValue = null;               // 点击切换进行中，避免 2 秒轮询把选中态画回旧值
@@ -1130,7 +1140,8 @@ var UI_COLOR_LABELS = {
   default: { bg: "背景", text: "文字", line: "分隔线" },
   card: { head: "顶栏", foot: "页脚", text: "顶栏/页脚文字", mid: "中间", div: "竖直中缝", label: "CPU/内存文字", cpu: "CPU值", mem: "内存值" },
   bars: { head: "顶栏", foot: "页脚", text: "顶栏/页脚文字", mid: "中间", track: "进度条右半部分", label: "CPU/内存/温度文字", cpu: "CPU进度条", membar: "内存进度条", temp: "温度值", net: "上传/下载" },
-  dash: { bg: "背景", accent: "进度条颜色", value: "CPU/内存值", label: "CPU/内存文字", net: "上传/下载", time: "时钟", name: "设备名/IP", track: "进度条右半部分" }
+  dash: { bg: "背景", accent: "进度条颜色", value: "CPU/内存值", label: "CPU/内存文字", net: "上传/下载", time: "时钟", name: "设备名/IP", track: "进度条右半部分" },
+  eva: { bg: "背景", panel: "底部状态条", purple: "顶栏/分隔线紫", lime: "翠绿强调", orange: "暖橙强调", text: "文字/数值/IP", dim: "暗槽/中缝" }
 };
 var uiColors = {};                // 服务器快照（覆盖集）
 var uiColorsEdit = {};            // 编辑中本地态 {layout:{key:hex}}（优先于快照显示）
@@ -2083,8 +2094,10 @@ class SerialSender:
         self.dev = dev
         self.fd = None                 # Linux：os 句柄；Windows：pyserial.Serial 对象
         self.retry_at = 0
+        self._rxbuf = bytearray()      # 截图回读专用 Python 缓冲（仅 push_loop 线程访问）
 
     def close(self):
+        self._rxbuf.clear()
         if self.fd is not None:
             if os.name == "nt" and _PYSERIAL:
                 try: self.fd.close()
@@ -2140,6 +2153,7 @@ class SerialSender:
         try:
             if os.name == "nt" and _PYSERIAL:
                 self.fd.write(line)
+                self.fd.flush()          # 提交 overlapped 写，避免滞留驱动队列与后续命令合并
             else:
                 os.write(self.fd, line)
         except BlockingIOError:
@@ -2180,63 +2194,95 @@ class SerialSender:
             time.sleep(0.05)
         return b""
 
+    def _pump_rx_into(self):
+        """把当前串口可读字节追加到 self._rxbuf，返回是否读到字节（OSError 由调用方处理）。"""
+        if self.fd is None:
+            return False
+        chunk = b""
+        if os.name == "nt" and _PYSERIAL:
+            waiting = self.fd.in_waiting
+            if waiting:
+                chunk = self.fd.read(min(waiting, 8192))
+        else:
+            try:
+                chunk = os.read(self.fd, 8192)
+            except BlockingIOError:
+                chunk = b""
+        if chunk:
+            self._rxbuf.extend(chunk)
+            return True
+        return False
+
     def capture_screenshot(self, timeout=5.0):
-        """仅在 push_loop 线程调用：发送 {"cmd":"screenshot"} 并读取 SCREENSHOT:<n>\n + n 字节 RGB565 帧。
-        与 send() 串行执行（同一线程），不与其他串口写并发。返回 (raw_bytes, error_str)。"""
+        """仅在 push_loop 线程调用：发送 {"cmd":"screenshot"} 并回读 160×80 RGB565 帧。
+        2.3.9+ 固件在 SCREENSHOT:25600\\n + 25600B 后附 \\n<8位CRC32>\\n：校验通过才返回，坏帧立即重发（最多 3 次）；
+        旧固件（无 CRC 尾）收满 25,600B 且 120ms 无后续字节时兼容返回。
+        只清 Python 缓冲，不调用 reset_input_buffer（避免 Windows PURGE_RXABORT 中止在途 URB 造成丢包错位）。
+        与 send() 串行执行（同一线程），返回 (raw_bytes, error_str)。"""
         if not self.connect() or self.fd is None:
             return None, (STATE["serial_error"] or "串口未连接")
-        try:
-            if os.name == "nt" and _PYSERIAL:
-                self.fd.reset_input_buffer()
-                self.fd.write(b'{"cmd":"screenshot"}\n')
-            else:
-                if termios is not None:
-                    try: termios.tcflush(self.fd, termios.TCIFLUSH)
-                    except Exception: pass
-                os.write(self.fd, b'{"cmd":"screenshot"}\n')
-        except Exception as e:
-            self.close()
-            return None, f"发送截图命令失败: {e}"
-
+        marker = b"SCREENSHOT:25600\n"
+        fb_len = 160 * 80 * 2
         deadline = time.monotonic() + timeout
-        buf = bytearray()
-        magic = b"SCREENSHOT:"
-        while time.monotonic() < deadline:
-            try:
-                chunk = b""
-                if os.name == "nt" and _PYSERIAL:
-                    waiting = self.fd.in_waiting
-                    if waiting:
-                        chunk = self.fd.read(min(waiting, 8192))
-                else:
-                    try:
-                        chunk = os.read(self.fd, 8192)
-                    except BlockingIOError:
-                        chunk = b""
-                if chunk:
-                    buf.extend(chunk)
-            except OSError as e:
-                self.close()
-                return None, f"读取屏幕像素失败: {e}"
+        attempts = 0
+        last_err = "设备未回传屏幕像素"
 
-            pos = buf.find(magic)
-            if pos >= 0:
-                nl = buf.find(b"\n", pos)
-                if nl >= 0:
-                    try:
-                        n = int(bytes(buf[pos + len(magic):nl]).decode("ascii").strip())
-                    except ValueError:
-                        n = 0
-                    if n == 160 * 80 * 2:
-                        start = nl + 1
-                        if len(buf) - start >= n:
-                            return bytes(buf[start:start + n]), ""
-                    else:
-                        # 非法长度：跳出等待避免死等（可能固件不支持或串流干扰）
-                        return None, f"屏幕回传长度异常: {n}"
-            if not chunk:
-                time.sleep(0.05)
-        return None, "设备未回传屏幕像素（需 2.3.1+ 固件支持 screenshot 命令）"
+        while attempts < 3 and time.monotonic() < deadline:
+            attempts += 1
+            self._rxbuf.clear()
+            try:
+                if os.name == "nt" and _PYSERIAL:
+                    self.fd.write(b'{"cmd":"screenshot"}\n')
+                    self.fd.flush()
+                else:
+                    os.write(self.fd, b'{"cmd":"screenshot"}\n')
+            except Exception as e:
+                self.close()
+                return None, f"发送截图命令失败: {e}"
+
+            attempt_deadline = min(deadline, time.monotonic() + 1.8)
+            while time.monotonic() < attempt_deadline:
+                try:
+                    got = self._pump_rx_into()
+                except OSError as e:
+                    self.close()
+                    return None, f"读取屏幕像素失败: {e}"
+
+                pos = self._rxbuf.find(marker)
+                if pos >= 0:
+                    p_start = pos + len(marker)
+                    if len(self._rxbuf) >= p_start + fb_len:
+                        p_end = p_start + fb_len
+                        grace_end = min(attempt_deadline, time.monotonic() + 0.12)
+                        while len(self._rxbuf) < p_end + 10 and time.monotonic() < grace_end:
+                            try:
+                                self._pump_rx_into()
+                            except OSError as e:
+                                self.close()
+                                return None, f"读取屏幕像素失败: {e}"
+                            time.sleep(0.003)
+                        tail = bytes(self._rxbuf[p_end:p_end + 10])
+                        if len(tail) == 0:
+                            fb = bytes(self._rxbuf[p_start:p_end])      # 旧固件无 CRC 尾
+                            del self._rxbuf[:p_end]
+                            return fb, ""
+                        if len(tail) == 10 and tail[:1] == b"\n" and tail[9:] == b"\n":
+                            try:
+                                want_crc = int(tail[1:9], 16)
+                            except ValueError:
+                                want_crc = -1
+                            got_crc = zlib.crc32(bytes(self._rxbuf[p_start:p_end])) & 0xFFFFFFFF
+                            if want_crc == got_crc:
+                                fb = bytes(self._rxbuf[p_start:p_end])
+                                del self._rxbuf[:p_end + 10]
+                                return fb, ""
+                            last_err = "屏幕回传 CRC 校验失败（已自动重试）"
+                            break
+                        last_err = "屏幕回传帧尾异常（已自动重试）"
+                        break
+                if not got:
+                    time.sleep(0.003)
+        return None, last_err
 
 
 def apply_channel(channel, on):
@@ -2612,9 +2658,9 @@ def main():
         threading.Thread(target=push_loop, daemon=True).start()
         try:
             import webview
-            # 默认窗口宽 780：视口扣除滚动条与内边距后刚好单行放下 4 款布局缩略图，不出现左右箭头
+            # 默认窗口宽 960：视口扣除滚动条与内边距后单行放下 5 款布局缩略图，不出现左右箭头
             webview.create_window("Fnfo", f"http://127.0.0.1:{STATUS_PORT}/",
-                                  width=780, height=760, min_size=(420, 480))
+                                  width=960, height=760, min_size=(420, 480))
             webview.start()
             log("窗口已关闭，退出")
             return

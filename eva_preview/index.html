@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="E 型号纯配色平板外壳：不要初号机外形，只要参考图的紫罗兰、翠绿、浅灰、暖橙与黑壳配色；A 平板几何不变，四色齐平嵌件与单色补色方案，附单套数据屏配色参考。">
+  <meta name="description" content="E 型号纯配色平板外壳与唯一参考数据屏：紫罗兰、翠绿、浅灰、暖橙与黑壳配色；A 平板几何不变，四色齐平嵌件与单色补色方案；唯一参考屏已作为界面 5（uiType=eva）落地正式固件。">
   <meta name="theme-color" content="#17121f">
   <title>E 型号 · 紫绿撞色纯配色工作台</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -35,7 +35,7 @@
       <nav class="topnav" aria-label="页面导航">
         <a href="#workbench">3D 配色台</a>
         <a href="#blueprint">前面板工程图</a>
-        <a href="#screen-lab">界面参考布局</a>
+        <a href="#screen-lab">唯一参考布局</a>
         <a href="#manufacture">打印与验证</a>
       </nav>
       <div class="top-status"><span class="pulse-dot" aria-hidden="true"></span>E 型号 · stl-v1.4.1</div>
@@ -179,7 +179,7 @@
             </label>
             <div class="action-pair">
               <button type="button" class="btn btn-small btn-outline" id="downloadScreenPng">下载屏幕 PNG</button>
-              <a class="btn btn-small btn-outline" href="./firmware/ui_eva01_reference.h" download>C++ 界面参考</a>
+              <a class="btn btn-small btn-outline" href="./firmware/ui_eva01_reference.h" download>C++ 绘制源码</a>
             </div>
           </section>
 
@@ -238,14 +238,14 @@
     <section class="wrap screen-section" id="screen-lab" aria-labelledby="screenLabTitle">
       <div class="section-heading">
         <div>
-          <p class="kicker">160 × 80 RGB565 · SINGLE COLOR-SYNCED REFERENCE</p>
-          <h2 id="screenLabTitle">界面配色参考：只留一套战术数据屏</h2>
-          <p class="section-lead">按简化方向只保留下面这一套战术数据屏，屏幕文字也不使用任何角色编号或名称；这一页的配色与布局可直接作为后续固件界面改造的参考，正式固件暂未改动。</p>
+          <p class="kicker">160 × 80 RGB565 · PRODUCTION UI 5 · uiType=eva</p>
+          <h2 id="screenLabTitle">EVA 唯一参考布局：界面 5，已落地正式固件</h2>
+          <p class="section-lead">只保留这一套战术数据屏作为 E 的参考界面，屏幕文字不含任何角色名称或编号；现已写入正式固件 fnfo20 2.3.9（<code>uiType="eva"</code>）与串口固件 robot_card，并在 fpk / exe 2.4.1 状态页与官网提供第 5 号布局选择和 7 槽 DIY 配色。</p>
         </div>
         <div class="screen-proof">
-          <span class="proof-pill">297 组文本与 tftSim 像素 0 差异</span>
+          <span class="proof-pill">292 帧正式仿真逐像素 0 差异</span>
           <span class="proof-pill">交叉编译 -Werror 通过</span>
-          <a class="btn btn-small btn-outline" href="./firmware/ui_eva01_reference.h" download>下载 C++ 参考头文件</a>
+          <a class="btn btn-small btn-outline" href="./firmware/ui_eva01_reference.h" download>下载 C++ 绘制头文件</a>
         </div>
       </div>
 
@@ -254,18 +254,18 @@
           <canvas id="refScreen" width="640" height="320" aria-label="战术数据参考界面大图预览"></canvas>
         </div>
         <div>
-          <span class="feature-tag">配色与布局参考 · REF-SYNC</span>
-          <h3 class="ref-title">紫绿战术数据屏 · SYNC</h3>
-          <p class="ref-desc">顶栏紫罗兰底配白色 <code>fnOS</code>、<code>SYS</code> 与时钟，左侧一条翠绿识别线；左列 CPU 用翠绿分段条、右列内存用暖橙分段条（末两段高负载互换提醒色），底部深色条放 IP 与翠绿 <code>SYNC OK</code>。数据字段沿用现有固件推送，不需要新增协议，也没有任何初号机文字或图形。</p>
+          <span class="feature-tag">正式界面 5 · uiType="eva"</span>
+          <h3 class="ref-title">紫绿战术数据屏</h3>
+          <p class="ref-desc">顶栏紫罗兰底配白色 <code>fnOS</code>（左）与时钟（右），左侧一条翠绿识别线；左列 CPU 用翠绿分段条、右列内存用暖橙分段条（第 11/12 段高负载提醒），底部深色条只放 IP 与橙色小方块指示（已去掉 <code>SYS</code> 与 <code>SYNC OK</code> 字样）。沿用现有推送字段无需新协议；状态页布局编号 <code>5</code>，支持 7 槽 DIY 配色。IP 按 6×13B 实测量宽：≤70px 保留大字与橙色指示块（含 <code>192.168.1.6</code>），超宽自动降 5×8。</p>
           <dl class="spec-dl">
             <div><dt>分辨率 / 色深</dt><dd>160 × 80 · RGB565</dd></div>
             <div><dt>点阵字库</dt><dd>U8g2（与 fnfo20.ino 同源）</dd></div>
-            <div><dt>防重叠策略</dt><dd>15 位长 IP 自动降至 5×8</dd></div>
-            <div><dt>入口函数</dt><dd>drawEvaData(canvas, pal, data)</dd></div>
+            <div><dt>防重叠策略</dt><dd>6×13B 墨迹宽 &gt;70px 自动降 5×8</dd></div>
+            <div><dt>入口函数</dt><dd>fnfo_eva_ui::drawEvaData(canvas, pal, data)</dd></div>
           </dl>
         </div>
       </article>
-      <p class="firmware-note"><strong>验证与集成边界：</strong>参考头文件已通过 ESP32-C3 <code>riscv32-esp-elf-g++ -std=gnu++17 -Wall -Wextra -Werror</code> 语法检查；网页场景函数由该头文件直接生成，字库与文本度量与仓库 <code>tftSim</code> 逐像素比对 297 组零差异、192 组参数矩阵零重叠零越界。尚未写入正式固件或刷写真机，后续集成时仍需真机确认 TFT 色彩偏移。</p>
+      <p class="firmware-note"><strong>验证与集成边界：</strong>规范头文件位于 <code>firmware/fnfo20/ui_eva01_reference.h</code>，已被 <code>fnfo20</code> 2.3.9 与 <code>robot_card</code> 直接包含编译；本页头文件与 <code>screen-scenes.js</code> 均由该规范源同步/机械生成。正式 <code>tftSim.ts</code> 与参考生成场景 292 帧逐像素 0 差异、文字零重叠，三处配色默认表与头文件镜像由 <code>check_ui_colors.py</code> 防漂移；头文件通过 ESP32-C3 <code>riscv32-esp-elf-g++ -std=gnu++17 -Wall -Wextra -Werror</code> 检查。兼容规则：旧固件收到 <code>uiType="eva"</code> 回退 <code>card</code> 并忽略 EVA 配色键。<strong>本机尚未刷写真机</strong>，首次上机后建议用状态页「抓取当前屏幕」确认 TFT 色彩偏移。</p>
     </section>
 
     <section class="wrap manufacture-section" id="manufacture" aria-labelledby="manufactureTitle">
@@ -390,7 +390,7 @@
     <div class="wrap footer-inner">
       <div>
         <strong>FNFO · E 型号 紫绿撞色纯配色外壳（stl-v1.4.1）</strong>
-        <p>正式型号目录：<code>esp32_screen/esp32c3_mini_0.96tft/case/variants/E_eva/</code>；本页按约定保留为配色预览与单套界面配色参考工作台。正式固件未改动。</p>
+        <p>正式型号目录：<code>esp32_screen/esp32c3_mini_0.96tft/case/variants/E_eva/</code>；本页保留为配色预览与唯一参考布局工作台。唯一参考屏已作为界面 5（<code>uiType="eva"</code>）集成进固件 2.3.9 与应用 2.4.1（尚未刷写真机）。</p>
       </div>
       <div class="footer-links">
         <a href="./CREDITS.md" download>组件与来源说明</a>

@@ -1,5 +1,7 @@
-"""从 firmware/ui_eva01_reference.h 机械生成网页端同源场景 JS，并用 ESP32-C3 交叉编译器做 C++ 语法检查。
+"""从正式固件 ui_eva01_reference.h 同步头文件镜像、机械生成网页端同源场景 JS，并做 ESP32-C3 交叉语法检查。
 
+规范源：esp32_screen/esp32c3_mini_0.96tft/firmware/fnfo20/ui_eva01_reference.h
+同步镜像：robot_card/ui_eva01_reference.h、eva_preview/firmware/ui_eva01_reference.h
 输出：eva_preview/screen-scenes.js
 中间检查文件写在系统临时目录，不留在交付目录中。
 """
@@ -9,7 +11,16 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = ROOT.parent
+CANONICAL_HEADER = (
+    REPO_ROOT / "esp32_screen" / "esp32c3_mini_0.96tft"
+    / "firmware" / "fnfo20" / "ui_eva01_reference.h"
+)
 HEADER = ROOT / "firmware" / "ui_eva01_reference.h"
+HEADER_MIRRORS = [
+    HEADER,
+    REPO_ROOT / "esp32_screen" / "esp32c3_mini_0.96tft" / "firmware" / "robot_card" / "ui_eva01_reference.h",
+]
 OUT_JS = ROOT / "screen-scenes.js"
 
 SKIP_FUNCS = {"fontPtr", "measureInk", "ipFontFor", "textL", "textR", "textC", "divI"}
@@ -62,6 +73,14 @@ def translate_body(body: str) -> str:
 
 
 def main() -> None:
+    if not CANONICAL_HEADER.is_file():
+        raise SystemExit(f"缺少正式 EVA 头文件规范源: {CANONICAL_HEADER}")
+    canonical_bytes = CANONICAL_HEADER.read_bytes()
+    for mirror in HEADER_MIRRORS:
+        mirror.parent.mkdir(parents=True, exist_ok=True)
+        mirror.write_bytes(canonical_bytes)
+    print("已同步 EVA 头文件镜像到 eva_preview 与 robot_card")
+
     raw = HEADER.read_text(encoding="utf-8")
     src = re.sub(r"//[^\n]*", "", raw)
     ns_start = src.index("namespace fnfo_eva_ui")
@@ -125,8 +144,9 @@ function measureInk(g, s) {{
 }}
 
 export function ipFontFor(g, s) {{
+  g.setFontById(F_6X13B);
   const b = measureInk(g, s);
-  return b.w <= 64 ? F_6X13B : F_5X8;
+  return b.w <= 70 ? F_6X13B : F_5X8;
 }}
 
 export function textL(g, s, leftX, bandY, bandH, color, fontId) {{

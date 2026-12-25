@@ -21,6 +21,7 @@ const LAYOUT_OPTIONS: { id: UiType; num: string; label: string }[] = [
   { id: 'card', num: '2', label: '分区卡片' },
   { id: 'bars', num: '3', label: '进度条卡片' },
   { id: 'dash', num: '4', label: '深色仪表盘' },
+  { id: 'eva', num: '5', label: 'EVA 参考布局' },
 ]
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -129,7 +130,7 @@ export default function MiniScreen() {
   return (
     <div className="mx-auto w-full max-w-[420px]">
       {/* 布局切换：与固件 uiType 一一对应 */}
-      <div className="mb-3 grid grid-cols-4 gap-1.5" role="group" aria-label="屏幕界面布局">
+      <div className="mb-3 grid grid-cols-5 gap-1.5" role="group" aria-label="屏幕界面布局">
         {LAYOUT_OPTIONS.map((opt) => {
           const active = uiType === opt.id
           return (

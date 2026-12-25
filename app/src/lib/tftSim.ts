@@ -52,6 +52,14 @@ let COL_DASH_VAL = col565(79, 140, 255)
 let COL_DASH_LBL = col565(158, 160, 164)
 let COL_DASH_NET = col565(158, 160, 164)
 let COL_DASH_BARBG = col565(44, 46, 50)
+// 2.3.9 eva 专用：与 ui_eva01_reference.h 的 EvaPal 七字段一一对应
+let COL_EVA_BG = col565(27, 16, 40)
+let COL_EVA_PANEL = col565(45, 26, 68)
+let COL_EVA_PURPLE = col565(147, 89, 226)
+let COL_EVA_LIME = col565(24, 201, 107)
+let COL_EVA_ORANGE = col565(245, 146, 22)
+let COL_EVA_TEXT = col565(255, 255, 255)
+let COL_EVA_DIM = col565(66, 40, 99)
 
 /** 每布局配色默认表（唯一事实源；与固件 fnfo20.ino 的 UI_COLOR_KEYS 同构，
  * 由 source_data_app/fpk/tools/check_ui_colors.py 校验防漂移） */
@@ -60,6 +68,7 @@ export const UI_COLOR_DEFAULTS: Record<string, Record<string, string>> = {
   card: { head: '#1C54BB', foot: '#2E2E2E', text: '#FFFFFF', mid: '#FFFFFF', div: '#D8D8D8', label: '#66686C', cpu: '#1C9854', mem: '#E6781E' },
   bars: { head: '#1C54BB', foot: '#2E2E2E', text: '#FFFFFF', mid: '#FFFFFF', track: '#DEDEDE', label: '#66686C', cpu: '#1C9854', membar: '#0F6CBD', temp: '#303030', net: '#66686C' },
   dash: { bg: '#000000', accent: '#4F8CFF', value: '#4F8CFF', label: '#9EA0A4', net: '#9EA0A4', time: '#8C8E94', name: '#FAFAFA', track: '#2C2E32' },
+  eva: { bg: '#1B1028', panel: '#2D1A44', purple: '#9359E2', lime: '#18C96B', orange: '#F59216', text: '#FFFFFF', dim: '#422863' },
 }
 
 export type TftColorsOverride = Record<string, string>
@@ -85,6 +94,11 @@ const PALETTE_APPLIERS: Record<string, Record<string, (v: number) => void>> = {
     value: v => { COL_DASH_VAL = v }, label: v => { COL_DASH_LBL = v }, net: v => { COL_DASH_NET = v },
     time: v => { COL_DASH_TIM = v }, name: v => { COL_DASH_WHT = v }, track: v => { COL_DASH_BARBG = v },
   },
+  eva: {
+    bg: v => { COL_EVA_BG = v }, panel: v => { COL_EVA_PANEL = v }, purple: v => { COL_EVA_PURPLE = v },
+    lime: v => { COL_EVA_LIME = v }, orange: v => { COL_EVA_ORANGE = v }, text: v => { COL_EVA_TEXT = v },
+    dim: v => { COL_EVA_DIM = v },
+  },
 }
 
 // 每帧把当前布局的全部槽位写成 默认 ← colorsOverride（dash 的 accent 还接受旧 accentOverride），
@@ -97,8 +111,9 @@ function applyPalette(uiType: string, accentOverride?: string, colorsOverride?: 
     const override = colorsOverride?.[key]
     if (override !== undefined) hex = override
     else if (uiType === 'dash' && key === 'accent' && accentOverride) hex = accentOverride
-    const v = hexTo565orNull(hex)
-    if (v !== null) appliers[key](v)
+    // 非法覆盖值回该槽默认色（与固件 applyUiColors 每帧先恢复默认语义一致，不残留上一帧颜色）
+    const v = hexTo565orNull(hex) ?? hexTo565orNull(defs[key]) ?? 0
+    appliers[key](v)
   }
 }
 
@@ -654,14 +669,16 @@ function drawBarsData(c: TftCanvas, st: SimState): void {
   drawFooterSplit(c, st.devName, st.upStr, 65, 13, 6, 153, COL_BARS_TXT)
 }
 
+function formatClock(tsSec: number): string {
+  if (tsSec <= 0) return ''
+  let t = (tsSec + 8 * 3600) % 86400
+  if (t < 0) t += 86400
+  return `${String(Math.trunc(t / 3600)).padStart(2, '0')}:${String(Math.trunc((t % 3600) / 60)).padStart(2, '0')}`
+}
+
 function drawDashData(c: TftCanvas, st: SimState): void {
   c.fillScreen(COL_DASH_BG)
-  let timeStr = ''
-  if (st.tsSec > 0) {
-    let t = (st.tsSec + 8 * 3600) % 86400
-    if (t < 0) t += 86400
-    timeStr = `${String(Math.trunc(t / 3600)).padStart(2, '0')}:${String(Math.trunc((t % 3600) / 60)).padStart(2, '0')}`
-  }
+  const timeStr = formatClock(st.tsSec)
   c.setFont('u8g2_font_6x13_tf')
   const timeW = timeStr ? measureInk(c, timeStr).w : 0
   const timeLeftInk = timeStr ? 155 - timeW + 1 : 160
@@ -719,17 +736,63 @@ function drawDashData(c: TftCanvas, st: SimState): void {
   printInkRight(c, st.ip, 155, 64, 12, COL_DASH_WHT)
 }
 
+// uiType=eva：E 型号唯一参考数据屏（坐标/字库/分段阈值与 ui_eva01_reference.h 一致；
+// 由 test_eva_sim.mjs 与从该头文件机械生成的场景逐像素比对）
+function drawEvaData(c: TftCanvas, st: SimState): void {
+  c.fillRect(0, 0, 160, 80, COL_EVA_BG)
+
+  c.fillRect(0, 0, 160, 15, COL_EVA_PURPLE)
+  c.fillRect(0, 0, 3, 15, COL_EVA_LIME)
+  c.setFont('u8g2_font_7x13B_tf')
+  printInkLeft(c, 'fnOS', 6, 0, 15, COL_EVA_TEXT)
+  c.setFont('u8g2_font_6x13B_tf')
+  printInkRight(c, formatClock(st.tsSec), 154, 0, 15, COL_EVA_TEXT)
+
+  c.setFont('u8g2_font_6x10_tf')
+  printInkLeft(c, 'CPU', 5, 17, 11, COL_EVA_LIME)
+  c.setFont('u8g2_font_10x20_tf')
+  printInkRight(c, st.cpuS, 75, 27, 21, COL_EVA_TEXT)
+  const cpuPct = Math.trunc(st.cpuVal + 0.5)
+  const segsC = Math.min(12, Math.max(0, Math.trunc((cpuPct * 12 + 50) / 100)))
+  for (let i = 0; i < 12; i++) {
+    const col = i < segsC ? (i >= 10 ? COL_EVA_ORANGE : COL_EVA_LIME) : COL_EVA_DIM
+    c.fillRect(5 + i * 6, 51, 5, 5, col)
+  }
+
+  c.fillRect(80, 18, 1, 40, COL_EVA_DIM)
+
+  c.setFont('u8g2_font_wqy12_t_gb2312a')
+  printInkLeft(c, '内存', 84, 17, 11, COL_EVA_ORANGE)
+  c.setFont('u8g2_font_10x20_tf')
+  printInkRight(c, st.memS, 154, 27, 21, COL_EVA_TEXT)
+  const memPct = Math.trunc(st.memVal + 0.5)
+  const segsM = Math.min(12, Math.max(0, Math.trunc((memPct * 12 + 50) / 100)))
+  for (let i = 0; i < 12; i++) {
+    const col = i < segsM ? (i >= 10 ? COL_EVA_LIME : COL_EVA_ORANGE) : COL_EVA_DIM
+    c.fillRect(84 + i * 6, 51, 5, 5, col)
+  }
+
+  c.fillRect(0, 64, 160, 16, COL_EVA_PANEL)
+  c.fillRect(0, 64, 160, 1, COL_EVA_PURPLE)
+  c.setFont('u8g2_font_6x13B_tf')
+  const ipLarge = measureInk(c, st.ip).w <= 70
+  c.setFont(ipLarge ? 'u8g2_font_6x13B_tf' : 'u8g2_font_5x8_tf')
+  printInkLeft(c, st.ip, 5, 65, 14, COL_EVA_TEXT)
+  if (ipLarge) c.fillRect(78, 70, 4, 4, COL_EVA_ORANGE)
+}
+
 /** 计算当前输入在真机上应显示的 160×80 RGB565 像素帧 */
 export function renderTftFrame(input: TftInput, accentOverride?: string, colorsOverride?: TftColorsOverride): Uint16Array {
   preloadTftFonts()
   const st = buildState(input)
   const c = new TftCanvas()
   const u = input.uiType
-  const uiType = u === 'default' || u === 'bars' || u === 'dash' ? u : 'card'
+  const uiType = u === 'default' || u === 'bars' || u === 'dash' || u === 'eva' ? u : 'card'
   applyPalette(uiType, accentOverride, colorsOverride)
   if (uiType === 'default') drawClassicData(c, st)
   else if (uiType === 'bars') drawBarsData(c, st)
   else if (uiType === 'dash') drawDashData(c, st)
+  else if (uiType === 'eva') drawEvaData(c, st)
   else drawCardData(c, st)
   return c.buf
 }

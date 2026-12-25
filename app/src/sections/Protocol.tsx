@@ -29,8 +29,9 @@ const FIELDS: { name: string; desc: string; src: string }[] = [
   { name: 'rx / tx', desc: '全网卡上下行速率 B/s', src: '/proc/net/dev 差值' },
   { name: 'ts', desc: '发送时刻 Unix 时间戳', src: 'time.time()' },
   { name: 'online', desc: '桥存活标志（异常时 false）', src: '固定 true' },
-  { name: 'uiType', desc: '显示样式：default / card / bars / dash', src: '推送到固件' },
+  { name: 'uiType', desc: '显示样式：default / card / bars / dash / eva（界面 5）', src: '推送到固件' },
   { name: 'name', desc: '设备名称（截断 20 字符）', src: 'socket.gethostname()' },
+  { name: 'colors', desc: '可选 DIY 配色（当前 uiType 的 #RRGGBB 覆盖键值）', src: '状态页配色设置' },
 ]
 
 export default function Protocol() {

@@ -51,10 +51,10 @@ Fnfo/
 | 打包 fnOS 应用（fpk） | `cd source_data_app/fpk/fnfo && ./build.sh`，详见其目录 [README](source_data_app/fpk/fnfo/README.md) |
 | 构建 Windows 客户端（exe） | `python source_data_app/exe/build.py --version x.y.z` |
 | 免应用中心的独立部署（systemd） | `source_data_app/bridge/fnos_bridge.py` |
-| 调试屏幕（无 NAS 模拟数据源） | `source_data_app/bridge/fnos_sim.py`（支持 `uiType` 参数或 `cycle` 轮播 4 款布局） |
-| 本机预览像素级屏幕仿真 | `cd app && npm install && npm run dev`（或 `npm run build && npm run preview`），4 款布局可切换 |
+| 调试屏幕（无 NAS 模拟数据源） | `source_data_app/bridge/fnos_sim.py`（支持 `uiType` 参数或 `cycle` 轮播 5 款布局） |
+| 本机预览像素级屏幕仿真 | `cd app && npm install && npm run dev`（或 `npm run build && npm run preview`），5 款布局可切换 |
 | 查看真机屏幕实际像素 | 调用状态页 `POST /api/screenshot`（2.3.1+ 固件，经 USB 串口回读），或 `python esp32_screen/esp32c3_mini_0.96tft/tools/screen_capture.py COM4 out.png`（未开推送占用串口时） |
-| 打印外壳（A/B/C/D1/D2/E/F 七版 STL，当前 stl-v1.5.0） | [MakerWorld 一键打印](https://makerworld.com.cn/zh/models/3513398)（在线平台配置以 MakerWorld 页面为准；新收录或改版型号请先取仓库 STL）或仓库 `esp32_screen/esp32c3_mini_0.96tft/case/variants/*/stl/`（D 版 `D1_tv`/`D2_tv`，E 版 `E_eva`，F 光之色带目录 `F_tiga`；D1/D2 双色、E/F 多色的 AMS 分件分别在各自 `ams_parts/`，现成 Bambu 多色 3MF 工程在 `D1_tv/3mf/`、`D2_tv/3mf/`、`E_eva/3mf/`、`F_tiga/3mf/`），版本说明见 [case/RELEASES.md](esp32_screen/esp32c3_mini_0.96tft/case/RELEASES.md)。E、F 的 HTML 设计工作台分别保留在根目录 `eva_preview/`（E 纯配色四色工作台，含单套界面配色参考）与 `tiga_preview/`（F 纯外壳配色工作台，不改固件/界面）。装配螺丝：屏幕 **M2×3 沉头（头径 4）×4**、外壳 **M2×8 自攻 ×6** |
+| 打印外壳（A/B/C/D1/D2/E/F 七版 STL，当前 stl-v1.5.0） | [MakerWorld 一键打印](https://makerworld.com.cn/zh/models/3513398)（在线平台配置以 MakerWorld 页面为准；新收录或改版型号请先取仓库 STL）或仓库 `esp32_screen/esp32c3_mini_0.96tft/case/variants/*/stl/`（D 版 `D1_tv`/`D2_tv`，E 版 `E_eva`，F 光之色带目录 `F_tiga`；D1/D2 双色、E/F 多色的 AMS 分件分别在各自 `ams_parts/`，现成 Bambu 多色 3MF 工程在 `D1_tv/3mf/`、`D2_tv/3mf/`、`E_eva/3mf/`、`F_tiga/3mf/`），版本说明见 [case/RELEASES.md](esp32_screen/esp32c3_mini_0.96tft/case/RELEASES.md)。E、F 的 HTML 设计工作台分别保留在根目录 `eva_preview/`（E 纯配色四色工作台，含已落地为固件界面 5 的唯一参考布局预览）与 `tiga_preview/`（F 纯外壳配色工作台，不改固件/界面）。装配螺丝：屏幕 **M2×3 沉头（头径 4）×4**、外壳 **M2×8 自攻 ×6** |
 
 ## 发布与构建（GitHub Actions）
 
@@ -86,8 +86,10 @@ AES-CTR）加密。固件多通道优先级串口 > 蓝牙，3 秒无高优先�
 `#RRGGBB` 覆盖键值，固件逐键校验、缺省或非法回默认；旧固件忽略该字段，旧桥不发则恒默认。
 `uiType` 可选 `default`（经典三段式）/ `card`（分区卡片，固件缺省）/ `bars`（进度条卡片：
 CPU/内存进度条 + 温度/网速 + 设备名页脚）/ `dash`（深色仪表盘：设备名 + 时钟 + 双进度条 +
-底部大号网速与 IP，无「在线」字样），其中 `bars`/`dash` 自固件 2.3.0 起、2.3.1 校准排版并支持
-`{"cmd":"screenshot"}` 画布像素回读。字段与命令定义见
+底部大号网速与 IP，无「在线」字样）/ `eva`（E 型号唯一参考数据屏：紫顶栏 `fnOS` 与时钟 +
+翠绿/暖橙 12 段条 + 底部 IP，自固件 2.3.9 起，支持 7 槽 `colors` DIY 配色；`robot_card`
+源码同步支持固定参考色）。旧版固件收到 `eva` 回退 `card` 并忽略 EVA 配色键。`bars`/`dash` 自固件 2.3.0 起、
+2.3.1 校准排版并支持 `{"cmd":"screenshot"}` 画布像素回读。字段与命令定义见
 [esp32c3_mini_0.96tft/README.md](esp32_screen/esp32c3_mini_0.96tft/README.md) 第 3、4 节。
 
 ## 官网与屏幕仿真说明
@@ -97,9 +99,10 @@ CPU/内存进度条 + 温度/网速 + 设备名页脚）/ `dash`（深色仪表�
   RGB565 像素缓冲 + 与 `fnfo20` 一致的绘制逻辑），渲染结果与实机画面逐像素一致，不是 HTML 示意图。
 - **构建官网产物**：`cd app && npm install && npm run build`，静态产物输出到 `app/dist/`（入口 `index.html`）。
   官网 `https://fnfo.ok.kimi.link` 托管于 Kimi 平台，发布更新使用最新构建的静态产物。
-- **状态页仿真选布局（fpk / Windows exe）**：状态页「数据界面」卡片直接展示 4 款布局的实时像素级仿真缩略图
-  （下方标注 1/2/3/4，右上角绿勾标记当前项，放得下时在卡片内居中，放不下时可用圆形悬浮箭头或左右滑动/拖拽切换；
-  FPK 铺满窗口宽度，EXE 默认窗口宽 780），点击即切换并保存。仿真资源由
+- **状态页仿真选布局（fpk / Windows exe）**：状态页「数据界面」卡片直接展示 5 款布局的实时像素级仿真缩略图
+  （下方标注 1/2/3/4/5，右上角绿勾标记当前项，放得下时在卡片内居中，放不下时可用圆形悬浮箭头或左右滑动/拖拽切换；
+  FPK 铺满窗口宽度，EXE 默认窗口宽 960 以单行放下 5 图），点击即切换并保存。官网首屏第 5 个按钮同为 `eva`；
+  官网 3D 外壳查看器选中 E 外壳会自动切到 `eva` 参考屏（仅恢复由 E 自动切换的情况：离开 E 时若期间未手动改布局则恢复原布局；进入 E 前已是 `eva` 或期间手动改过布局则保留用户选择）。仿真资源由
   `node source_data_app/fpk/tools/sync_tft_sim.js` 从官网 `tftSim.ts` + `u8g2Fonts.ts` 同步生成到
   `source_data_app/fpk/fnfo/app/tft_sim.py`。
 - **真机像素回读（2.3.1+ 固件）**：固件支持串口命令 `{"cmd":"screenshot"}` 回读当前画布 160×80 RGB565 像素。
@@ -151,4 +154,4 @@ Windows 客户端（依赖见 `source_data_app/exe/requirements.lock`）：
 
 ## 许可证
 
-MIT，见 [LICENSE](LICENSE)。
+MIT + No Capture License（MITNC-1.1），见 [LICENSE](LICENSE) 与 [许可证原文](https://github.com/the-shop/mitnc)。

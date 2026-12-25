@@ -25,8 +25,9 @@ function measureInk(g, s) {
 }
 
 export function ipFontFor(g, s) {
+  g.setFontById(F_6X13B);
   const b = measureInk(g, s);
-  return b.w <= 64 ? F_6X13B : F_5X8;
+  return b.w <= 70 ? F_6X13B : F_5X8;
 }
 
 export function textL(g, s, leftX, bandY, bandH, color, fontId) {
@@ -93,7 +94,6 @@ function drawEvaData(g, pal, d) {
   box(g, 0, 0, 160, 15, pal.purple);
   box(g, 0, 0, 3, 15, pal.lime);
   textL(g, "fnOS", 6, 0, 15, pal.text, F_7X13B);
-  textC(g, "SYS", 46, 68, 0, 15, pal.text, F_5X8);
   textR(g, d.clockText, 154, 0, 15, pal.text, F_6X13B);
 
   
@@ -123,7 +123,6 @@ function drawEvaData(g, pal, d) {
   let ipFont = ipFontFor(g, d.ipText);
   textL(g, d.ipText, 5, 65, 14, pal.text, ipFont);
   if (ipFont == F_6X13B) box(g, 78, 70, 4, 4, pal.orange);
-  textR(g, "SYNC OK", 155, 65, 14, pal.lime, F_5X8);
 
 }
 

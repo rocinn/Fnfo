@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useUiType } from '@/lib/screenLayout'
+import { setUiType, useUiType, type UiType } from '@/lib/screenLayout'
 import { Loader2, RotateCcw, RotateCw } from 'lucide-react'
 import { CASE_DATA } from '@/lib/caseData'
 import type { CaseVariantKey } from '@/lib/caseVariantsData'
@@ -109,7 +109,7 @@ async function loadTftSim(): Promise<TftSimModule> {
   return tftSimMod
 }
 
-/** 3D 屏幕贴图：与真机同一份像素渲染（160×80 像素缓冲最近邻放大，accent 联动外壳点缀色；布局随 Hero 1/2/3/4 切换） */
+/** 3D 屏幕贴图：与真机同一份像素渲染（160×80 像素缓冲最近邻放大，accent 联动外壳点缀色；布局随 Hero 1/2/3/4/5 切换） */
 const CASE_DEMO_SCREEN = {
   ip: '192.168.1.6',
   name: 'fnos',
@@ -190,6 +190,8 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
   const swapTokenRef = useRef(0)
   const prevVariantRef = useRef<CaseVariantKey>(variant)
   const nonTvSchemeRef = useRef(2)
+  const nonEvaUiTypeRef = useRef<UiType>('bars')
+  const evaAutoAppliedRef = useRef(false)
 
   schemeRef.current = scheme
   customRef.current = custom
@@ -546,7 +548,7 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
     apiRef.current?.wake(1500)
   }, [explode])
 
-  /** Hero 布局切换联动：重绘 3D 屏贴图（与首屏 1/2/3/4 同步） */
+  /** Hero 布局切换联动：重绘 3D 屏贴图（与首屏 1/2/3/4/5 同步） */
   useEffect(() => {
     uiTypeRef.current = uiType
     const t = threeRef.current
@@ -592,6 +594,22 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
     if (!prevThemed && nextScheme !== undefined) nonTvSchemeRef.current = schemeRef.current
     if (nextScheme !== undefined) applyScheme(nextScheme)
     else if (prevThemed) applyScheme(nonTvSchemeRef.current)
+    // E 外壳联动其唯一参考布局（界面 5）：只恢复“由 E 自动切换”的布局。
+    // 进入 E 前已是 eva、或在 E 期间手动改过其它布局时，离开 E 保持用户选择不覆盖。
+    if (variant === 'E') {
+      if (uiTypeRef.current !== 'eva') {
+        nonEvaUiTypeRef.current = uiTypeRef.current
+        evaAutoAppliedRef.current = true
+        setUiType('eva')
+      } else if (prev !== 'E') {
+        evaAutoAppliedRef.current = false
+      }
+    } else if (prev === 'E') {
+      if (evaAutoAppliedRef.current && uiTypeRef.current === 'eva') {
+        setUiType(nonEvaUiTypeRef.current)
+      }
+      evaAutoAppliedRef.current = false
+    }
   }, [variant])
 
   const onCustomPart = (part: 'cover' | 'face' | 'base' | 'accent' | OverlayField, value: string) => {

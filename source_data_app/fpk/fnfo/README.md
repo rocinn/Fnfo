@@ -1,4 +1,4 @@
-# fnfo（fnOS fpk 应用包源码，2.4.0）
+# fnfo（fnOS fpk 应用包源码，2.4.1）
 
 把独立桥接脚本 `source_data_app/bridge/fnos_bridge.py` 的功能包装成 fnOS 应用中心的
 Native 应用，并在 2.1
@@ -15,14 +15,18 @@ Native 应用，并在 2.1
   USB 串口开关只决定是否发送数据，不关闭串口
 - 状态页顶部仅保留「数据推送 / 进程已运行」卡片，「当前界面主题」切换位于页面右上角；
   主体包含「串口设置 / 数据界面 / 蓝牙连接」模块：数据界面以像素级仿真缩略图直接点选
-  （下方标注 1/2/3/4，右上角绿勾标记，一行放不下时显示圆形悬浮箭头，支持左右滑动/拖拽）；串口、蓝牙推送开关分别并入「串口设置」
+  （下方标注 1/2/3/4/5，右上角绿勾标记，一行放不下时显示圆形悬浮箭头，支持左右滑动/拖拽）；串口、蓝牙推送开关分别并入「串口设置」
   与「蓝牙连接」，通道错误各自归入对应卡片；「蓝牙连接」顶部可检测/一键修复蓝牙环境，
   并可扫描周边 Fnfo 屏手动选定目标设备（未选定不连接）；
   所有写接口拒绝第三方站点发起的跨站请求（Sec-Fetch-Site，旧客户端回退 Origin/X-Forwarded-Host 比对）
-- 状态页「数据界面」卡片支持每布局 DIY 配色（2.4.0）：色板取色（原生取色器）、单键恢复、
-  「重置本布局 / 全部重置」，经推送 JSON 的 `colors` 字段下发（只携带当前布局的 `#RRGGBB`
+- 状态页「数据界面」卡片支持每布局 DIY 配色（2.4.0）：色板取色（自定义弹窗，支持 HEX 输入）、单键恢复、
+  「重置当前布局」，经推送 JSON 的 `colors` 字段下发（只携带当前布局的 `#RRGGBB`
   覆盖键值，存储只存非默认项并回写 `bridge.conf` 的 `UI_COLORS` 键），需固件 2.3.5+，
-  旧固件忽略该字段不受影响；4 张布局缩略图按自定义色实时渲染预览
+  旧固件忽略该字段不受影响；5 张布局缩略图按自定义色实时渲染预览。2.4.1 新增第 5 布局
+  `eva`（E 唯一参考布局，7 个配色槽，需固件 2.3.9+；旧固件收到 `eva` 回退 `card`），并修复
+  `update_conf` 在应用重启重写 `bridge.conf` 时丢失 `UI_COLORS` 的问题；EXE 默认窗口宽调整为 960 以单行放下 5 图；
+  真机屏幕回读（`/api/screenshot`）在 Windows 串口上增加写后 `flush` 与 Python 缓冲流式解析（不再用 `PurgeComm`），
+  支持固件 2.3.9+ 的 CRC32 尾帧校验并在坏帧时自动重传，同时兼容旧固件无 CRC 尾格式
 - BLE 依赖（bleak/dbus-fast/protobuf/cryptography 及闭包）**离线打包**在 `app/vendor/`
   （解包 wheel + `requirements.lock`，见 `app/esp_prov/README.md` 与 vendor 内 dist-info 许可证）
 
@@ -33,7 +37,7 @@ Native 应用，并在 2.1
 > 从 2.0 升级时，旧配置中的 `PUSH_TRANSPORT`/`WIFI_*` 键会在 `update_conf` 重写时自动丢弃。
 
 应用启动后，**fnOS 桌面会出现「Fnfo」图标**，点击在 fnOS 桌面窗口内打开
-bridge 内置的状态页（8964 端口，内容铺满窗口宽度，4 款布局缩略图放得下时在卡片内居中、放不下时显示圆形悬浮箭头；EXE 默认窗口宽 780）：串口设置、数据界面仿真图选择、
+bridge 内置的状态页（8964 端口，内容铺满窗口宽度，5 款布局缩略图放得下时在卡片内居中、放不下时显示圆形悬浮箭头；EXE 默认窗口宽 960）：串口设置、数据界面仿真图选择、
 蓝牙连接与通道状态、顶部推送统计与运行时长、运行日志（最近 2048 条，逐条记录不抽样，
 最新在最上并显示当前条数），页脚显示版本号与状态页端口，2 秒自动刷新。
 `upgrade_callback` 在升级后强制重启 bridge，避免残留旧版本进程。
@@ -50,7 +54,9 @@ appcenter-cli install-fpk fnfo-v<版本号>.fpk
 fnpack 获取：fnOS 自带；Windows/macOS 从 <https://developer.fnnas.com/docs/cli/fnpack/> 下载，
 放入 `PATH`，或放到仓库根目录 `.tools/` 下（build.sh 会自动找到）。
 注意：Windows 上 fnpack 打包会丢失可执行位，build.sh 会调用
-`../tools/fix_fpk_modes.py` 修正 tar 内权限（需要本机有 python）。
+`../tools/fix_fpk_modes.py` 修正 tar 内权限（需要本机有 python）。CI 锁定 fnpack 1.2.3（不签名）；
+本机若装 fnpack ≥1.3（默认要求开发者证书签名），仅做本地调试可用 `fnpack build --nosign` 生成未签名包
+（`--nosign` 仅供本机调试，正式分发请按 fnOS 要求配置开发者证书或走 CI 构建）。
 
 ## CI 自动构建（GitHub Actions）
 
@@ -143,6 +149,7 @@ SERIAL_DEV=/dev/ttyACM0        UI_TYPE=default       THEME=auto
 SERIAL_PUSH=1                  # 仅控制串口数据推送（1/0），串口连接始终按 SERIAL_DEV 尝试
 BLE_PUSH=0                     # BLE 通道开关（1/0），默认关；两路可同时为 1
 BLE_ADAPTER=hci0               BLE_DEVICE_ADDR=      # 状态页选定的蓝牙设备 MAC，空 = 未选定（不连接）
+UI_COLORS={}                 # 各布局非默认配色覆盖（JSON），update_conf 重写时保留
 ```
 
 状态页「串口设置」（或安装默认/已有配置）→ `bridge.conf` → `cmd/main start` 以 root
@@ -152,7 +159,8 @@ BLE_ADAPTER=hci0               BLE_DEVICE_ADDR=      # 状态页选定的蓝牙�
 开关状态回写 bridge.conf，重启保留。
 串口设备在「串口设置」卡片修改；数据界面（uiType：`default` 经典布局 / `card` 分区卡片 /
 `bars` 进度条卡片（温度+网速）/ `dash` 深色仪表盘（设备名+时钟+进度条+大号底部网速/IP，
-无圆点/分割线/「在线」字样）；`bars`/`dash` 需 2.3.0+ 固件，建议 2.3.1+ 获得校准排版
+无圆点/分割线/「在线」字样）/ `eva` E 唯一参考数据屏（紫顶栏 fnOS/时钟+翠绿/暖橙分段条+底部 IP）；
+`bars`/`dash` 需 2.3.0+ 固件，`eva` 需 2.3.9+ 固件，建议 2.3.9+ 获得校准排版
 与真机屏幕回读）在「数据界面」卡片以实时仿真缩略图点选；真机像素回读可调用
 `POST /api/screenshot`（走 USB 串口，与推送在同一主循环安全点串行执行，需 2.3.1+ 固件）。
 蓝牙环境检测/修复、推送开关与目标设备选定均在「蓝牙连接」卡片

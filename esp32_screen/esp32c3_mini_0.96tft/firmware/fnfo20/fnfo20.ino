@@ -31,6 +31,12 @@
  * 2.3.8 界面：dash（界面 4）槽位调整：「accent」收窄为进度条颜色（COL_DASH_ACC 只画条），
  *   百分比数值独立「value」（COL_DASH_VAL），删除「sub」，拆出「label」=CPU/内存文字
  *   （COL_DASH_LBL）与「net」=上传/下载（COL_DASH_NET），「track」=进度条右半部分
+ * 2.3.9 界面：新增 eva（界面 5，E 型号唯一参考布局 uiType="eva"）——紫罗兰顶栏 fnOS/时钟 + 翠绿 CPU
+ *   12 段条 + 暖橙内存 12 段条 + 底部 IP（直接调用 ui_eva01_reference.h，与预览同源，无 SYS/SYNC OK 字样）；
+ *   支持 7 槽 DIY 配色（bg/panel/purple/lime/orange/text/dim）
+ * 2.3.9 串口修复：USB 串口 RX 队列在 Serial.begin 前由默认 256B 扩至 2048B，修复多槽 DIY 配色等 >256B
+ *   JSON 行在刷屏期间溢出丢尾字节被整行丢弃的固有问题（HWCDC / TinyUSB CDC 通用）；TX 超时扩至 1000ms
+ *   并在 screenshot 25KB 回传后 flush，修复 USB Serial-JTAG 下截图偶发短写/连环超时
  *
  * 2.1 数据通道（相对 2.0 移除全部 Wi-Fi/配网逻辑）：
  *   - 串口（第 1 通道，默认）：每行一条 JSON，115200，插上 USB 即始终可用
@@ -84,6 +90,7 @@
 #include <U8g2lib.h>                    // 只用字体数据；Arduino_GFX 探测到它会自动开启 U8g2 字体支持
 #include <Arduino_GFX_Library.h>
 #include <ArduinoJson.h>
+#include "ui_eva01_reference.h"           // E 型号唯一参考数据屏（与 eva_preview 共用同一绘制源码）
 #include <esp_mac.h>                    // esp_read_mac：取蓝牙 MAC 生成唯一广播名
 #include <protocomm.h>
 #include <protocomm_ble.h>
@@ -93,7 +100,7 @@
 #include <freertos/semphr.h>
 
 // ---- 配置宏（按需修改后重新烧录）----
-#define FNFO_FW_VERSION   "2.3.8"
+#define FNFO_FW_VERSION   "2.3.9"
 // dash 布局顶栏时钟时区偏移（秒）：推送 ts 为 UTC Unix 时间戳，默认东八区 UTC+8
 #define FNFO_UTC_OFFSET_SEC (8L * 3600L)
 // BLE 广播名前缀（≤29 字符约束见 protocomm_ble.h MAX_BLE_DEVNAME_LEN）：运行期拼接
@@ -167,6 +174,14 @@ uint16_t COL_BARS_NET = COL565(102, 104, 108);  // bars 上传下载（箭头 + 
 uint16_t COL_DASH_VAL = COL565(79, 140, 255);   // dash CPU/内存值（百分比数值）
 uint16_t COL_DASH_LBL = COL565(158, 160, 164);  // dash CPU/内存文字（标签）
 uint16_t COL_DASH_NET = COL565(158, 160, 164);  // dash 上传/下载（箭头 + 上下行数值）
+// 2.3.9 eva 专用：与 ui_eva01_reference.h 的 EvaPal 七字段一一对应（独立于其它布局变量）
+uint16_t COL_EVA_BG     = COL565(27, 16, 40);     // #1B1028 深紫黑底
+uint16_t COL_EVA_PANEL  = COL565(45, 26, 68);     // #2D1A44 底部信息条
+uint16_t COL_EVA_PURPLE = COL565(147, 89, 226);   // #9359E2 紫罗兰顶栏与底部细线
+uint16_t COL_EVA_LIME   = COL565(24, 201, 107);   // #18C96B 翠绿强调（键名 lime 沿用 EvaPal 字段）
+uint16_t COL_EVA_ORANGE = COL565(245, 146, 22);   // #F59216 暖橙强调
+uint16_t COL_EVA_TEXT   = COL565(255, 255, 255);  // #FFFFFF 亮白文字/数值/IP
+uint16_t COL_EVA_DIM    = COL565(66, 40, 99);     // #422863 分段条暗槽与中缝
 
 // ---- 数据界面 DIY 配色（2.3.5）----
 // (布局, 键) → 颜色变量 + 默认值。与官网 tftSim.ts 的 UI_COLOR_DEFAULTS 同构，
@@ -203,6 +218,13 @@ static UiColorKey UI_COLOR_KEYS[] = {
   {"dash", "time",   &COL_DASH_TIM,  COL565(140, 142, 148)},
   {"dash", "name",   &COL_DASH_WHT,  COL565(250, 250, 250)},
   {"dash", "track",  &COL_DASH_BARBG,COL565(44, 46, 50)},
+  {"eva", "bg",     &COL_EVA_BG,     COL565(27, 16, 40)},
+  {"eva", "panel",  &COL_EVA_PANEL,  COL565(45, 26, 68)},
+  {"eva", "purple", &COL_EVA_PURPLE, COL565(147, 89, 226)},
+  {"eva", "lime",   &COL_EVA_LIME,   COL565(24, 201, 107)},
+  {"eva", "orange", &COL_EVA_ORANGE, COL565(245, 146, 22)},
+  {"eva", "text",   &COL_EVA_TEXT,   COL565(255, 255, 255)},
+  {"eva", "dim",    &COL_EVA_DIM,    COL565(66, 40, 99)},
 };
 
 // 待机页顶栏固定蓝：不参与 DIY 配色（保持 2.3.4 及以前待机页观感不变）
@@ -261,7 +283,7 @@ Arduino_Canvas *canvas = new Arduino_Canvas(160, 80, gfx);   // 整帧缓冲，�
 
 // ---- 显示状态（沿用 1.x 语义）----
 String ip = "--", upStr = "--", cpuS = "--", memS = "--";
-String uiType = "card";                       // 数据显示界面：card / default / bars / dash（由 JSON 的 uiType 控制）
+String uiType = "card";                       // 数据显示界面：card / default / bars / dash / eva（由 JSON 的 uiType 控制）
 String devName = "--";                        // 设备名称：主机推送的 name 字段（主机名），bars 页脚左侧与 dash 顶栏显示
 float cpuVal = 0, memVal = 0, cpuTemp = 0;    // 进度条百分比数值与 CPU 温度（bars/dash 用）
 bool hasTemp = false;                         // cputemp 是否有效（无传感器推送 null 时为 false，显示 --）
@@ -396,6 +418,7 @@ void drawCardData();
 void drawClassicData();
 void drawBarsData();
 void drawDashData();
+void drawEvaData();
 void drawArrow(int x, int yTop, bool down, uint16_t color);
 String fmtRate(long bps);
 InkBox measureInk(const String& s);
@@ -406,6 +429,12 @@ InkBox printInkCenter(const String& s, int x0, int w, int y0, int h, uint16_t co
 void drawFooterSplit(const String& name, const String& up, int y0, int h, int leftX, int rightX, uint16_t color);
 void setup() {
   setCpuFrequencyMhz(80);                     // 省电：BLE / USB CDC / APB(80MHz) 与 SPI 40MHz 均不受 CPU 降频影响
+  // USB CDC / Serial-JTAG RX 队列默认仅 256B：带 colors 的 JSON 行常达 280–600B，刷屏/SPI 忙时 ISR 队列满会丢尾字节
+  // 导致整行 JSON 解析失败；必须在 Serial.begin() 之前预置大队列（覆盖协议 1400B 缓冲上限并留余量）
+  Serial.setRxBufferSize(2048);
+  // 默认 TX 超时仅 100ms：screenshot 一次写 25KB 在 Windows 主机慢读时需 ~100ms+，超时会导致短写并把
+  // HWCDC 内部 connected 标志清 false 造成后续回包连环丢弃；扩到 1000ms 并保留断线保护
+  Serial.setTxTimeoutMs(1000);
   Serial.begin(115200);
   Serial.println("[fnfo-2.1] boot");
   gfx->begin(40000000);
@@ -480,7 +509,7 @@ void applyJson(JsonDocument& doc, uint8_t channel) {
   if (!online) { draw(); return; }
 
   uiType = doc["uiType"] | "card";            // 数据界面样式；缺失/非法值回退卡片布局
-  if (uiType != "default" && uiType != "bars" && uiType != "dash") uiType = "card";
+  if (uiType != "default" && uiType != "bars" && uiType != "dash" && uiType != "eva") uiType = "card";
   colorsApplied = applyUiColors(doc, uiType.c_str());   // DIY 配色：先恢复默认再叠加本帧 colors
   devName = doc["name"] | "--";               // 设备名称（推送 name 字段）；旧版桥无此字段时保持 --
 
@@ -501,6 +530,16 @@ void applyJson(JsonDocument& doc, uint8_t channel) {
   upStr = d ? String(d) + "天" + String(h) + "时" : String(h) + "时" + String(m) + "分";
 
   draw();
+}
+
+// 标准 CRC-32（与 zlib.crc32 完全一致）：用于 screenshot 帧尾校验，识别 USB 传输丢包/错位
+static uint32_t fnfo_crc32(const uint8_t* data, size_t len) {
+  uint32_t c = 0xFFFFFFFFu;
+  for (size_t i = 0; i < len; i++) {
+    c ^= data[i];
+    for (int b = 0; b < 8; b++) c = (c & 1u) ? ((c >> 1) ^ 0xEDB88320u) : (c >> 1);
+  }
+  return c ^ 0xFFFFFFFFu;
 }
 
 void parseLine(String line) {
@@ -527,10 +566,22 @@ void parseLine(String line) {
 
   if (strcmp(cmd, "screenshot") == 0) {
     // 回读画布原始像素供本机核对真实布局：只读帧缓冲，不触发重绘/刷屏、不改变心跳与通道优先级
+    // 2.3.9：512B 小块节拍发送降低 USB 主机驱动突发溢出，末尾附 \n<8位CRC32>\n 供 2.4.1 桥校验/重传；
+    // 旧工具只按定长前 25600B 截取，格式向后兼容
+    const uint8_t *fbData = (const uint8_t *)canvas->getFramebuffer();
+    const size_t fbLen = 160 * 80 * sizeof(uint16_t);
+    uint32_t crc = fnfo_crc32(fbData, fbLen);
     Serial.print("SCREENSHOT:");
-    Serial.print((int)(160 * 80 * sizeof(uint16_t)));
+    Serial.print((int)fbLen);
     Serial.print("\n");
-    Serial.write((const uint8_t *)canvas->getFramebuffer(), 160 * 80 * sizeof(uint16_t));
+    for (size_t off = 0; off < fbLen; off += 512) {
+      size_t rem = fbLen - off;
+      Serial.write(fbData + off, rem < 512 ? rem : 512);
+      Serial.flush();
+      delay(2);
+    }
+    Serial.printf("\n%08X\n", (unsigned int)crc);
+    Serial.flush();
     return;
   }
 
@@ -558,6 +609,7 @@ void draw() {
   if (uiType == "default") drawClassicData();
   else if (uiType == "bars") drawBarsData();
   else if (uiType == "dash") drawDashData();
+  else if (uiType == "eva") drawEvaData();
   else drawCardData();
   canvas->flush();
 }
@@ -821,6 +873,26 @@ void drawDashData() {
   printInkLeft(txS, x, 64, 12, COL_DASH_NET);
   canvas->setFont(ipFont);
   printInkRight(ip, 155, 64, 12, COL_DASH_WHT);
+}
+
+// uiType=eva：E 型号唯一参考数据屏——直接调用 ui_eva01_reference.h（坐标/字库与网页预览同源），
+// 颜色经 EvaPal 由当前帧 DIY 配色变量提供，时钟沿用 dash 的 ts + UTC+8 规则。
+void drawEvaData() {
+  fnfo_eva_ui::EvaPal pal = {
+    COL_EVA_BG, COL_EVA_PANEL, COL_EVA_PURPLE, COL_EVA_LIME,
+    COL_EVA_ORANGE, COL_EVA_TEXT, COL_EVA_DIM
+  };
+  char clockBuf[6] = "";
+  if (tsSec > 0) {
+    long t = (tsSec + FNFO_UTC_OFFSET_SEC) % 86400L;
+    if (t < 0) t += 86400L;
+    snprintf(clockBuf, sizeof(clockBuf), "%02d:%02d", (int)(t / 3600), (int)((t % 3600) / 60));
+  }
+  fnfo_eva_ui::EvaData d = {
+    cpuS.c_str(), memS.c_str(), ip.c_str(), clockBuf,
+    (int)(cpuVal + 0.5f), (int)(memVal + 0.5f)
+  };
+  fnfo_eva_ui::drawEvaData(canvas, pal, d);
 }
 
 // 动画状态键：天线灯相位 + 眨眼相位 + 等待页布局/文案相关状态位。

@@ -51,13 +51,14 @@ README_TEXT = """E · 紫绿撞色纯配色外壳 概念包（基于 A_shape_onl
 - 打开方式：Bambu Studio 选“打开项目”并选“加载项目配置”（不要选“仅导入模型几何”）。默认 P1S 0.4 + PLA + 0.2mm 层高 + 擦拭塔。
   详细槽位、切片克数与注意事项见包内 3mf/README_3MF_打印说明.md 及 eva_preview/downloads/3mf/README_3MF_打印说明.md。
 
-四、界面配色与布局参考（仅一套，未在真机刷写）
-- 已删除旧版 P1（初号机面甲）、P2（使徒警报）及眨眼/暴走/内部电源倒计时控件；屏幕文字也去掉了 EVA / 01，只写 fnOS / SYS。
-- 只保留一套 160×80 战术数据屏配色参考：紫罗兰顶栏 + 白字 fnOS/SYS/时钟 + 翠绿 CPU 分段条 + 暖橙内存分段条 + IP 与 SYNC OK。
-- 文件 firmware/ui_eva01_reference.h：已通过 ESP32-C3 riscv32-esp-elf-g++ -std=gnu++17 -Wall -Wextra -Werror 语法检查。
-- 用法：在包含 Arduino_GFX 与 U8g2 之后 #include 本头文件，准备 fnfo_eva_ui::EvaPal 与 fnfo_eva_ui::EvaData 后调用
-  fnfo_eva_ui::drawEvaData(canvas, pal, data);（调用方负责 flush）。
-- 正式固件逻辑与现有界面布局未改动；集成后请在真机编译并确认屏幕色彩偏移。
+四、唯一参考数据屏（界面 5：uiType=eva，已接入正式固件，未在真机刷写）
+- 已删除旧版 P1（初号机面甲）、P2（使徒警报）及眨眼/暴走/内部电源倒计时控件；屏幕文字只有 fnOS、时钟、CPU/内存标签与百分比、IP。
+- 只保留一套 160×80 战术数据屏：紫罗兰顶栏（左 fnOS / 右时钟）+ 翠绿 CPU 分段条 + 暖橙内存分段条 + 底部 IP 与橙色小方块指示。
+- 文件 firmware/ui_eva01_reference.h：与正式固件规范源字节一致，已通过 ESP32-C3 riscv32-esp-elf-g++ -std=gnu++17 -Wall -Wextra -Werror 检查。
+- 已作为界面 5（uiType="eva"）集成进 fnfo20 2.3.9（支持 7 槽 DIY 配色）与 robot_card（固定参考色），状态页/官网布局编号为 5。
+  旧固件收到 uiType="eva" 回退 card；本布局尚未在真机刷写，首次上机后建议用状态页「抓取当前屏幕」确认色彩偏移。
+- 源码调用方式：在包含 Arduino_GFX 与 U8g2 之后 #include 本头文件，准备 fnfo_eva_ui::EvaPal 与 fnfo_eva_ui::EvaData 后调用
+  fnfo_eva_ui::drawEvaData(canvas, pal, data);（调用方负责 flush 与面板极性）。
 
 五、重新生成（可选）
 - 导出 STL：python concept/build_eva_concept.py

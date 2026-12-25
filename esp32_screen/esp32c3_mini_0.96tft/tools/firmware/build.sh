@@ -42,6 +42,7 @@ SKETCH_DIR="${BUILD_DIR}/sketch/fnfo20"
 COMPILE_DIR="${BUILD_DIR}/compile"
 mkdir -p "${SKETCH_DIR}" "${COMPILE_DIR}" "${OUTPUT_DIR}"
 cp "${ROOT}/firmware/fnfo20/fnfo20.ino" "${SKETCH_DIR}/"
+cp "${ROOT}/firmware/fnfo20/ui_eva01_reference.h" "${SKETCH_DIR}/"
 
 # 只改临时副本：标签版本同时体现在设备 /api/status 与文件名中，工作区源码不被 CI 修改。
 sed -i -E "s/^#define FNFO_FW_VERSION[[:space:]]+\"[^\"]+\"/#define FNFO_FW_VERSION   \"${VERSION}\"/" \

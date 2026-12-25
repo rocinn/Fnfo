@@ -15,13 +15,15 @@
   - **AMS 四色**：`ams_parts/`（或本目录 `stl/parts/`）下 `body`/`trim`/`core`/`signal` 四件作为同一对象多零件导入，普通 **4 槽 AMS** 正好够用，所有色块同高顶面无悬空换色层、无需 Z 暂停；
   - **单色一体 + 补色**：只打 `stl/display_shim.stl` 一体件，靠 0.4mm 沟槽框线成形，也可晾干后用丙烯笔在框内补涂绿/灰/橙并擦平表面余漆。
 
-## 唯一界面配色参考（已删 P1 / P2，无 EVA/01 字样）
+## 唯一参考布局：界面 5 `uiType="eva"`（已接入正式固件）
 
-`P1 初号机面甲`、`P2 使徒警报` 及眨眼、触发暴走、内部电源倒计时控件均已删除。只保留一套 **160×80 战术数据屏**配色参考：紫罗兰顶栏（白字 `fnOS`、`SYS` 与时钟）+ 翠绿 CPU 分段条 + 暖橙内存分段条 + IP 与 `SYNC OK`（不出现 EVA / 01 字样）。
+`P1 初号机面甲`、`P2 使徒警报` 及眨眼、触发暴走、内部电源倒计时控件均已删除，屏幕上的 `SYS` 与 `SYNC OK` 字样也已去掉。EVA 方向只保留这一套 **160×80 战术数据屏**：紫罗兰顶栏（白字 `fnOS` 在左、时钟在右）+ 翠绿 CPU 分段条 + 暖橙内存分段条 + 底部 IP 与橙色小方块指示（屏幕文字不出现 EVA / 01 字样）。
 
-- C++ 参考实现：`firmware/ui_eva01_reference.h` 的 `fnfo_eva_ui::drawEvaData(Arduino_GFX* g, EvaPal pal, EvaData d)`（通过 ESP32-C3 `riscv32-esp-elf-g++ -std=gnu++17 -Wall -Wextra -Werror` 语法检查）。
-- 网页同源：`concept/generate_screen_assets.py` 从该头文件机械生成；文本渲染与仓库 `tftSim` 在 297 组样本下像素 0 差异，192 组状态矩阵 0 重叠 / 0 缺字 / 0 越界。
-- **正式固件源码未改动，界面未在真机刷写**，仅作后续界面布局与配色改造参考。
+- **正式固件已落地**：`ui_eva01_reference.h` 的规范源为 `../esp32_screen/esp32c3_mini_0.96tft/firmware/fnfo20/ui_eva01_reference.h`，`fnfo20` **2.3.9** 直接调用 `fnfo_eva_ui::drawEvaData` 实现 `uiType="eva"`（状态页/官网第 **5** 个布局按钮）；1.x 纯串口兼容固件 `robot_card` 也支持同一布局（固定参考配色）。
+- **DIY 配色与持久化**：状态页（fpk / Windows exe **2.4.1**）为 `eva` 提供 7 个独立色槽（`bg/panel/purple/lime/orange/text/dim`），经 `colors` 推送，回写 `UI_COLORS` 并跨重启保留；`UI_TYPE=eva` 跨重启保留。旧固件收到 `uiType="eva"` 回退 `card` 并忽略 EVA 配色键。
+- **IP 字号规则修正**：正式版 `ipFontFor` 显式切到候选大字体 `6x13B` 量宽（修复旧参考稿沿用上一处 `10x20` 残留字体量宽、且阈值 64 把 `192.168.1.6`（66px）也误降小字的问题）：墨迹宽 `≤70px` 用 `6x13B` 并在 `x=78` 画 4×4 暖橙指示块，超宽降 `5x8` 不画指示块，底栏右侧保持干净留白。
+- **同步与校验**：`concept/generate_screen_assets.py` 先把规范源同步到 `robot_card/ui_eva01_reference.h` 与本目录 `firmware/ui_eva01_reference.h`，再机械生成 `screen-scenes.js`，并运行 RISC-V `-Wall -Wextra -Werror` 交叉语法检查。`check_ui_colors.py` 校验三处配色表、头文件镜像与 `tft_sim.py` 生成同步一致；`test_eva_sim.mjs` 验证 292 帧正式 `tftSim.ts` 与参考头文件生成场景逐像素 0 差异，并断言原 `SYS` / `SYNC OK` 区域为纯底色。
+- **使用方式**：升级 `fnfo20` 至 **2.3.9** 并升级状态页应用（fpk / exe）至 **2.4.1**，在状态页「数据界面」点第 **5** 张缩略图（或官网首屏点 `5` 预览仿真），也可用调试脚本 `python source_data_app/bridge/fnos_sim.py COMx eva` 直接推送。**尚未在本机向真机刷写固件**，首次真机刷写后建议用状态页「抓取当前屏幕」确认 TFT 色彩偏移。
 
 ## 正式目录与版本
 
@@ -48,9 +50,11 @@ npm run dev -- --port 7200 --host 127.0.0.1
 python concept/build_eva_concept.py          # 1. OpenSCAD 导出全部 STL（body/trim/core/signal + all）
 python concept/verify_eva.py                # 2. 18 项几何与 A 兼容性校验 -> mesh-report.js
 python concept/export_slices.py             # 3. STL 截交轮廓与两个真实剖面 -> blueprint-data.js
-python concept/generate_screen_assets.py    # 4. C++ 头文件 -> screen-scenes.js + 交叉编译检查
+python concept/generate_screen_assets.py    # 4. 同步正式 EVA 头文件镜像 -> screen-scenes.js + 交叉编译检查
 python concept/package_release.py           # 5. 打包下载 ZIP
 ```
+
+界面一致性补充检查（在仓库根目录执行）：`python source_data_app/fpk/tools/check_ui_colors.py`、`python source_data_app/fpk/tools/test_eva_layout.py`、`node source_data_app/fpk/tools/test_eva_sim.mjs`。
 
 正式目录导出：`python ../esp32_screen/esp32c3_mini_0.96tft/case/variants/build_e_variant.py`（内含 `stl/` 三件集检查与四件体积守恒自检，当前差 `0.00000%`）；官网几何分包与七版射线检查：在 `case/color-preview/` 运行 `python build_variants_data.py`，仓库根目录运行 `python ray_check.py`。非默认路径 OpenSCAD 用环境变量 `OPENSCAD` 指定。
 

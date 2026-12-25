@@ -6,6 +6,7 @@
  *
  * 字库与绘制逻辑保持与真机固件 fnfo20.ino 逐像素一致；修改官网仿真后执行：
  *   node source_data_app/fpk/tools/sync_tft_sim.js
+ * 只校验不写文件（CI/一致性测试用）：加 --check。
  * （需先在 app/ 下执行 npm ci，以使用其中的 TypeScript 编译器做无差转译。）
  */
 
@@ -52,7 +53,7 @@ const py = `#!/usr/bin/env python3
 
 与官网 app/src/lib/tftSim.ts、u8g2Fonts.ts 及固件 fnfo20.ino 同源：
 浏览器端 canvas 直接解码同款 U8g2 原始字库点阵，按真机坐标绘制 default / card /
-bars / dash 四种界面，用于状态页布局缩略图与选中后的仿真屏幕预览。
+bars / dash / eva 五种界面，用于状态页布局缩略图与选中后的仿真屏幕预览。
 """
 
 import json
@@ -88,5 +89,14 @@ def sim_screen_js():
     return _CACHE
 `;
 
-fs.writeFileSync(OUT_PY, py, "utf8");
-console.log(`已生成 ${path.relative(ROOT, OUT_PY)}（${Buffer.byteLength(py, "utf8")} 字节，${entries.length} 个字库）`);
+if (process.argv.includes("--check")) {
+    const existing = fs.existsSync(OUT_PY) ? fs.readFileSync(OUT_PY, "utf8") : "";
+    if (existing !== py) {
+        console.error("tft_sim.py 与 tftSim.ts 不同步：请运行 node source_data_app/fpk/tools/sync_tft_sim.js");
+        process.exit(1);
+    }
+    console.log(`tft_sim.py 与 tftSim.ts 字节级同步（${entries.length} 个字库）`);
+} else {
+    fs.writeFileSync(OUT_PY, py, "utf8");
+    console.log(`已生成 ${path.relative(ROOT, OUT_PY)}（${Buffer.byteLength(py, "utf8")} 字节，${entries.length} 个字库）`);
+}

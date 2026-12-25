@@ -15,11 +15,12 @@ find_python() {
 
 # 把向导选择写入 etc/bridge.conf；向导未给出的项回退到现有配置，首次安装写默认值
 # THEME 不由向导设置：始终沿用现有值（状态页切换主题后回写在此），首次安装默认 auto
-# 2.1 配置键只有 SERIAL_DEV/UI_TYPE/THEME/SERIAL_PUSH/BLE_PUSH/BLE_*：
+# 2.1 配置键 SERIAL_DEV/UI_TYPE/THEME/SERIAL_PUSH/BLE_PUSH/BLE_* 与 2.4.0 的 UI_COLORS 均保留：
 #     重写时自动丢弃 2.0 遗留的 PUSH_TRANSPORT/WIFI_* 键（Wi-Fi 通道已移除）；
 #     Wi-Fi 密码与 PoP 从来不是配置键（WIFI_PASSWORD / BLE_POP 不落盘）
 update_conf() {
     local serial="" ui_type="" theme="" serial_push="" ble_push="" ble_adapter="" ble_addr=""
+    local ui_colors="${UI_COLORS:-}"
     if [ -f "${TRIM_PKGETC}/bridge.conf" ]; then
         . "${TRIM_PKGETC}/bridge.conf"
         serial="${SERIAL_DEV:-}"
@@ -29,6 +30,7 @@ update_conf() {
         ble_push="${BLE_PUSH:-}"
         ble_adapter="${BLE_ADAPTER:-}"
         ble_addr="${BLE_DEVICE_ADDR:-}"
+        ui_colors="${UI_COLORS:-}"
     fi
     if [ -n "${wizard_serial_custom:-}" ]; then
         serial="${wizard_serial_custom}"
@@ -48,9 +50,9 @@ update_conf() {
     mkdir -p "${TRIM_PKGETC}"
     # %q 为 Bash 安全转义：含空格/美元符号/命令替换的值写入后，下次 source 仍还原为
     # 原字符串，不会被 shell 二次解释；umask 077 + tmp 原子替换保证权限 600 不放宽
-    printf 'SERIAL_DEV=%q\nUI_TYPE=%q\nTHEME=%q\nSERIAL_PUSH=%q\nBLE_PUSH=%q\nBLE_ADAPTER=%q\nBLE_DEVICE_ADDR=%q\n' \
+    printf 'SERIAL_DEV=%q\nUI_TYPE=%q\nTHEME=%q\nSERIAL_PUSH=%q\nBLE_PUSH=%q\nBLE_ADAPTER=%q\nBLE_DEVICE_ADDR=%q\nUI_COLORS=%q\n' \
       "${serial}" "${ui_type}" "${theme}" \
-      "${serial_push}" "${ble_push}" "${ble_adapter}" "${ble_addr}" \
+      "${serial_push}" "${ble_push}" "${ble_adapter}" "${ble_addr}" "${ui_colors}" \
       > "${TRIM_PKGETC}/bridge.conf.tmp" &&
       mv -f "${TRIM_PKGETC}/bridge.conf.tmp" "${TRIM_PKGETC}/bridge.conf"
 }

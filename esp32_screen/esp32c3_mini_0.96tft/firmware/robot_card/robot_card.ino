@@ -6,6 +6,7 @@
  *   default 经典三段式（CPU/内存 → 大号居中 IP → 已运行，单色版同款布局）/
  *   bars 进度条卡片（蓝顶 IP + CPU/内存进度条 + 温度/网速 + 设备名/运行时间页脚）/
  *   dash 深色仪表盘（圆点 + 设备名 name + 时钟 + 双进度条 + 网速/IP，无「在线」字样）；
+ *   eva E 型号唯一参考数据屏（紫顶 fnOS/时钟 + 翠绿/暖橙 12 段条 + 底部 IP，固定参考配色，无 SYS/SYNC OK）；
  *   字段缺失或非法值一律按 card 处理，收到新值即时切换
  *
  * 硬件接线（彩屏 8 针 -> ESP32-C3 Super Mini）:
@@ -34,6 +35,7 @@
 #include <U8g2lib.h>                    // 只用字体数据；Arduino_GFX 探测到它会自动开启 U8g2 字体支持
 #include <Arduino_GFX_Library.h>
 #include <ArduinoJson.h>
+#include "ui_eva01_reference.h"           // E 型号唯一参考数据屏（与 fnfo20 / 网页预览同源）
 
 // dash 布局顶栏时钟时区偏移（秒）：推送 ts 为 UTC Unix 时间戳，默认东八区 UTC+8
 #define FNFO_UTC_OFFSET_SEC (8L * 3600L)
@@ -95,6 +97,7 @@ void drawCardData();
 void drawClassicData();
 void drawBarsData();
 void drawDashData();
+void drawEvaData();
 void draw();
 void drawArrow(int x, int yTop, bool down, uint16_t color);
 String fmtRate(long bps);
@@ -106,7 +109,7 @@ InkBox printInkCenter(const String& s, int x0, int w, int y0, int h, uint16_t co
 void drawFooterSplit(const String& name, const String& up, int y0, int h, int leftX, int rightX, uint16_t color);
 
 String ip = "--", upStr = "--", cpuS = "--", memS = "--";
-String uiType = "card";                       // 数据显示界面：card / default / bars / dash（由串口 JSON 的 uiType 控制）
+String uiType = "card";                       // 数据显示界面：card / default / bars / dash / eva（由串口 JSON 的 uiType 控制）
 String devName = "--";                        // 设备名称：串口 JSON 的 name 字段（bars 页脚左侧与 dash 顶栏显示）
 float cpuVal = 0, memVal = 0, cpuTemp = 0;    // 进度条百分比数值与 CPU 温度（bars/dash 用）
 bool hasTemp = false;                         // cputemp 是否有效（null 时为 false，显示 --）
@@ -119,6 +122,10 @@ const unsigned long OFFLINE_MS = 3000;        // 超时判定阈值（毫秒）
 const unsigned long FRAME_MS = 50;            // 动画帧间隔（毫秒）
 
 void setup() {
+  // 与 fnfo20 一致：预置 2048B USB 串口 RX 队列（默认 256B 对长 JSON 行/配色字段会溢出丢尾），须在 begin 前调用；
+  // TX 超时扩至 1000ms 避免 screenshot 25KB 回传在主机慢读时超时短写
+  Serial.setRxBufferSize(2048);
+  Serial.setTxTimeoutMs(1000);
   Serial.begin(115200);
   Serial.println("[fnos-display] boot ok");   // 串口可见此行 = 固件已跑起来，方便远程排障
   gfx->begin(40000000);
@@ -143,17 +150,37 @@ void loop() {
   }
 }
 
+// 标准 CRC-32（与 zlib.crc32 一致）：screenshot 帧尾校验
+static uint32_t fnfo_crc32(const uint8_t* data, size_t len) {
+  uint32_t c = 0xFFFFFFFFu;
+  for (size_t i = 0; i < len; i++) {
+    c ^= data[i];
+    for (int b = 0; b < 8; b++) c = (c & 1u) ? ((c >> 1) ^ 0xEDB88320u) : (c >> 1);
+  }
+  return c ^ 0xFFFFFFFFu;
+}
+
 void parseLine(String line) {
   JsonDocument doc;
   if (deserializeJson(doc, line)) return;
 
   const char *cmd = doc["cmd"] | "";
   if (strcmp(cmd, "screenshot") == 0) {
-    // 回读画布原始像素（SCREENSHOT:25600\n + 小端 RGB565 数据），不更新心跳、不重绘
+    // 回读画布原始像素（SCREENSHOT:25600\n + 小端 RGB565 + \nCRC32\n），不更新心跳、不重绘
+    const uint8_t *fbData = (const uint8_t *)canvas->getFramebuffer();
+    const size_t fbLen = 160 * 80 * sizeof(uint16_t);
+    uint32_t crc = fnfo_crc32(fbData, fbLen);
     Serial.print("SCREENSHOT:");
-    Serial.print((int)(160 * 80 * sizeof(uint16_t)));
+    Serial.print((int)fbLen);
     Serial.print("\n");
-    Serial.write((const uint8_t *)canvas->getFramebuffer(), 160 * 80 * sizeof(uint16_t));
+    for (size_t off = 0; off < fbLen; off += 512) {
+      size_t rem = fbLen - off;
+      Serial.write(fbData + off, rem < 512 ? rem : 512);
+      Serial.flush();
+      delay(2);
+    }
+    Serial.printf("\n%08X\n", (unsigned int)crc);
+    Serial.flush();
     return;
   }
 
@@ -164,7 +191,7 @@ void parseLine(String line) {
   everOnline = true;
 
   uiType = doc["uiType"] | "card";      // 数据界面样式；缺失/非法值回退卡片布局
-  if (uiType != "default" && uiType != "bars" && uiType != "dash") uiType = "card";
+  if (uiType != "default" && uiType != "bars" && uiType != "dash" && uiType != "eva") uiType = "card";
   devName = doc["name"] | "--";
 
   ip   = doc["ip"].as<String>();
@@ -448,6 +475,26 @@ void drawDashData() {
   printInkRight(ip, 155, 64, 12, COL_DASH_WHT);
 }
 
+// uiType=eva：E 型号唯一参考数据屏——与 fnfo20 / 网页预览共用 ui_eva01_reference.h；
+// 1.x 纯串口固件沿用固定参考配色（不解析 DIY colors 字段，与其它页一致）。
+void drawEvaData() {
+  fnfo_eva_ui::EvaPal pal = {
+    COL565(27, 16, 40), COL565(45, 26, 68), COL565(147, 89, 226), COL565(24, 201, 107),
+    COL565(245, 146, 22), COL565(255, 255, 255), COL565(66, 40, 99)
+  };
+  char clockBuf[6] = "";
+  if (tsSec > 0) {
+    long t = (tsSec + FNFO_UTC_OFFSET_SEC) % 86400L;
+    if (t < 0) t += 86400L;
+    snprintf(clockBuf, sizeof(clockBuf), "%02d:%02d", (int)(t / 3600), (int)((t % 3600) / 60));
+  }
+  fnfo_eva_ui::EvaData d = {
+    cpuS.c_str(), memS.c_str(), ip.c_str(), clockBuf,
+    (int)(cpuVal + 0.5f), (int)(memVal + 0.5f)
+  };
+  fnfo_eva_ui::drawEvaData(canvas, pal, d);
+}
+
 // 数据页用 INVON 极性（与仿真同色）；「等待NAS数据」待机页切回 INVOFF 极性，保持原显示效果
 void setPanelPolarity(bool forIdle) {
   if (!TFT_IPS) return;
@@ -466,6 +513,7 @@ void draw() {
   if (uiType == "default") drawClassicData();
   else if (uiType == "bars") drawBarsData();
   else if (uiType == "dash") drawDashData();
+  else if (uiType == "eva") drawEvaData();
   else drawCardData();
   canvas->flush();
 }
