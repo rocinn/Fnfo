@@ -9,7 +9,7 @@
 
 ## 第三方 / 复用组件
 - **Three.js**（含 `OrbitControls`）：位于 `vendor/`，MIT License，许可证原文见 `vendor/LICENSE`。沿用仓库 `d_tv_preview/vendor/` 中的本地副本，无运行时 CDN 请求。
-- **U8g2 字体点阵**：`tft-fonts-data.js` 由本仓库 `app/src/lib/u8g2Fonts.ts`（u8g2 2.36.19，与 ESP32 固件链接字库同源）解码并仅截取本界面用到的字符生成；文本度量与绘制算法对齐 `app/src/lib/tftSim.ts` 与固件 `fnfo20.ino`。本仓库自身代码遵循根目录 MITNC-1.1 `LICENSE`。
+- **U8g2 字体点阵**：`tft-fonts-data.js` 由本仓库 `app/src/lib/u8g2Fonts.ts`（u8g2 2.36.19，与 ESP32 固件链接字库同源）解码并仅截取本界面用到的字符生成；文本度量与绘制算法对齐 `app/src/lib/tftSim.ts` 与固件 `fnfo20.ino`。本仓库自身代码遵循根目录 MITNC-1.0（MIT + No Claude）`LICENSE`。
 
 ## 配色参考说明
 - 外壳配色关系参考用户在对话中提供的色块面板图片（黑外框、紫底、绿角块、灰侧条、对角橙点）；**本仓库与 HTML 页面均不内嵌该参考照片**，仅将其色彩构成转化为几何分色嵌件与十六进制色值。

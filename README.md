@@ -154,4 +154,4 @@ Windows 客户端（依赖见 `source_data_app/exe/requirements.lock`）：
 
 ## 许可证
 
-MIT + No Capture License（MITNC-1.1），见 [LICENSE](LICENSE) 与 [许可证原文](https://github.com/the-shop/mitnc)。
+MIT + No Claude License（MITNC-1.0），见 [LICENSE](LICENSE) 与 [许可证原文](https://github.com/the-shop/mitnc)。
