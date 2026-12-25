@@ -1,7 +1,7 @@
 # 外壳 STL 发布说明
 
 3D 打印外壳（ESP32-C3 + 0.96 寸 TFT）独立版本线，与 fpk / exe / bin 互不影响。
-`stl-v<版本>` 标签仅作版本标记，不触发 GitHub Actions 构建；STL 直接取自仓库 `variants/*/stl/`。
+自 `stl-v1.5.1` 起，推送 `stl-v<版本>` 标签会触发 `build-stl.yml`（`tools/package_stl_pack.py`），自动把七款单色打印三件套 STL（取自 `variants/*/stl/`）、`ams_parts/` 分件与 D1/D2/E/F `3mf/` 多色工程（含打印说明与盘面图）打成 `fnfo-case-stl-3mf-v<版本>.zip` 并发布到 GitHub Release（附 SHA256 校验）。
 
 > **后续配套界面说明（外壳 STL 与版本线不变）**：`fnfo20` **2.3.10** 与状态页应用 **2.4.2** 为 D1/D2 补充专属主题界面 6 `uiType="d1"` 与界面 7 `uiType="d2"`（共享头文件 `firmware/fnfo20/ui_d1_tv.h` / `ui_d2_tv.h` 同步到 `robot_card`）；本次不改动任何 `variants/*/stl/`、`ams_parts/` 或 `3mf/` 文件，`stl-v1.5.0` 及所有几何哈希保持不变；固件 2.3.10 已在 COM4 真机刷写并通过界面 6/7 共 17 帧像素 0 差异回读验证（CRC32 全通过）。
 

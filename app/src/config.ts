@@ -9,11 +9,10 @@ export const MAIN_DOC_URL =
 export const APP_VERSION = '2.4.4'
 /** 固件独立版本 */
 export const FW_VERSION = '2.3.11'
-/** 外壳 STL 独立版本（stl-v<版本> 标签仅作版本标记，不触发 CI） */
+/** 外壳 STL 独立版本（推送 stl-v<版本> 标签自动打包 STL + 3MF 发布 Release） */
 export const STL_VERSION = '1.5.1'
-/** 外壳 STL 发布说明 */
-export const STL_RELEASES_URL =
-  'https://github.com/rocinn/Fnfo/blob/main/esp32_screen/esp32c3_mini_0.96tft/case/RELEASES.md'
+/** 外壳 STL 当前版本 Release（含 STL + 3MF ZIP 下载） */
+export const STL_RELEASES_URL = `${REPO_URL}/releases/tag/stl-v${STL_VERSION}`
 /** MakerWorld 模型页（外壳一键打印配置：AMS 多色 / 单色） */
 export const MAKERWORLD_URL =
   'https://makerworld.com.cn/zh/models/3513398'

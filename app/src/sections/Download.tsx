@@ -32,10 +32,10 @@ const ARTIFACTS = [
   },
   {
     icon: Printer,
-    name: '外壳 STL（A/B/C/D1/D2/E/F）',
+    name: '外壳 STL + 3MF（七款）',
     version: `v${STL_VERSION}`,
     tag: 'stl-v' + STL_VERSION,
-    desc: '七种外观三件套（底板 / 盖子 / 前面板）：A/B/C + 小电视 D1/D2 + 紫绿撞色 E + 光之色带 F；含隐藏式定位凸台与凹槽。',
+    desc: '七款单色打印三件套 STL + D1/D2/E/F 多色 3MF 工程与 AMS 分件打包 ZIP，附打印说明，开箱即打。',
     href: STL_RELEASES_URL,
     primary: true,
   },
@@ -129,10 +129,11 @@ export default function Download() {
 
         <p className="mt-6 rounded-xl border border-border bg-card px-4 py-3 text-xs leading-relaxed text-muted-foreground shadow-fluent-card">
           版本策略：fpk 与 exe 共用版本号（当前 v{APP_VERSION}），固件独立演进（当前 v{FW_VERSION}），
-          外壳 STL 独立版本（当前 v{STL_VERSION}，stl 标签仅作版本标记、不触发构建）。
+          外壳 STL 独立版本（当前 v{STL_VERSION}，推送 stl 标签自动打包单色 STL + 多色 3MF 工程 ZIP 发布）。
           向仓库推送 <code className="font-mono-num">fpk-v&lt;版本&gt;</code>、
           <code className="font-mono-num">exe-v&lt;版本&gt;</code>、
-          <code className="font-mono-num">bin-v&lt;固件版本&gt;</code> 标签，GitHub Actions 自动构建发布；
+          <code className="font-mono-num">bin-v&lt;固件版本&gt;</code>、
+          <code className="font-mono-num">stl-v&lt;STL版本&gt;</code> 标签，GitHub Actions 自动构建发布；
           fpk 标签与 manifest 版本不符时 CI 直接失败。
         </p>
       </div>

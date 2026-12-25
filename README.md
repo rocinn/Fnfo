@@ -65,7 +65,7 @@ Fnfo/
 | `fpk-v<版本>` | `fnfo-v<版本>.fpk` | `build-fpk.yml` / ubuntu-latest |
 | `exe-v<版本>` | `fnfo-pc-v<版本>.exe` + SHA256 | `build-exe.yml` / windows-latest |
 | `bin-v<版本>` | 固件 BIN + merged BIN + SHA256 | `build-bin.yml` / ubuntu-latest |
-| `stl-v<版本>` | 仅版本标记，不触发构建；外壳 STL 直接取自仓库 | 无需 CI |
+| `stl-v<版本>` | 七款单色 STL + AMS 分件 + 多色 3MF 工程打包 ZIP + SHA256 | `build-stl.yml` / ubuntu-latest |
 
 版本策略：
 
@@ -73,8 +73,10 @@ Fnfo/
   `source_data_app/fpk/fnfo/manifest`，标签与 manifest 不符时 CI 直接失败
 - **固件独立版本**：版本即 `firmware/fnfo20/fnfo20.ino` 中的 `FNFO_FW_VERSION`，
   只在固件代码变化时升级并打 `bin-v<固件版本>` 标签
-- **外壳 STL 独立版本**（当前 v1.0.0）：`stl-v<版本>` 标签仅作版本标记、不触发
-  构建，STL 直接取仓库 `case/variants/*/stl/`；间隙微调进补丁号，结构改动进次版本号，
+- **外壳 STL 独立版本**（当前 v1.5.1）：版本即 `config.ts` 的 `STL_VERSION`，打 `stl-v<版本>` 标签
+  由 `build-stl.yml` 调用 `tools/package_stl_pack.py` 自动打包 `case/variants/*/stl/` 单色三件套、
+  `ams_parts/` 分件与 `3mf/` 多色工程（含 3MF 打印说明）为 `fnfo-case-stl-3mf-v<版本>.zip` 并发布 Release；
+  标签与 `STL_VERSION` 不符时 CI 直接失败。间隙微调进补丁号，结构改动进次版本号，
   发布说明见 [case/RELEASES.md](esp32_screen/esp32c3_mini_0.96tft/case/RELEASES.md)
 
 ## 数据协议
