@@ -32,7 +32,7 @@
  *   百分比数值独立「value」（COL_DASH_VAL），删除「sub」，拆出「label」=CPU/内存文字
  *   （COL_DASH_LBL）与「net」=上传/下载（COL_DASH_NET），「track」=进度条右半部分
  * 2.3.9 界面：新增 eva（界面 5，E 型号唯一参考布局 uiType="eva"）——紫罗兰顶栏 fnOS/时钟 + 翠绿 CPU
- *   12 段条 + 暖橙内存 12 段条 + 底部 IP（直接调用 ui_eva01_reference.h，与预览同源，无 SYS/SYNC OK 字样）；
+ *   18 段条 + 暖橙内存 18 段条 + 底部 IP（直接调用 ui_eva01_reference.h，与预览同源，无 SYS/SYNC OK 字样）；
  *   支持 7 槽 DIY 配色（bg/panel/purple/lime/orange/text/dim）
  * 2.3.9 串口修复：USB 串口 RX 队列在 Serial.begin 前由默认 256B 扩至 2048B，修复多槽 DIY 配色等 >256B
  *   JSON 行在刷屏期间溢出丢尾字节被整行丢弃的固有问题（HWCDC / TinyUSB CDC 通用）；TX 超时扩至 1000ms
@@ -42,6 +42,8 @@
  *   （与 d_tv_preview 同源生成），d1 支持 6 槽、d2 支持 7 槽 DIY 配色；旧固件收到 d1/d2 回退 card
  * 2.3.11 界面：eva（5）/ d1（6）/ d2（7）顶栏左侧写死的 fnOS 改为实时设备名（推送 name 字段 devName），
  *   超宽按 7x13B 墨迹自动整字截断并与右侧时钟保留 ≥8px 间隙（dash 4 本就用 devName）
+ * 2.3.12 界面：eva（5）布局优化——CPU/内存标签加大（7x13B/WQY14）、数值上移、左右 18 段 3×7 细颗粒条、
+ *   底部分割线下移至 y=56、底部 9x15B 适中字号 IP（无右端小方块）
  *
  * 2.1 数据通道（相对 2.0 移除全部 Wi-Fi/配网逻辑）：
  *   - 串口（第 1 通道，默认）：每行一条 JSON，115200，插上 USB 即始终可用
@@ -107,7 +109,7 @@
 #include <freertos/semphr.h>
 
 // ---- 配置宏（按需修改后重新烧录）----
-#define FNFO_FW_VERSION   "2.3.11"
+#define FNFO_FW_VERSION   "2.3.12"
 // dash 布局顶栏时钟时区偏移（秒）：推送 ts 为 UTC Unix 时间戳，默认东八区 UTC+8
 #define FNFO_UTC_OFFSET_SEC (8L * 3600L)
 // BLE 广播名前缀（≤29 字符约束见 protocomm_ble.h MAX_BLE_DEVNAME_LEN）：运行期拼接

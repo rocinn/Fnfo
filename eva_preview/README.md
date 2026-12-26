@@ -21,8 +21,8 @@
 
 - **正式固件已落地**：`ui_eva01_reference.h` 的规范源为 `../esp32_screen/esp32c3_mini_0.96tft/firmware/fnfo20/ui_eva01_reference.h`，`fnfo20` **2.3.9** 直接调用 `fnfo_eva_ui::drawEvaData` 实现 `uiType="eva"`（状态页/官网第 **5** 个布局按钮）；1.x 纯串口兼容固件 `robot_card` 也支持同一布局（固定参考配色）。
 - **DIY 配色与持久化**：状态页（fpk / Windows exe **2.4.1**）为 `eva` 提供 7 个独立色槽（`bg/panel/purple/lime/orange/text/dim`），经 `colors` 推送，回写 `UI_COLORS` 并跨重启保留；`UI_TYPE=eva` 跨重启保留。旧固件收到 `uiType="eva"` 回退 `card` 并忽略 EVA 配色键。
-- **IP 字号规则修正**：正式版 `ipFontFor` 显式切到候选大字体 `6x13B` 量宽（修复旧参考稿沿用上一处 `10x20` 残留字体量宽、且阈值 64 把 `192.168.1.6`（66px）也误降小字的问题）：墨迹宽 `≤70px` 用 `6x13B` 并在 `x=78` 画 4×4 暖橙指示块，超宽降 `5x8` 不画指示块，底栏右侧保持干净留白。
-- **同步与校验**：`concept/generate_screen_assets.py` 先把规范源同步到 `robot_card/ui_eva01_reference.h` 与本目录 `firmware/ui_eva01_reference.h`，再机械生成 `screen-scenes.js`，并运行 RISC-V `-Wall -Wextra -Werror` 交叉语法检查。`check_ui_colors.py` 校验三处配色表、头文件镜像与 `tft_sim.py` 生成同步一致；`test_eva_sim.mjs` 验证 292 帧正式 `tftSim.ts` 与参考头文件生成场景逐像素 0 差异，并断言原 `SYS` / `SYNC OK` 区域为纯底色。
+- **布局上移与细颗粒进度条**：CPU / 内存标签分别升至 `7x13B` / `WQY14`，CPU 值、内存值上移，左右进度条为 **18 段细颗粒**（单颗粒 `3×7`、`步距 4px`、1px 间距，总长仍占满原 71px 栏宽 `x=5..75` 与 `x=84..154`，末两段高负载提醒色）。中缝竖线底端对齐到 `y=50`，底部分割线位于 `y=56`；IP 统一用 `9x15B`（墨迹高 11px、位置 `y=64..74`），无右侧小方块。全部 IPv4（宽 ≤134px）均满足 `≤138px` 不跳字号，超长非标准串依次降 `6x13B`（`≤146px`）、`5x8`。量宽用 `setTextWrap(false)` 防止折行失真。量宽用 `setTextWrap(false)` 防止折行失真。
+- **同步与校验**：`concept/generate_screen_assets.py` 先把规范源同步到 `robot_card/ui_eva01_reference.h` 与本目录 `firmware/ui_eva01_reference.h`，再机械生成 `screen-scenes.js`，并运行 RISC-V `-Wall -Wextra -Werror` 交叉语法检查。`check_ui_colors.py` 校验三处配色表、头文件镜像与 `tft_sim.py` 生成同步一致；`test_eva_sim.mjs` 验证 315 帧正式 `tftSim.ts` 与参考头文件生成场景逐像素 0 差异，并断言顶栏与底栏留白为纯底色。
 - **使用方式**：升级 `fnfo20` 至 **2.3.9** 并升级状态页应用（fpk / exe）至 **2.4.1**，在状态页「数据界面」点第 **5** 张缩略图（或官网首屏点 `5` 预览仿真），也可用调试脚本 `python source_data_app/bridge/fnos_sim.py COMx eva` 直接推送。**尚未在本机向真机刷写固件**，首次真机刷写后建议用状态页「抓取当前屏幕」确认 TFT 色彩偏移。
 
 ## 正式目录与版本

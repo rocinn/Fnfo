@@ -144,9 +144,15 @@ function measureInk(g, s) {{
 }}
 
 export function ipFontFor(g, s) {{
+  g.setTextWrap(false);
+  g.setFontById(F_9X15B);
+  let w = measureInk(g, s).w;
+  if (w <= 138) {{ g.setTextWrap(true); return F_9X15B; }}
   g.setFontById(F_6X13B);
-  const b = measureInk(g, s);
-  return b.w <= 70 ? F_6X13B : F_5X8;
+  w = measureInk(g, s).w;
+  g.setTextWrap(true);
+  if (w <= 146) return F_6X13B;
+  return F_5X8;
 }}
 
 function measureW(g, s, fontId) {{
@@ -221,6 +227,7 @@ public:
   void setFont(const uint8_t*) {}
   void setTextColor(uint16_t) {}
   void setCursor(int, int) {}
+  void setTextWrap(bool) {}
   void print(const char*) {}
   void getTextBounds(const char*, int, int, int16_t* bx, int16_t* by, uint16_t* bw, uint16_t* bh) {
     *bx = 0; *by = 0; *bw = 0; *bh = 0;

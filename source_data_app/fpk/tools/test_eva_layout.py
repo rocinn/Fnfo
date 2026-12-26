@@ -80,7 +80,7 @@ def check_static_sources():
 
     ino20 = (ROOT / "esp32_screen/esp32c3_mini_0.96tft/firmware/fnfo20/fnfo20.ino").read_text(encoding="utf-8")
     mver = re.search(r'#define\s+FNFO_FW_VERSION\s+"([^"]+)"', ino20)
-    check(mver and mver.group(1) == "2.3.11", f"fnfo20 固件版本应为 2.3.11，实际 {mver and mver.group(1)}")
+    check(mver and mver.group(1) == "2.3.12", f"fnfo20 固件版本应为 2.3.12，实际 {mver and mver.group(1)}")
 
     # 独立桥脚本与模拟器白名单
     for rel in (
@@ -95,9 +95,9 @@ def check_static_sources():
         check(ui_types == EXPECTED_UI_TYPES, f"{rel} UI_TYPES 应为 {EXPECTED_UI_TYPES}，实际 {ui_types}")
 
     manifest = (ROOT / "source_data_app/fpk/fnfo/manifest").read_text(encoding="utf-8")
-    check(re.search(r"^version=2\.4\.4\s*$", manifest, re.M) is not None, "manifest 版本应为 2.4.4")
+    check(re.search(r"^version=2\.4\.5\s*$", manifest, re.M) is not None, "manifest 版本应为 2.4.5")
     cfg = (ROOT / "app/src/config.ts").read_text(encoding="utf-8")
-    check("APP_VERSION = '2.4.4'" in cfg and "FW_VERSION = '2.3.11'" in cfg, "官网 config.ts 版本未同步")
+    check("APP_VERSION = '2.4.5'" in cfg and "FW_VERSION = '2.3.12'" in cfg, "官网 config.ts 版本未同步")
 
 
 def main():

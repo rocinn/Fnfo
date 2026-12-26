@@ -256,11 +256,11 @@
         <div>
           <span class="feature-tag">正式界面 5 · uiType="eva"</span>
           <h3 class="ref-title">紫绿战术数据屏</h3>
-          <p class="ref-desc">顶栏紫罗兰底配白色 <code>fnOS</code>（左）与时钟（右），左侧一条翠绿识别线；左列 CPU 用翠绿分段条、右列内存用暖橙分段条（第 11/12 段高负载提醒），底部深色条只放 IP 与橙色小方块指示（已去掉 <code>SYS</code> 与 <code>SYNC OK</code> 字样）。沿用现有推送字段无需新协议；状态页布局编号 <code>5</code>，支持 7 槽 DIY 配色。IP 按 6×13B 实测量宽：≤70px 保留大字与橙色指示块（含 <code>192.168.1.6</code>），超宽自动降 5×8。</p>
+          <p class="ref-desc">顶栏紫罗兰底配白色设备名（左）与时钟（右），左侧一条翠绿识别线；左列 CPU 用翠绿 18 段细颗粒条、右列内存用暖橙 18 段细颗粒条（末两段高负载提醒），数值、横向分段条与下方分割线整体上移，CPU / 内存标签放大一号；左右颗粒进度条细分至 18 段（单颗粒 3×7），底部分割线下移至 y=56，底部信息条只放 9×15B 适中字号 IP（无右侧小方块）（已去掉 <code>SYS</code> 与 <code>SYNC OK</code> 字样）。沿用现有推送字段无需新协议；状态页布局编号 <code>5</code>，支持 7 槽 DIY 配色。IP 按 logisoso20 实测量宽：≤148px 用 2 倍大字（宽 ≤134px 时右侧加画橙色指示块），超宽依次降 10×20、5×8。</p>
           <dl class="spec-dl">
             <div><dt>分辨率 / 色深</dt><dd>160 × 80 · RGB565</dd></div>
             <div><dt>点阵字库</dt><dd>U8g2（与 fnfo20.ino 同源）</dd></div>
-            <div><dt>防重叠策略</dt><dd>6×13B 墨迹宽 &gt;70px 自动降 5×8</dd></div>
+            <div><dt>防重叠策略</dt><dd>9×15B 墨迹宽 &gt;138px 自动降 6×13B / 5×8</dd></div>
             <div><dt>入口函数</dt><dd>fnfo_eva_ui::drawEvaData(canvas, pal, data)</dd></div>
           </dl>
         </div>

@@ -1,4 +1,4 @@
-# fnfo（fnOS fpk 应用包源码，2.4.4）
+# fnfo（fnOS fpk 应用包源码，2.4.5）
 
 把独立桥接脚本 `source_data_app/bridge/fnos_bridge.py` 的功能包装成 fnOS 应用中心的
 Native 应用，并在 2.1

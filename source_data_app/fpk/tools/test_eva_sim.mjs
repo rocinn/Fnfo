@@ -110,8 +110,8 @@ function compare(label, input, opts = {}) {
   return { got, ref };
 }
 
-// A. 全部 12 段分段阈值与四舍五入边界
-const THRESHOLD_VALS = [0, 4, 5, 12, 13, 20, 21, 29, 30, 37, 38, 45, 46, 54, 55, 62, 63, 70, 71, 79, 80, 87, 88, 95, 96, 100];
+// A. 全部 18 段分段阈值与四舍五入边界
+const THRESHOLD_VALS = [0, 2, 3, 8, 9, 13, 14, 19, 20, 25, 26, 30, 31, 36, 37, 41, 42, 47, 48, 52, 53, 58, 59, 63, 64, 69, 70, 74, 75, 80, 81, 86, 87, 91, 92, 97, 98, 100];
 const IPS = ['192.168.1.6', '192.168.100.200', '--', '10.0.0.1', '255.255.255.255', '172.16.1.2'];
 const CLOCK_TS = [0, 1789830666, 1799819999, 1799820001]; // ts=0 空时钟 + UTC+8 常规/跨日边界
 
@@ -133,7 +133,12 @@ for (const ip of ['192.168.1.6', '255.255.255.255']) {
     }
   };
   checkSolid(46, 2, 106, 13, ref.pal.purple, '顶栏中段（原 SYS 区域）');
-  checkSolid(110, 66, 158, 79, ref.pal.panel, '底栏右段（原 SYNC OK 区域）');
+  checkSolid(0, 57, 5, 80, ref.pal.panel, '底栏左边缘底色');
+  checkSolid(0, 76, 160, 80, ref.pal.panel, '底栏下缘留白（IP 下方纯底色）');
+  checkSolid(145, 57, 160, 76, ref.pal.panel, '底栏右段无黄色指示块');
+  for (let x = 0; x < 160; x++) {
+    if (got[56 * 160 + x] !== ref.pal.purple) throw new Error(`底部分割线位置不符（应为 y=56）: (${x},56)`);
+  }
 }
 
 // 0b. 实时设备名契约：显示推送 name 而非写死 fnOS；超长截断且与时钟留 ≥8px；name 变化改变像素
@@ -208,50 +213,63 @@ compare('前帧自定义 purple', { cpu: 23, mem: 41, ip: IPS[0], ts: CLOCK_TS[1
 compare('后帧非法 purple 回默认', { cpu: 23, mem: 41, ip: IPS[0], ts: CLOCK_TS[1], __colors: { purple: 'not-a-color' } });
 compare('空覆盖回默认', { cpu: 23, mem: 41, ip: IPS[0], ts: CLOCK_TS[1] });
 
-// D0. IP 字号与指示块契约：按 6x13B 实际墨迹量宽（≤70px 不碰 x=78 指示块），不按残留字体量宽
+// D0. IP 字号契约：统一优先 9x15B（墨迹高 11px）宽 ≤138（覆盖全部 IPv4），超宽非标准串降 6x13B（≤146）/ 5x8；
+// 无右侧指示块，IP 墨迹下移至 y=64..74
 const panelRef = hexToRgb565(CLASSIC.panel);
 const orangeRef = hexToRgb565(CLASSIC.orange);
-for (const [ip, wantLarge] of [
-  ['1.1.1.1', true],
-  ['10.0.0.1', true],
-  ['192.168.1.6', true],       // 6x13B 宽 66，应保留大字 + 橙色指示块
-  ['192.168.1.66', false],     // 6x13B 宽 72，接近指示块 → 5x8
-  ['192.168.100.200', false],  // 15 位长 IP → 5x8
+for (const [ip, wantH, wantTop] of [
+  ['1.1.1.1', 11, 64],
+  ['10.0.0.1', 11, 64],
+  ['192.168.1.6', 11, 64],
+  ['192.168.5.179', 11, 64],
+  ['192.168.100.200', 11, 64],
+  ['255.255.255.255', 11, 64],
+  ['192.168.100.200.1', 10, 64],                  // 9x15B 超宽 → 降 6x13B（高 10，top=64）
+  ['12345678901234567890123456', 6, 66],          // 再超宽 → 降 5x8（纯数字墨迹高 6，top=66）
 ]) {
   const { got, ref } = compare(`IP 字号契约 ${ip}`, { cpu: 23, mem: 41, ip, ts: CLOCK_TS[1] });
-  const wantColor = wantLarge ? orangeRef : panelRef;
-  const refPx = ref.pixels[71 * 160 + 79];
-  const gotPx = got[71 * 160 + 79];
-  if (refPx !== wantColor || gotPx !== wantColor) {
-    throw new Error(`IP ${ip} 指示块像素不符预期（wantLarge=${wantLarge}）: ref=0x${refPx.toString(16)} got=0x${gotPx.toString(16)} want=0x${wantColor.toString(16)}`);
+  const ipBox = ref.textBoxes.find((b) => b.text === ip);
+  if (!ipBox || ipBox.left !== 6 || ipBox.top !== wantTop || ipBox.top < 57 || ipBox.bottom > 79 || ipBox.right > 145) {
+    throw new Error(`IP ${ip} 文本框位置或边界不符预期: ${JSON.stringify(ipBox)}`);
+  }
+  const inkH = ipBox.bottom - ipBox.top + 1;
+  if (inkH !== wantH) {
+    throw new Error(`IP ${ip} 墨迹高度应为 ${wantH}px，实际 ${inkH}`);
+  }
+  if (got[65 * 160 + 151] !== panelRef) {
+    throw new Error(`IP ${ip} 右端原指示块位置应无黄色点: got=0x${got[65 * 160 + 151].toString(16)}`);
   }
 }
 
-// D. 分段条热区像素探针（CPU 第 11 段中心 (67,53)，第 12 段中心 (73,53)；内存第 11 段 (146,53)）
+// D. 18 段分段条热区像素探针（颗粒 3×7 位于 y=44..50、步距 4px；第 16/17/18 段中心 x 分别为 66/70/74）
 function probe(cpu, mem) {
   const { got, ref } = compare(`探针 cpu=${cpu} mem=${mem}`, { cpu, mem, ip: '192.168.1.6', ts: CLOCK_TS[1] });
   const px = (x, y) => got[y * 160 + x];
   return {
-    cpuSeg11: px(67, 53),
-    cpuSeg12: px(73, 53),
-    memSeg11: px(146, 53),
-    memSeg12: px(152, 53),
+    cpuSeg16: px(66, 47),
+    cpuSeg17: px(70, 47),
+    cpuSeg18: px(74, 47),
+    memSeg17: px(149, 47),
+    memSeg18: px(153, 47),
     pal: ref.pal,
   };
 }
 const dimRef = hexToRgb565(CLASSIC.dim);
 const limeRef = hexToRgb565(CLASSIC.lime);
 {
-  const s87 = probe(87, 87);
-  if (s87.cpuSeg11 !== dimRef || s87.cpuSeg12 !== dimRef) throw new Error('cpu=87（10 段）第 11/12 段均应为暗槽');
-  const s88 = probe(88, 88);
-  if (s88.cpuSeg11 !== orangeRef || s88.memSeg11 !== limeRef) throw new Error('cpu/mem=88（11 段）第 11 段应点亮热区提醒色');
-  if (s88.cpuSeg12 !== dimRef) throw new Error('cpu=88 时第 12 段仍应为暗槽');
-  const s95 = probe(95, 95);
-  if (s95.cpuSeg12 !== dimRef) throw new Error('cpu=95（11 段）第 12 段仍应为暗槽');
-  const s96 = probe(96, 96);
-  if (s96.cpuSeg12 !== orangeRef || s96.memSeg12 !== limeRef) {
-    throw new Error(`cpu/mem=96（12 段）第 12 段热区色错误: cpuSeg11=0x${s96.cpuSeg11.toString(16)} cpuSeg12=0x${s96.cpuSeg12.toString(16)} memSeg11=0x${s96.memSeg11.toString(16)} memSeg12=0x${s96.memSeg12.toString(16)} wantOrange=0x${orangeRef.toString(16)} wantLime=0x${limeRef.toString(16)}`);
+  const s89 = probe(89, 89);
+  if (s89.cpuSeg16 !== limeRef) throw new Error('cpu=89（16 段）第 16 段应为普通翠绿');
+  if (s89.cpuSeg17 !== dimRef || s89.cpuSeg18 !== dimRef) throw new Error('cpu=89（16 段）第 17/18 段均应为暗槽');
+  const s91 = probe(91, 91);
+  if (s91.cpuSeg17 !== dimRef || s91.cpuSeg18 !== dimRef) throw new Error('cpu=91（16 段）第 17/18 段仍应为暗槽');
+  const s92 = probe(92, 92);
+  if (s92.cpuSeg17 !== orangeRef || s92.memSeg17 !== limeRef) throw new Error('cpu/mem=92（17 段）第 17 段应点亮热区提醒色');
+  if (s92.cpuSeg18 !== dimRef) throw new Error('cpu=92 时第 18 段仍应为暗槽');
+  const s97 = probe(97, 97);
+  if (s97.cpuSeg18 !== dimRef) throw new Error('cpu=97（17 段）第 18 段仍应为暗槽');
+  const s98 = probe(98, 98);
+  if (s98.cpuSeg18 !== orangeRef || s98.memSeg18 !== limeRef) {
+    throw new Error(`cpu/mem=98（18 段）第 18 段热区色错误: cpuSeg18=0x${s98.cpuSeg18.toString(16)} memSeg18=0x${s98.memSeg18.toString(16)}`);
   }
 }
 
@@ -266,4 +284,4 @@ for (const k of KEYS) {
   }
 }
 
-console.log(`EVA 像素级一致性测试全部通过：${checked} 帧逐像素 0 差异，分段阈值/热区/IP 降字号/时钟边界/DIY 配色与非法回退均通过`);
+console.log(`EVA 像素级一致性测试全部通过：${checked} 帧逐像素 0 差异，18 段分段阈值/热区/IP 字号档位/时钟边界/DIY 配色与非法回退均通过`);

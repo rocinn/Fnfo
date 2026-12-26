@@ -25,9 +25,15 @@ function measureInk(g, s) {
 }
 
 export function ipFontFor(g, s) {
+  g.setTextWrap(false);
+  g.setFontById(F_9X15B);
+  let w = measureInk(g, s).w;
+  if (w <= 138) { g.setTextWrap(true); return F_9X15B; }
   g.setFontById(F_6X13B);
-  const b = measureInk(g, s);
-  return b.w <= 70 ? F_6X13B : F_5X8;
+  w = measureInk(g, s).w;
+  g.setTextWrap(true);
+  if (w <= 146) return F_6X13B;
+  return F_5X8;
 }
 
 function measureW(g, s, fontId) {
@@ -113,32 +119,31 @@ function drawEvaData(g, pal, d) {
   textR(g, d.clockText, 154, 0, 15, pal.text, F_6X13B);
 
   
-  textL(g, "CPU", 5, 17, 11, pal.lime, F_6X10);
-  textR(g, d.cpuText, 75, 27, 21, pal.text, F_10X20);
-  let segsC = minI(12, maxI(0, divI(d.cpu * 12 + 50, 100)));
-  for (let i = 0; i < 12; i++) {
-    let c = i < segsC ? (i >= 10 ? pal.orange : pal.lime) : pal.dim;
-    box(g, 5 + i * 6, 51, 5, 5, c);
+  textL(g, "CPU", 5, 16, 12, pal.lime, F_7X13B);
+  textR(g, d.cpuText, 75, 28, 12, pal.text, F_10X20);
+  let segsC = minI(18, maxI(0, divI(d.cpu * 18 + 50, 100)));
+  for (let i = 0; i < 18; i++) {
+    let c = i < segsC ? (i >= 16 ? pal.orange : pal.lime) : pal.dim;
+    box(g, 5 + i * 4, 44, 3, 7, c);
   }
 
   
-  box(g, 80, 18, 1, 40, pal.dim);
+  box(g, 80, 16, 1, 35, pal.dim);
 
   
-  textL(g, "内存", 84, 17, 11, pal.orange, F_WQY12);
-  textR(g, d.memText, 154, 27, 21, pal.text, F_10X20);
-  let segsM = minI(12, maxI(0, divI(d.mem * 12 + 50, 100)));
-  for (let i = 0; i < 12; i++) {
-    let c = i < segsM ? (i >= 10 ? pal.lime : pal.orange) : pal.dim;
-    box(g, 84 + i * 6, 51, 5, 5, c);
+  textL(g, "内存", 84, 16, 12, pal.orange, F_WQY14);
+  textR(g, d.memText, 154, 28, 12, pal.text, F_10X20);
+  let segsM = minI(18, maxI(0, divI(d.mem * 18 + 50, 100)));
+  for (let i = 0; i < 18; i++) {
+    let c = i < segsM ? (i >= 16 ? pal.lime : pal.orange) : pal.dim;
+    box(g, 84 + i * 4, 44, 3, 7, c);
   }
 
   
-  box(g, 0, 64, 160, 16, pal.panel);
-  box(g, 0, 64, 160, 1, pal.purple);
+  box(g, 0, 56, 160, 24, pal.panel);
+  box(g, 0, 56, 160, 1, pal.purple);
   let ipFont = ipFontFor(g, d.ipText);
-  textL(g, d.ipText, 5, 65, 14, pal.text, ipFont);
-  if (ipFont == F_6X13B) box(g, 78, 70, 4, 4, pal.orange);
+  textL(g, d.ipText, 6, 58, 23, pal.text, ipFont);
 
 }
 

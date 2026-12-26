@@ -744,35 +744,43 @@ function drawEvaData(c, st) {
     printInkLeft(c, fitInkW(c, st.devName, maxEvaNameW), 6, 0, 15, COL_EVA_TEXT);
     c.setFont('u8g2_font_6x13B_tf');
     printInkRight(c, evaClock, 154, 0, 15, COL_EVA_TEXT);
-    c.setFont('u8g2_font_6x10_tf');
-    printInkLeft(c, 'CPU', 5, 17, 11, COL_EVA_LIME);
+    c.setFont('u8g2_font_7x13B_tf');
+    printInkLeft(c, 'CPU', 5, 16, 12, COL_EVA_LIME);
     c.setFont('u8g2_font_10x20_tf');
-    printInkRight(c, st.cpuS, 75, 27, 21, COL_EVA_TEXT);
+    printInkRight(c, st.cpuS, 75, 28, 12, COL_EVA_TEXT);
     const cpuPct = Math.trunc(st.cpuVal + 0.5);
-    const segsC = Math.min(12, Math.max(0, Math.trunc((cpuPct * 12 + 50) / 100)));
-    for (let i = 0; i < 12; i++) {
-        const col = i < segsC ? (i >= 10 ? COL_EVA_ORANGE : COL_EVA_LIME) : COL_EVA_DIM;
-        c.fillRect(5 + i * 6, 51, 5, 5, col);
+    const segsC = Math.min(18, Math.max(0, Math.trunc((cpuPct * 18 + 50) / 100)));
+    for (let i = 0; i < 18; i++) {
+        const col = i < segsC ? (i >= 16 ? COL_EVA_ORANGE : COL_EVA_LIME) : COL_EVA_DIM;
+        c.fillRect(5 + i * 4, 44, 3, 7, col);
     }
-    c.fillRect(80, 18, 1, 40, COL_EVA_DIM);
-    c.setFont('u8g2_font_wqy12_t_gb2312a');
-    printInkLeft(c, '内存', 84, 17, 11, COL_EVA_ORANGE);
+    c.fillRect(80, 16, 1, 35, COL_EVA_DIM);
+    c.setFont('u8g2_font_wqy14_t_gb2312a');
+    printInkLeft(c, '内存', 84, 16, 12, COL_EVA_ORANGE);
     c.setFont('u8g2_font_10x20_tf');
-    printInkRight(c, st.memS, 154, 27, 21, COL_EVA_TEXT);
+    printInkRight(c, st.memS, 154, 28, 12, COL_EVA_TEXT);
     const memPct = Math.trunc(st.memVal + 0.5);
-    const segsM = Math.min(12, Math.max(0, Math.trunc((memPct * 12 + 50) / 100)));
-    for (let i = 0; i < 12; i++) {
-        const col = i < segsM ? (i >= 10 ? COL_EVA_LIME : COL_EVA_ORANGE) : COL_EVA_DIM;
-        c.fillRect(84 + i * 6, 51, 5, 5, col);
+    const segsM = Math.min(18, Math.max(0, Math.trunc((memPct * 18 + 50) / 100)));
+    for (let i = 0; i < 18; i++) {
+        const col = i < segsM ? (i >= 16 ? COL_EVA_LIME : COL_EVA_ORANGE) : COL_EVA_DIM;
+        c.fillRect(84 + i * 4, 44, 3, 7, col);
     }
-    c.fillRect(0, 64, 160, 16, COL_EVA_PANEL);
-    c.fillRect(0, 64, 160, 1, COL_EVA_PURPLE);
-    c.setFont('u8g2_font_6x13B_tf');
-    const ipLarge = measureInk(c, st.ip).w <= 70;
-    c.setFont(ipLarge ? 'u8g2_font_6x13B_tf' : 'u8g2_font_5x8_tf');
-    printInkLeft(c, st.ip, 5, 65, 14, COL_EVA_TEXT);
-    if (ipLarge)
-        c.fillRect(78, 70, 4, 4, COL_EVA_ORANGE);
+    c.fillRect(0, 56, 160, 24, COL_EVA_PANEL);
+    c.fillRect(0, 56, 160, 1, COL_EVA_PURPLE);
+    c.setTextWrap(false);
+    c.setFont('u8g2_font_9x15B_tf');
+    let ipFont = 'u8g2_font_5x8_tf';
+    if (measureInk(c, st.ip).w <= 138) {
+        ipFont = 'u8g2_font_9x15B_tf';
+    }
+    else {
+        c.setFont('u8g2_font_6x13B_tf');
+        if (measureInk(c, st.ip).w <= 146)
+            ipFont = 'u8g2_font_6x13B_tf';
+    }
+    c.setTextWrap(true);
+    c.setFont(ipFont);
+    printInkLeft(c, st.ip, 6, 58, 23, COL_EVA_TEXT);
 }
 // uiType=d1：D1 内嵌小电视「蓝青复古电视 OSD」布局（坐标/字库与 ui_d1_tv.h 一致，
 // 由 test_d_sim.mjs 与从该头文件机械生成的 screen-d1-scenes.js 逐像素比对）

@@ -94,12 +94,19 @@ inline EvaInk measureInk(Arduino_GFX* g, const char* s) {
   return r;
 }
 
-// IP 字号选择：必须用候选大字体 6x13B 量宽（不能沿用上一处文字残留字体），
-// 墨迹宽 ≤70px 时右端 ≤74，距 x=78 的橙色指示块至少 3px 净空；超宽则降 5x8 不画指示块。
+// IP 字号选择：必须用候选字体显式量宽（不能沿用上一处文字残留字体）。
+// 首选 9x15B（墨迹高 11px、较原 6x13B 略收敛清晰；全部 IPv4 墨迹宽 ≤134px 均满足 ≤138px），
+// 超宽非标准串依次降 6x13B（≤146px）、5x8；量宽期间关闭自动换行避免折行量宽失真。
 inline int ipFontFor(Arduino_GFX* g, const char* s) {
+  g->setTextWrap(false);
+  g->setFont(u8g2_font_9x15B_tf);
+  int w = measureInk(g, s).w;
+  if (w <= 138) { g->setTextWrap(true); return F_9X15B; }
   g->setFont(u8g2_font_6x13B_tf);
-  EvaInk b = measureInk(g, s);
-  return b.w <= 70 ? F_6X13B : F_5X8;
+  w = measureInk(g, s).w;
+  g->setTextWrap(true);
+  if (w <= 146) return F_6X13B;
+  return F_5X8;
 }
 
 inline void textL(Arduino_GFX* g, const char* s, int leftX, int bandY, int bandH, uint16_t color, int fontId) {
@@ -184,33 +191,32 @@ inline void drawEvaData(Arduino_GFX* g, EvaPal pal, EvaData d) {
   textLFit(g, d.nameText ? d.nameText : "--", maxNameW, 6, 0, 15, pal.text, F_7X13B);
   textR(g, d.clockText, 154, 0, 15, pal.text, F_6X13B);
 
-  // 左列 CPU（翠绿分段能量条，末两段高负载区用暖橙提醒）
-  textL(g, "CPU", 5, 17, 11, pal.lime, F_6X10);
-  textR(g, d.cpuText, 75, 27, 21, pal.text, F_10X20);
-  int segsC = minI(12, maxI(0, divI(d.cpu * 12 + 50, 100)));
-  for (int i = 0; i < 12; i++) {
-    int c = i < segsC ? (i >= 10 ? pal.orange : pal.lime) : pal.dim;
-    box(g, 5 + i * 6, 51, 5, 5, c);
+  // 左列 CPU（标签大一号 F_7X13B；18 段更细颗粒 3×7、步距 4px，末两段高负载用暖橙提醒）
+  textL(g, "CPU", 5, 16, 12, pal.lime, F_7X13B);
+  textR(g, d.cpuText, 75, 28, 12, pal.text, F_10X20);
+  int segsC = minI(18, maxI(0, divI(d.cpu * 18 + 50, 100)));
+  for (int i = 0; i < 18; i++) {
+    int c = i < segsC ? (i >= 16 ? pal.orange : pal.lime) : pal.dim;
+    box(g, 5 + i * 4, 44, 3, 7, c);
   }
 
-  // 中缝分隔
-  box(g, 80, 18, 1, 40, pal.dim);
+  // 中缝分隔（与加高后的颗粒条底边对齐到 y=50）
+  box(g, 80, 16, 1, 35, pal.dim);
 
-  // 右列 内存（暖橙分段条，末两段高负载区用翠绿提醒）
-  textL(g, "内存", 84, 17, 11, pal.orange, F_WQY12);
-  textR(g, d.memText, 154, 27, 21, pal.text, F_10X20);
-  int segsM = minI(12, maxI(0, divI(d.mem * 12 + 50, 100)));
-  for (int i = 0; i < 12; i++) {
-    int c = i < segsM ? (i >= 10 ? pal.lime : pal.orange) : pal.dim;
-    box(g, 84 + i * 6, 51, 5, 5, c);
+  // 右列 内存（标签大一号 F_WQY14；18 段更细颗粒 3×7、步距 4px，末两段高负载用翠绿提醒）
+  textL(g, "内存", 84, 16, 12, pal.orange, F_WQY14);
+  textR(g, d.memText, 154, 28, 12, pal.text, F_10X20);
+  int segsM = minI(18, maxI(0, divI(d.mem * 18 + 50, 100)));
+  for (int i = 0; i < 18; i++) {
+    int c = i < segsM ? (i >= 16 ? pal.lime : pal.orange) : pal.dim;
+    box(g, 84 + i * 4, 44, 3, 7, c);
   }
 
-  // 底部状态条：IP（超宽自动降 5x8）+ 小方指示灯
-  box(g, 0, 64, 160, 16, pal.panel);
-  box(g, 0, 64, 160, 1, pal.purple);
+  // 底部状态条：分割线下移至 y=56，IP 9x15B（超宽降 6x13B / 5x8）同步下移至墨迹 y=64..74，无右侧小方块
+  box(g, 0, 56, 160, 24, pal.panel);
+  box(g, 0, 56, 160, 1, pal.purple);
   int ipFont = ipFontFor(g, d.ipText);
-  textL(g, d.ipText, 5, 65, 14, pal.text, ipFont);
-  if (ipFont == F_6X13B) box(g, 78, 70, 4, 4, pal.orange);
+  textL(g, d.ipText, 6, 58, 23, pal.text, ipFont);
 }
 
 } // namespace fnfo_eva_ui

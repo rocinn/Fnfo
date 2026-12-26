@@ -81,7 +81,7 @@ def check_static_sources():
 
     ino20 = (FW_DIR / "fnfo20" / "fnfo20.ino").read_text(encoding="utf-8")
     mver = re.search(r'#define\s+FNFO_FW_VERSION\s+"([^"]+)"', ino20)
-    check(mver and mver.group(1) == "2.3.11", f"fnfo20 固件版本应为 2.3.11，实际 {mver and mver.group(1)}")
+    check(mver and mver.group(1) == "2.3.12", f"fnfo20 固件版本应为 2.3.12，实际 {mver and mver.group(1)}")
 
     for rel in ("source_data_app/bridge/fnos_bridge.py", "source_data_app/bridge/fnos_sim.py"):
         tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
@@ -92,12 +92,12 @@ def check_static_sources():
         check(ui_types == EXPECTED_UI_TYPES, f"{rel} UI_TYPES 应为 {EXPECTED_UI_TYPES}，实际 {ui_types}")
 
     manifest = (ROOT / "source_data_app/fpk/fnfo/manifest").read_text(encoding="utf-8")
-    check(re.search(r"^version=2\.4\.4\s*$", manifest, re.M) is not None, "manifest 版本应为 2.4.4")
+    check(re.search(r"^version=2\.4\.5\s*$", manifest, re.M) is not None, "manifest 版本应为 2.4.5")
     cfg = (ROOT / "app/src/config.ts").read_text(encoding="utf-8")
-    check("APP_VERSION = '2.4.4'" in cfg and "FW_VERSION = '2.3.11'" in cfg, "官网 config.ts 版本未同步")
+    check("APP_VERSION = '2.4.5'" in cfg and "FW_VERSION = '2.3.12'" in cfg, "官网 config.ts 版本未同步")
     wb = (ROOT / ".github/workflows/build-bin.yml").read_text(encoding="utf-8")
     we = (ROOT / ".github/workflows/build-exe.yml").read_text(encoding="utf-8")
-    check('default: "2.3.11"' in wb and 'default: "2.4.4"' in we, "CI 工作流默认版本未同步")
+    check('default: "2.3.12"' in wb and 'default: "2.4.5"' in we, "CI 工作流默认版本未同步")
 
 
 def main():

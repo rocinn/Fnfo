@@ -40,6 +40,7 @@ export class PixelCanvas {
     this.fontName = FONT_NAMES[1];
     this.font = TFT_FONTS[this.fontName];
     this.color = 0xffff;
+    this.wrap = true;
     this.cx = 0;
     this.cy = 0;
     this._textBoxes = [];
@@ -73,6 +74,10 @@ export class PixelCanvas {
     this.font = TFT_FONTS[this.fontName];
   }
 
+  setTextWrap(w) {
+    this.wrap = !!w;
+  }
+
   setTextColor(c) {
     this.color = c & 0xffff;
   }
@@ -93,7 +98,7 @@ export class PixelCanvas {
       if (!g) { this.missingChars.add(ch); continue; }
       const [gw, gh, ox, oy, dx] = g;
       if (gw > 0) {
-        if (cx + gw - 1 > W - 1) cx = 0;
+        if (this.wrap && cx + gw - 1 > W - 1) cx = 0;
         const bx1 = cx + ox;
         const by1 = cy - (gh + oy);
         const bx2 = bx1 + gw - 1;

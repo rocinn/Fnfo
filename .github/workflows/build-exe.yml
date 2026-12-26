@@ -9,7 +9,7 @@ name: build-exe
       version:
         description: "EXE 版本（x.y.z，例如 1.0.0）"
         required: true
-        default: "2.4.4"
+        default: "2.4.5"
 
 permissions:
   contents: write
