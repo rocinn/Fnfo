@@ -87,10 +87,10 @@ function box(g, x, y, w, h, c) {
 }
 
 function vuColumn(g, x, segs, onColor, offColor) {
-  for (let i = 0; i < 10; i++) {
-    let fromBottom = 9 - i;
+  for (let i = 0; i < 25; i++) {
+    let fromBottom = 24 - i;
     let c = fromBottom < segs ? onColor : offColor;
-    box(g, x, 16 + i * 5, 13, 4, c);
+    box(g, x, 16 + i * 2, 13, 1, c);
   }
 
 }
@@ -100,12 +100,13 @@ function drawD2Data(g, pal, d) {
   box(g, 0, 0, 160, 80, pal.bg);
 
   
-  textC(g, "CPU", 0, 30, 4, 11, pal.label, F_5X8);
-  textC(g, "MEM", 22, 30, 4, 11, pal.label, F_5X8);
+  textC(g, "CPU", 0, 30, 4, 11, pal.label, F_6X10);
+  textC(g, "MEM", 22, 30, 4, 11, pal.label, F_6X10);
   let cpu = minI(100, maxI(0, d.cpu));
   let mem = minI(100, maxI(0, d.mem));
-  let segsC = minI(10, maxI(0, divI(cpu * 10 + 50, 100)));
-  let segsM = minI(10, maxI(0, divI(mem * 10 + 50, 100)));
+  
+  let segsC = minI(25, maxI(0, divI(cpu * 25 + 99, 100)));
+  let segsM = minI(25, maxI(0, divI(mem * 25 + 99, 100)));
   vuColumn(g, 9, segsC, pal.pink, pal.track);
   vuColumn(g, 31, segsM, pal.cyan, pal.track);
 

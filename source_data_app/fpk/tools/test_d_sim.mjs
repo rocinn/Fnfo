@@ -242,24 +242,52 @@ for (let i = 0; i < RATES.length; i++) {
 }
 
 // ---------- D2 测试 ----------
-// 1. 10 段电平柱全部阈值边界
-const SEG10 = [0, 4, 5, 14, 15, 24, 25, 34, 35, 44, 45, 54, 55, 64, 65, 74, 75, 84, 85, 94, 95, 100];
-SEG10.forEach((v, i) => {
-  const { got, ref } = compareD2(`D2 电平阈值 #${i} cpu=${v}`, {
+// 1. 25 段细颗粒电平柱（2.3.13 起）：全部整数百分比 0..100 + 小数四舍五入/越界边界，逐段验证两柱 25 行与间距
+const SEG25 = [
+  ...Array.from({ length: 101 }, (_, i) => i),
+  -10, 0.49, 0.5, 3.49, 3.5, 4.49, 4.5, 95.49, 95.5, 99.49, 99.5, 115,
+];
+function d2Segs25(v) {
+  const p = Math.min(100, Math.max(0, expectedPct(v)));
+  return Math.min(25, Math.max(0, Math.trunc((p * 25 + 99) / 100)));
+}
+SEG25.forEach((v, i) => {
+  const mv = SEG25[(i * 7 + 3) % SEG25.length];
+  const { got, ref } = compareD2(`D2 细颗粒电平阈值 #${i} cpu=${v}`, {
     ...BASE,
     cpu: v,
-    mem: SEG10[(i * 7) % SEG10.length],
+    mem: mv,
     ip: IPS[i % IPS.length],
     ts: CLOCK_TS[i % CLOCK_TS.length],
   });
   const pink565 = ref.pal.pink;
+  const cyan565 = ref.pal.cyan;
   const track565 = ref.pal.track;
-  const segs = Math.min(10, Math.max(0, Math.trunc((Math.min(100, Math.max(0, expectedPct(v))) * 10 + 50) / 100)));
-  const topLit = segs >= 10;
-  assert(got[18 * 160 + 15] === (topLit ? pink565 : track565), `D2 cpu=${v} 顶段电平颜色错误`);
-  const bottomLit = segs >= 1;
-  assert(got[62 * 160 + 15] === (bottomLit ? pink565 : track565), `D2 cpu=${v} 底段电平颜色错误`);
+  const bg565 = hexToRgb565(D2_DEFAULTS.bg);
+  const segsC = d2Segs25(v);
+  const segsM = d2Segs25(mv);
+  // 第 s 段 y=16+s*2（段高 1px），段间 1px 暗缝 y+1 保持底色 bg；柱内 x=9..21 / 31..43 边缘与中心一致
+  for (let s = 0; s < 25; s++) {
+    const y = 16 + s * 2;
+    const fromBottom = 24 - s;
+    assert(got[y * 160 + 15] === (fromBottom < segsC ? pink565 : track565), `D2 cpu=${v} 第 ${s} 行电平颜色错误`);
+    assert(got[y * 160 + 37] === (fromBottom < segsM ? cyan565 : track565), `D2 mem=${mv} 第 ${s} 行电平颜色错误`);
+    assert(got[y * 160 + 9] === (fromBottom < segsC ? pink565 : track565) && got[y * 160 + 21] === (fromBottom < segsC ? pink565 : track565), `D2 第 ${s} 行 CPU 柱宽边界错误`);
+    if (s < 24) {
+      assert(got[(y + 1) * 160 + 15] === bg565 && got[(y + 1) * 160 + 37] === bg565, `D2 第 ${s} 行颗粒间距暗缝颜色错误`);
+    }
+  }
+  // 柱顶标签契约：6x10（墨迹 17×7），CPU/MEM 净距 ≥3px，底缘低于电平柱顶 y=16 至少 3px 净空
+  const cpuLabel = ref.textBoxes.find((b) => b.text === 'CPU');
+  const memLabel = ref.textBoxes.find((b) => b.text === 'MEM');
+  assert(cpuLabel && memLabel, 'D2 缺少 CPU/MEM 标签文本框');
+  assert(cpuLabel.right - cpuLabel.left + 1 === 17 && cpuLabel.bottom - cpuLabel.top + 1 === 7, `D2 CPU 标签应为 6x10（17×7），实际 ${cpuLabel.right - cpuLabel.left + 1}×${cpuLabel.bottom - cpuLabel.top + 1}`);
+  assert(memLabel.right - memLabel.left + 1 === 17 && memLabel.bottom - memLabel.top + 1 === 7, 'D2 MEM 标签应为 6x10（17×7）');
+  assert(memLabel.left - cpuLabel.right - 1 >= 3, `D2 CPU 与 MEM 标签净距不足: ${memLabel.left - cpuLabel.right - 1}`);
+  assert(cpuLabel.bottom <= 13 && memLabel.bottom <= 13, `D2 标签底部与电平柱顶间距不足: bottom=${cpuLabel.bottom},${memLabel.bottom}`);
 });
+// 个位数显示契约：0% 全暗、1% 起亮首格，1–4%→1 格、5–8%→2 格、9–12%→3 格、100%→25 格
+assert(d2Segs25(0) === 0 && d2Segs25(1) === 1 && d2Segs25(4) === 1 && d2Segs25(5) === 2 && d2Segs25(8) === 2 && d2Segs25(9) === 3 && d2Segs25(100) === 25, 'D2 个位数细颗粒点亮契约不符');
 
 // 2. D2 IP 字号契约：6x13B 墨迹宽 ≤90 保留大字（含 192.168.1.6 / 192.168.100.200 / 255.255.255.255）
 for (const [ip, wantLarge] of [
@@ -388,5 +416,5 @@ assert(sim.renderTftFrame({ ...BASE, uiType: 'd9' }).length === 160 * 80, '未�
 
 console.log(
   `D1/D2 像素级一致性测试全部通过：D1 ${checkedD1} 帧 + D2 ${checkedD2} 帧与生产头文件机械生成场景逐像素 0 差异，` +
-  '进度/电平阈值、IP 字号档位、温度/网速边界、时钟边界、文案契约、无重叠/无缺字、DIY 配色与非法回退/accent 隔离均通过'
+  '25 段细颗粒逐行探针与个位数点亮契约、标签 6x10 尺寸间距、IP 字号档位、温度/网速边界、时钟边界、文案契约、无重叠/无缺字、DIY 配色与非法回退/accent 隔离均通过'
 );

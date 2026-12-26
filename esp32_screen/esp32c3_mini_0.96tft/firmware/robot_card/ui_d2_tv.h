@@ -1,6 +1,6 @@
 // D2 型号 · 外伸小电视主题布局：品牌粉信号电平台（160×80，uiType="d2"，状态页/官网界面 7）
 // 配合 D2 外壳“顶边外伸短粗 V 天线，剪影最鲜明”与品牌粉面板：
-//   左侧两根 10 段竖直 LED 电平柱（底向上点亮，CPU 品牌粉 / MEM 信号青）
+//   左侧两根 25 段细颗粒竖直 LED 电平柱（底向上点亮，CPU 品牌粉 / MEM 信号青，6x10 标签）
 //   + 右侧同色系大号百分比、fnOS/时钟 + 右下粉色页签 IP 卡 + 左下居中温度（按用户评审去掉信号格与温度小方块）。
 // 屏幕文字全部为通用文案，不出现 D2 型号字样。
 //
@@ -160,12 +160,12 @@ inline void box(Arduino_GFX* g, int x, int y, int w, int h, uint16_t c) {
   if (x1 > bx && y1 > by) g->fillRect(bx, by, x1 - bx, y1 - by, c);
 }
 
-// 单根 10 段竖直电平柱：从底部向上点亮，x 为左缘、顶行 y=16、行距 5、段高 4
+// 单根 25 段细颗粒竖直电平柱：从底部向上点亮，x 为左缘、首行 y=16、步距 2、段高 1（末段在 y=64，总跨度不变）
 inline void vuColumn(Arduino_GFX* g, int x, int segs, uint16_t onColor, uint16_t offColor) {
-  for (int i = 0; i < 10; i++) {
-    int fromBottom = 9 - i;
+  for (int i = 0; i < 25; i++) {
+    int fromBottom = 24 - i;
     uint16_t c = fromBottom < segs ? onColor : offColor;
-    box(g, x, 16 + i * 5, 13, 4, c);
+    box(g, x, 16 + i * 2, 13, 1, c);
   }
 }
 
@@ -174,13 +174,14 @@ inline void drawD2Data(Arduino_GFX* g, D2Pal pal, D2Data d) {
   g->setTextWrap(false);
   box(g, 0, 0, 160, 80, pal.bg);
 
-  // 左区：柱顶 CPU/MEM 标签 + 双 10 段竖直电平柱（CPU 粉 / MEM 青）+ 底部居中温度
-  textC(g, "CPU", 0, 30, 4, 11, pal.label, F_5X8);
-  textC(g, "MEM", 22, 30, 4, 11, pal.label, F_5X8);
+  // 左区：柱顶 CPU/MEM 标签（6x10 稍大一号）+ 双 25 段细颗粒竖直电平柱（CPU 粉 / MEM 青）+ 底部居中温度
+  textC(g, "CPU", 0, 30, 4, 11, pal.label, F_6X10);
+  textC(g, "MEM", 22, 30, 4, 11, pal.label, F_6X10);
   int cpu = minI(100, maxI(0, d.cpu));
   int mem = minI(100, maxI(0, d.mem));
-  int segsC = minI(10, maxI(0, divI(cpu * 10 + 50, 100)));
-  int segsM = minI(10, maxI(0, divI(mem * 10 + 50, 100)));
+  // 每段对应 4%（向上取整）：0% 全暗、非零至少亮 1 格，个位数负载也能逐级点亮
+  int segsC = minI(25, maxI(0, divI(cpu * 25 + 99, 100)));
+  int segsM = minI(25, maxI(0, divI(mem * 25 + 99, 100)));
   vuColumn(g, 9, segsC, pal.pink, pal.track);
   vuColumn(g, 31, segsM, pal.cyan, pal.track);
 

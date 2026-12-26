@@ -921,9 +921,9 @@ function drawD1Data(c: TftCanvas, st: SimState): void {
 // uiType=d2：D2 外伸小电视「品牌粉信号电平台」布局（坐标/字库与 ui_d2_tv.h 一致，
 // 由 test_d_sim.mjs 与从该头文件机械生成的 screen-d2-scenes.js 逐像素比对）
 function d2VuColumn(c: TftCanvas, x: number, segs: number, onCol: number, offCol: number): void {
-  for (let i = 0; i < 10; i++) {
-    const fromBottom = 9 - i
-    c.fillRect(x, 16 + i * 5, 13, 4, fromBottom < segs ? onCol : offCol)
+  for (let i = 0; i < 25; i++) {
+    const fromBottom = 24 - i
+    c.fillRect(x, 16 + i * 2, 13, 1, fromBottom < segs ? onCol : offCol)
   }
 }
 
@@ -931,13 +931,13 @@ function drawD2Data(c: TftCanvas, st: SimState): void {
   c.setTextWrap(false)
   c.fillRect(0, 0, 160, 80, COL_D2_BG)
 
-  c.setFont('u8g2_font_5x8_tf')
+  c.setFont('u8g2_font_6x10_tf')
   printInkCenter(c, 'CPU', 0, 30, 4, 11, COL_D2_LABEL)
   printInkCenter(c, 'MEM', 22, 30, 4, 11, COL_D2_LABEL)
   const cpu = Math.min(100, Math.max(0, Math.trunc(st.cpuVal + 0.5)))
   const mem = Math.min(100, Math.max(0, Math.trunc(st.memVal + 0.5)))
-  const segsC = Math.min(10, Math.max(0, Math.trunc((cpu * 10 + 50) / 100)))
-  const segsM = Math.min(10, Math.max(0, Math.trunc((mem * 10 + 50) / 100)))
+  const segsC = Math.min(25, Math.max(0, Math.trunc((cpu * 25 + 99) / 100)))
+  const segsM = Math.min(25, Math.max(0, Math.trunc((mem * 25 + 99) / 100)))
   d2VuColumn(c, 9, segsC, COL_D2_PINK, COL_D2_TRACK)
   d2VuColumn(c, 31, segsM, COL_D2_CYAN, COL_D2_TRACK)
 

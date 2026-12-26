@@ -1,5 +1,5 @@
 appname=fnfo
-version=2.4.5
+version=2.4.6
 display_name=Fnfo
 desc=通过 USB 串口或蓝牙 BLE 加密推送 NAS 状态到 ESP32-C3 小屏。
 source=thirdparty
