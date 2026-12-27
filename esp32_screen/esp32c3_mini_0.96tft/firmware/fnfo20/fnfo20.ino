@@ -44,6 +44,8 @@
  *   超宽按 7x13B 墨迹自动整字截断并与右侧时钟保留 ≥8px 间隙（dash 4 本就用 devName）
  * 2.3.12 界面：eva（5）布局优化——CPU/内存标签加大（7x13B/WQY14）、数值上移、左右 18 段 3×7 细颗粒条、
  *   底部分割线下移至 y=56、底部 9x15B 适中字号 IP（无右端小方块）
+ * 2.3.14 界面：default（1）/ card（2）/ bars（3）底部页脚文字行带对齐整个底部区域
+ *   （分别为 57..79、59..79、65..79），文字在底部区域/色块内按墨迹上下居中（原行带偏上 1~2px）
  *
  * 2.1 数据通道（相对 2.0 移除全部 Wi-Fi/配网逻辑）：
  *   - 串口（第 1 通道，默认）：每行一条 JSON，115200，插上 USB 即始终可用
@@ -109,7 +111,7 @@
 #include <freertos/semphr.h>
 
 // ---- 配置宏（按需修改后重新烧录）----
-#define FNFO_FW_VERSION   "2.3.13"
+#define FNFO_FW_VERSION   "2.3.14"
 // dash 布局顶栏时钟时区偏移（秒）：推送 ts 为 UTC Unix 时间戳，默认东八区 UTC+8
 #define FNFO_UTC_OFFSET_SEC (8L * 3600L)
 // BLE 广播名前缀（≤29 字符约束见 protocomm_ble.h MAX_BLE_DEVNAME_LEN）：运行期拼接
@@ -754,7 +756,7 @@ String fmtRate(long bps) {
   return String((long)(mb + 0.5f)) + "M";
 }
 
-// uiType=card：分区卡片（顶栏 IP 墨迹居中于 0..23；白底左右分区同行带墨迹居中；页脚文字避开底部裁切）
+// uiType=card：分区卡片（顶栏 IP 墨迹居中于 0..23；白底左右分区同行带墨迹居中；页脚文字在 59..79 色块内墨迹居中）
 void drawCardData() {
   canvas->fillScreen(COL_BG);
   canvas->fillRect(0, 0, 160, 24, COL_HEADBG);
@@ -772,10 +774,10 @@ void drawCardData() {
 
   canvas->fillRect(0, 59, 160, 21, COL_FOOTBG);
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
-  drawFooterSplit(devName, upStr, 60, 15, 6, 153, COL_CARD_TXT);
+  drawFooterSplit(devName, upStr, 59, 21, 6, 153, COL_CARD_TXT);
 }
 
-// uiType=default：经典三段式（顶行 CPU 居左 / 内存居右，对齐 x=6..153 / 分隔线 + 大号居中 IP + 分隔线 / 页脚）
+// uiType=default：经典三段式（顶行 CPU 居左 / 内存居右，对齐 x=6..153 / 分隔线 + 大号居中 IP + 分隔线 / 页脚在 57..79 底部区域内居中）
 void drawClassicData() {
   canvas->fillScreen(COL_BG);
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
@@ -788,11 +790,11 @@ void drawClassicData() {
   canvas->drawFastHLine(6, 56, 148, COL_GREY);
 
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
-  drawFooterSplit(devName, upStr, 59, 17, 6, 153, COL_WHITE);
+  drawFooterSplit(devName, upStr, 57, 23, 6, 153, COL_WHITE);
 }
 
-// uiType=bars：进度条卡片——蓝顶 IP（0..19 墨迹居中）+ 白底三行（20..61 三个 14px 行带各自居中）
-// + 深色页脚（62..79，文字墨迹居中区收在 62..76）。
+// uiType=bars：进度条卡片——蓝顶 IP（0..15 墨迹居中）+ 白底三行（16..64 三个 16/16/17px 行带各自居中）
+// + 深色页脚（65..79，页脚文字在整个 65..79 色块内墨迹居中）。
 void drawBarsData() {
   const int BAR_X = 30, BAR_W = 92;            // 进度条轨道 x 30..121（高 7px）
   canvas->fillScreen(COL_BG);
@@ -840,10 +842,10 @@ void drawBarsData() {
   x += 5 + gC;
   printInkLeft(txS, x, 48, 17, COL_BARS_NET);
 
-  // 页脚色块收窄为 15px（65..79），文字墨迹居中于可见带
+  // 页脚色块收窄为 15px（65..79），文字在整个页脚色块内墨迹居中
   canvas->fillRect(0, 65, 160, 15, COL_FOOTBG);
   canvas->setFont(u8g2_font_wqy12_t_gb2312a);
-  drawFooterSplit(devName, upStr, 65, 13, 6, 153, COL_BARS_TXT);
+  drawFooterSplit(devName, upStr, 65, 15, 6, 153, COL_BARS_TXT);
 }
 
 // uiType=dash：深色仪表盘——顶行左设备名 devName（无圆点）右时钟、无顶行分割线；

@@ -320,7 +320,7 @@ String fmtRate(long bps) {
   return String((long)(mb + 0.5f)) + "M";
 }
 
-// uiType=card：分区卡片（顶栏 IP 墨迹居中于 0..23；白底左右分区同行带墨迹居中；页脚文字避开底部裁切）
+// uiType=card：分区卡片（顶栏 IP 墨迹居中于 0..23；白底左右分区同行带墨迹居中；页脚文字在 59..79 色块内墨迹居中）
 void drawCardData() {
   canvas->fillScreen(COL_BG);
   canvas->fillRect(0, 0, 160, 24, COL_HEADBG);
@@ -338,10 +338,10 @@ void drawCardData() {
 
   canvas->fillRect(0, 59, 160, 21, COL_FOOTBG);
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
-  printInkCenter("已运行 " + upStr, 0, 160, 59, 18, COL_WHITE);
+  printInkCenter("已运行 " + upStr, 0, 160, 59, 21, COL_WHITE);
 }
 
-// uiType=default：经典三段式（顶汇总 / 分隔线 + 大号居中 IP + 分隔线 / 页脚）
+// uiType=default：经典三段式（顶行 CPU 居左 / 内存居右，对齐 x=6..153 / 分隔线 + 大号居中 IP + 分隔线 / 页脚在 57..79 底部区域内居中）
 void drawClassicData() {
   canvas->fillScreen(COL_BG);
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
@@ -354,11 +354,11 @@ void drawClassicData() {
   canvas->drawFastHLine(6, 56, 148, COL_GREY);
 
   canvas->setFont(u8g2_font_wqy14_t_gb2312a);
-  printInkCenter("已运行 " + upStr, 0, 160, 59, 17, COL_WHITE);
+  printInkCenter("已运行 " + upStr, 0, 160, 57, 23, COL_WHITE);
 }
 
-// uiType=bars：进度条卡片——蓝顶 IP（0..19 墨迹居中）+ 白底三行（20..61 三个 14px 行带各自居中）
-// + 深色页脚（62..79，文字墨迹居中区收在 62..76）。
+// uiType=bars：进度条卡片——蓝顶 IP（0..15 墨迹居中）+ 白底三行（16..64 三个 16/16/17px 行带各自居中）
+// + 深色页脚（65..79，页脚文字在整个 65..79 色块内墨迹居中）。
 void drawBarsData() {
   const int BAR_X = 30, BAR_W = 92;            // 进度条轨道 x 30..121（高 7px）
   canvas->fillScreen(COL_BG);
@@ -406,10 +406,10 @@ void drawBarsData() {
   x += 5 + gC;
   printInkLeft(txS, x, 48, 17, COL_LABEL);
 
-  // 页脚色块收窄为 15px（65..79），文字墨迹居中于可见带
+  // 页脚色块收窄为 15px（65..79），文字在整个页脚色块内墨迹居中
   canvas->fillRect(0, 65, 160, 15, COL_FOOTBG);
   canvas->setFont(u8g2_font_wqy12_t_gb2312a);
-  drawFooterSplit(devName, upStr, 65, 13, 6, 153, COL_WHITE);
+  drawFooterSplit(devName, upStr, 65, 15, 6, 153, COL_WHITE);
 }
 
 // uiType=dash：深色仪表盘——顶行左设备名 devName（无圆点）右时钟、无顶行分割线；

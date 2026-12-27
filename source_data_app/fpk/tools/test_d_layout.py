@@ -81,7 +81,12 @@ def check_static_sources():
 
     ino20 = (FW_DIR / "fnfo20" / "fnfo20.ino").read_text(encoding="utf-8")
     mver = re.search(r'#define\s+FNFO_FW_VERSION\s+"([^"]+)"', ino20)
-    check(mver and mver.group(1) == "2.3.13", f"fnfo20 固件版本应为 2.3.13，实际 {mver and mver.group(1)}")
+    check(mver and mver.group(1) == "2.3.14", f"fnfo20 固件版本应为 2.3.14，实际 {mver and mver.group(1)}")
+
+    # 1/2/3 布局页脚文字在底部区域（57..79 / 59..79 / 65..79）内墨迹上下居中（2.3.14 起）
+    ts_src = (ROOT / "app/src/lib/tftSim.ts").read_text(encoding="utf-8")
+    for band in ("59, 21, 6, 153, COL_CARD_TXT", "57, 23, 6, 153, COL_WHITE", "65, 15, 6, 153, COL_BARS_TXT"):
+        check(band in ino20 and band in ts_src, f"fnfo20 与 tftSim.ts 页脚居中行带不一致或缺失: {band}")
 
     for rel in ("source_data_app/bridge/fnos_bridge.py", "source_data_app/bridge/fnos_sim.py"):
         tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
@@ -92,12 +97,12 @@ def check_static_sources():
         check(ui_types == EXPECTED_UI_TYPES, f"{rel} UI_TYPES 应为 {EXPECTED_UI_TYPES}，实际 {ui_types}")
 
     manifest = (ROOT / "source_data_app/fpk/fnfo/manifest").read_text(encoding="utf-8")
-    check(re.search(r"^version=2\.4\.6\s*$", manifest, re.M) is not None, "manifest 版本应为 2.4.6")
+    check(re.search(r"^version=2\.4\.7\s*$", manifest, re.M) is not None, "manifest 版本应为 2.4.7")
     cfg = (ROOT / "app/src/config.ts").read_text(encoding="utf-8")
-    check("APP_VERSION = '2.4.6'" in cfg and "FW_VERSION = '2.3.13'" in cfg, "官网 config.ts 版本未同步")
+    check("APP_VERSION = '2.4.7'" in cfg and "FW_VERSION = '2.3.14'" in cfg, "官网 config.ts 版本未同步")
     wb = (ROOT / ".github/workflows/build-bin.yml").read_text(encoding="utf-8")
     we = (ROOT / ".github/workflows/build-exe.yml").read_text(encoding="utf-8")
-    check('default: "2.3.13"' in wb and 'default: "2.4.6"' in we, "CI 工作流默认版本未同步")
+    check('default: "2.3.14"' in wb and 'default: "2.4.7"' in we, "CI 工作流默认版本未同步")
 
 
 def main():

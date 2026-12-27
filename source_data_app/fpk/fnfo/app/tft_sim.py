@@ -595,7 +595,7 @@ function drawCardData(c, st) {
     printInkRight(c, st.memS, 152, 24, 35, COL_MEM);
     c.fillRect(0, 59, 160, 21, COL_FOOTBG);
     c.setFont('u8g2_font_wqy14_t_gb2312a');
-    drawFooterSplit(c, st.devName, st.upStr, 60, 15, 6, 153, COL_CARD_TXT);
+    drawFooterSplit(c, st.devName, st.upStr, 59, 21, 6, 153, COL_CARD_TXT);
 }
 function drawClassicData(c, st) {
     c.fillScreen(COL_BG);
@@ -607,7 +607,7 @@ function drawClassicData(c, st) {
     printInkCenter(c, st.ip, 0, 160, 22, 34, COL_WHITE);
     c.drawFastHLine(6, 56, 148, COL_GREY);
     c.setFont('u8g2_font_wqy14_t_gb2312a');
-    drawFooterSplit(c, st.devName, st.upStr, 59, 17, 6, 153, COL_WHITE);
+    drawFooterSplit(c, st.devName, st.upStr, 57, 23, 6, 153, COL_WHITE);
 }
 function drawBarsData(c, st) {
     const BAR_X = 30;
@@ -657,7 +657,7 @@ function drawBarsData(c, st) {
     printInkLeft(c, txS, x, 48, 17, COL_BARS_NET);
     c.fillRect(0, 65, 160, 15, COL_FOOTBG);
     c.setFont('u8g2_font_wqy12_t_gb2312a');
-    drawFooterSplit(c, st.devName, st.upStr, 65, 13, 6, 153, COL_BARS_TXT);
+    drawFooterSplit(c, st.devName, st.upStr, 65, 15, 6, 153, COL_BARS_TXT);
 }
 function formatClock(tsSec) {
     if (tsSec <= 0)

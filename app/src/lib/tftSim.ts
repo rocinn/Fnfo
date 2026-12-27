@@ -624,7 +624,7 @@ function drawCardData(c: TftCanvas, st: SimState): void {
 
   c.fillRect(0, 59, 160, 21, COL_FOOTBG)
   c.setFont('u8g2_font_wqy14_t_gb2312a')
-  drawFooterSplit(c, st.devName, st.upStr, 60, 15, 6, 153, COL_CARD_TXT)
+  drawFooterSplit(c, st.devName, st.upStr, 59, 21, 6, 153, COL_CARD_TXT)
 }
 
 function drawClassicData(c: TftCanvas, st: SimState): void {
@@ -639,7 +639,7 @@ function drawClassicData(c: TftCanvas, st: SimState): void {
   c.drawFastHLine(6, 56, 148, COL_GREY)
 
   c.setFont('u8g2_font_wqy14_t_gb2312a')
-  drawFooterSplit(c, st.devName, st.upStr, 59, 17, 6, 153, COL_WHITE)
+  drawFooterSplit(c, st.devName, st.upStr, 57, 23, 6, 153, COL_WHITE)
 }
 
 function drawBarsData(c: TftCanvas, st: SimState): void {
@@ -695,7 +695,7 @@ function drawBarsData(c: TftCanvas, st: SimState): void {
 
   c.fillRect(0, 65, 160, 15, COL_FOOTBG)
   c.setFont('u8g2_font_wqy12_t_gb2312a')
-  drawFooterSplit(c, st.devName, st.upStr, 65, 13, 6, 153, COL_BARS_TXT)
+  drawFooterSplit(c, st.devName, st.upStr, 65, 15, 6, 153, COL_BARS_TXT)
 }
 
 function formatClock(tsSec: number): string {
