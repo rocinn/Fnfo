@@ -296,24 +296,139 @@ def _linux_hardware():
     return {"verdict": verdict, "hci": hcis, "usb": usb, "pci": pci}
 
 
+# WinRT Windows.Devices.Radios 官方枚举值：
+# RadioKind.Bluetooth=3；RadioState: Unknown=0 / On=1 / Off=2 / Disabled=3（无 Uninitialized）。
+# 历史版本误写为 On=2 / Off=3 / Disabled=4，导致蓝牙开启（state=1）显示「状态未知」且
+# powered=False，而关闭蓝牙（state=2）反而显示「已开启」。用整数常量比对，避免各 pywinrt
+# 版本枚举成员命名（On / ON）差异。
+_RADIO_STATE_ON = 1
+_RADIO_STATE_OFF = 2
+_RADIO_STATE_DISABLED = 3
+_RADIO_STATE_NOTE = {0: "状态未知", 1: "已开启", 2: "已关闭", 3: "已禁用"}
+
+
+def _format_bt_address(value):
+    """BluetoothAdapter.bluetooth_address（uint64）转为 XX:XX:XX:XX:XX:XX。"""
+    n = int(value or 0)
+    if not n:
+        return ""
+    return ":".join(f"{(n >> (8 * i)) & 0xFF:02X}" for i in reversed(range(6)))
+
+
+def _win_bt_adapter_details(device_id=""):
+    """SetupAPI 枚举 Bluetooth 设备类（GUID_DEVCLASS_BLUETOOTH），按 device_id 对应的
+    PnP InstanceId 匹配默认蓝牙适配器的硬件友好名称（如“英特尔(R) 无线 Bluetooth(R)”）。
+    仅读取系统信息，失败返回空 dict，不影响预检主流程。"""
+    if os.name != "nt":
+        return {}
+    try:
+        import ctypes
+        import ctypes.wintypes as w
+
+        class _GUID(ctypes.Structure):
+            _fields_ = [("Data1", w.DWORD), ("Data2", w.WORD), ("Data3", w.WORD),
+                        ("Data4", ctypes.c_ubyte * 8)]
+
+        class _SP_DEVINFO_DATA(ctypes.Structure):
+            _fields_ = [("cbSize", w.DWORD), ("ClassGuid", _GUID),
+                        ("DevInst", w.DWORD), ("Reserved", ctypes.c_size_t)]
+
+        did = (device_id or "").split("#{", 1)[0]
+        if did.upper().startswith("\\\\?\\"):
+            did = did[4:]
+        target = did.replace("#", "\\").upper()
+
+        ole32 = ctypes.windll.ole32
+        setupapi = ctypes.windll.setupapi
+        setupapi.SetupDiGetClassDevsW.restype = w.HANDLE
+        setupapi.SetupDiGetClassDevsW.argtypes = [ctypes.POINTER(_GUID), w.LPCWSTR, w.HWND, w.DWORD]
+        setupapi.SetupDiEnumDeviceInfo.restype = w.BOOL
+        setupapi.SetupDiEnumDeviceInfo.argtypes = [w.HANDLE, w.DWORD, ctypes.POINTER(_SP_DEVINFO_DATA)]
+        setupapi.SetupDiGetDeviceInstanceIdW.restype = w.BOOL
+        setupapi.SetupDiGetDeviceInstanceIdW.argtypes = [
+            w.HANDLE, ctypes.POINTER(_SP_DEVINFO_DATA), w.LPWSTR, w.DWORD, ctypes.POINTER(w.DWORD)]
+        setupapi.SetupDiGetDeviceRegistryPropertyW.restype = w.BOOL
+        setupapi.SetupDiGetDeviceRegistryPropertyW.argtypes = [
+            w.HANDLE, ctypes.POINTER(_SP_DEVINFO_DATA), w.DWORD, ctypes.POINTER(w.DWORD),
+            ctypes.c_void_p, w.DWORD, ctypes.POINTER(w.DWORD)]
+        setupapi.SetupDiDestroyDeviceInfoList.restype = w.BOOL
+        setupapi.SetupDiDestroyDeviceInfoList.argtypes = [w.HANDLE]
+
+        cls = _GUID()
+        ole32.CLSIDFromString(ctypes.c_wchar_p("{E0CBF06C-CD8B-4647-BB8A-263B43F0F974}"),
+                              ctypes.byref(cls))
+        hd = setupapi.SetupDiGetClassDevsW(ctypes.byref(cls), None, None, 0x02)  # DIGCF_PRESENT
+        invalid = ctypes.c_void_p(-1).value
+        if not hd or hd == invalid:
+            return {}
+        best_name, best_len = "", -1
+        try:
+            idx = 0
+            while True:
+                di = _SP_DEVINFO_DATA()
+                di.cbSize = ctypes.sizeof(_SP_DEVINFO_DATA)
+                if not setupapi.SetupDiEnumDeviceInfo(hd, idx, ctypes.byref(di)):
+                    break
+                idx += 1
+                ibuf = ctypes.create_unicode_buffer(512)
+                if not setupapi.SetupDiGetDeviceInstanceIdW(hd, ctypes.byref(di), ibuf, 512, None):
+                    continue
+                inst = ibuf.value.upper()
+                # 排除 BTH/BTHLE/BTHLEDEVICE 子设备，只匹配物理适配器 USB/PCI 节点
+                if not (inst.startswith("USB\\") or inst.startswith("PCI\\")):
+                    continue
+                if target and inst != target and not target.startswith(inst + "\\"):
+                    continue
+                name = ""
+                for prop_id in (0x0C, 0x00):    # SPDRP_FRIENDLYNAME, SPDRP_DEVICEDESC
+                    buf = ctypes.create_unicode_buffer(256)
+                    need = w.DWORD()
+                    rtype = w.DWORD()
+                    ok = setupapi.SetupDiGetDeviceRegistryPropertyW(
+                        hd, ctypes.byref(di), prop_id, ctypes.byref(rtype), buf, 512, ctypes.byref(need))
+                    if ok and rtype.value == 1 and buf.value:   # REG_SZ
+                        name = buf.value
+                        break
+                if name and len(inst) > best_len:
+                    best_name, best_len = name, len(inst)
+        finally:
+            setupapi.SetupDiDestroyDeviceInfoList(hd)
+        return {"name": best_name} if best_name else {}
+    except Exception:
+        return {}
+
+
 async def _winrt_radios_async():
-    """WinRT 枚举本机蓝牙无线电（Windows.Devices.Radios）。kind/state 用原始枚举值比较
-    （Bluetooth=3；Unknown=0 / Uninitialized=1 / On=2 / Off=3 / Disabled=4），
-    不依赖各 pywinrt 版本的枚举类导出；实测部分机器常驻 Uninitialized（蓝牙实际可用），
-    该状态不能当「已关闭」处理，由 state 字段原样带出。"""
+    """WinRT 枚举本机蓝牙无线电（Windows.Devices.Radios），并用 BluetoothAdapter 补充
+    真实 MAC 与硬件友好名称。RadioState：Unknown=0 / On=1 / Off=2 / Disabled=3；
+    Unknown 不当作已关闭处理（powered 记 False、note 记「状态未知」），由扫描阶段实测。"""
     from winrt.windows.devices.radios import Radio
     radios = []
     for r in await Radio.get_radios_async():
-        if int(r.kind) != 3:            # 只取蓝牙（WiFi=1 / MobileBroadband=2）
+        if int(r.kind) != 3:            # RadioKind.Bluetooth=3（WiFi=1 / MobileBroadband=2）
             continue
         state = int(r.state)
         radios.append({
             "name": r.name or "蓝牙无线电",
             "address": "本机",
-            "powered": state == 2,      # On
-            "note": {2: "已开启", 3: "已关闭", 4: "已禁用"}.get(state, "状态未知"),
+            "powered": state == _RADIO_STATE_ON,
+            "note": _RADIO_STATE_NOTE.get(state, "状态未知"),
             "state": state,
         })
+    try:
+        from winrt.windows.devices.bluetooth import BluetoothAdapter
+        ba = await BluetoothAdapter.get_default_async()
+        if ba is not None:
+            mac = _format_bt_address(getattr(ba, "bluetooth_address", 0))
+            details = _win_bt_adapter_details(getattr(ba, "device_id", "") or "")
+            hw_name = details.get("name") or ""
+            for item in radios:
+                if mac:
+                    item["address"] = mac
+                if hw_name:
+                    item["name"] = hw_name
+    except Exception:
+        pass                            # 增强信息失败时保留 Radio 原始字段
     return radios
 
 
@@ -360,8 +475,8 @@ def _preflight_impl():
             return info
         info["hardware"] = "present"
         info["adapters"] = radios
-        if all(r["state"] in (3, 4) for r in radios):
-            # Off / Disabled 才算确认被关；Unknown/Uninitialized 状态未知，交给扫描阶段实测
+        if all(r["state"] in (_RADIO_STATE_OFF, _RADIO_STATE_DISABLED) for r in radios):
+            # Off(2) / Disabled(3) 才算确认被关；Unknown(0) 状态未知，交给扫描阶段实测
             info["error"] = "蓝牙硬件存在但已关闭/被禁用：请在 Windows 设置中打开蓝牙（或在设备管理器中启用）"
             return info
         info["available"] = True

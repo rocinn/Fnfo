@@ -862,6 +862,12 @@ function initCombo(el) {
 }
 document.querySelectorAll("[data-combo]").forEach(initCombo);
 
+// PC 版（Windows）蓝牙环境检测基于 WinRT Radio / BluetoothAdapter，无 Linux BlueZ / rfkill 概念
+if (document.body.classList.contains("pc")) {
+  const btHint = document.querySelector("#ble_link_card .setitem-full .k-hint");
+  if (btHint) btHint.textContent = "检测本机蓝牙适配器与开关状态；关闭蓝牙请到 Windows 设置中开启";
+}
+
 function fmtUp(s) {
   if (s < 60) return s + " 秒";
   if (s < 3600) return Math.floor(s/60) + " 分 " + (s%60) + " 秒";
