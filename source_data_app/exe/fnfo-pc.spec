@@ -11,7 +11,7 @@ VERSION_FILE = os.environ['FNFO_PC_VERSION_FILE']
 
 datas = [(str(APP / 'esp_prov'), 'esp_prov'), (VERSION_FILE, '.')]
 binaries = []
-hiddenimports = collect_submodules('google.protobuf') + collect_submodules('winrt')
+hiddenimports = ['win_tray'] + collect_submodules('google.protobuf') + collect_submodules('winrt')
 for package in ('webview', 'cryptography'):
     collected = collect_all(package)
     datas += collected[0]

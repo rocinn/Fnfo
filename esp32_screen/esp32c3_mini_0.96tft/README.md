@@ -316,7 +316,11 @@ python source_data_app/exe/build.py --version 2.2.0
 串口自动绑定第一个 COM 口（设备后插也能自动识别），任务栏/窗口带 Fnfo 图标。
 **状态页所有设置（含蓝牙设备选定、串口、界面、主题、通道开关）持久化到 EXE 同目录的
 `fnfo-pc.conf`**（KEY=VALUE，与 NAS 端 bridge.conf 同格式；显式环境变量优先于该文件）。
-关闭窗口即退出。Windows 采集用 ctypes（GetSystemTimes/GlobalMemoryStatusEx），
+**最小化 / 关闭到系统托盘（2.4.8 起）**：点窗口最小化或关闭（X）都会收起到系统托盘（不显示任务栏按钮），
+串口 / 蓝牙 1Hz 推送和本地状态页服务继续在后台运行；单击/双击托盘图标或右键「显示主窗口」恢复窗口，
+右键菜单「退出 Fnfo」才真正退出程序（首次收起会有气泡提示；若托盘图标创建失败则保持原有关闭即退出）。
+托盘由 `app/win_tray.py` 用纯 ctypes Win32 `Shell_NotifyIconW` 实现，不新增第三方依赖。
+Windows 采集用 ctypes（GetSystemTimes/GlobalMemoryStatusEx），
 无需 /proc；BLE 使用打包的 Windows 原生 WinRT/cryptography，不加载 FPK 的 Linux vendor 扩展。
 
 > PC 版需要 pyserial（Windows 串口）；NAS 版仍为纯标准库 termios，不依赖 pyserial。

@@ -39,7 +39,7 @@ Fnfo/
     ├── bridge/                      # 独立桥接脚本 fnos_bridge.py（systemd 部署）+ PC 模拟器
     ├── fpk/fnfo/                    # fnOS 应用中心 fpk 包（appname=fnfo，内置状态页）
     ├── fpk/tools/                   # fpk 辅助脚本（图标生成、打包权限修正、状态页仿真同步）
-    └── exe/                         # Windows 客户端（PyInstaller，复用 fpk 应用源码）
+    └── exe/                         # Windows 客户端（PyInstaller，复用 fpk 应用源码，支持最小化/关闭到系统托盘）
 ```
 
 ## 快速开始
