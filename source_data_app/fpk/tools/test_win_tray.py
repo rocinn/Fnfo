@@ -6,7 +6,7 @@
 - Shell_NotifyIconW 图标真实注册到系统托盘（Shell_NotifyIconGetRect 校验）并在 stop 后彻底清除；
 - 右键菜单项文本、分隔线与命令 ID；
 - 托盘窗口消息循环分发：WM_TRAYICON 单击恢复、WM_COMMAND「显示主窗口」与「退出 Fnfo」；
-- pywebview 事件约定：minimized 隐藏、closing 返回 False 取消关闭并隐藏、quit 后不取消关闭。
+- pywebview 事件约定：minimized 不接管（最小化到任务栏）、closing 返回 False 取消关闭并隐藏、quit 后不取消关闭。
 """
 import ctypes
 import sys
@@ -129,21 +129,14 @@ class WinTrayTest(unittest.TestCase):
             hwnd_tray = ctl.tray.hwnd()
             self.assertIsNotNone(self._icon_in_tray(hwnd_tray))
 
-            # 1. 最小化 → 隐藏窗口、托盘保留
+            # 1. 最小化 → 不接管（不订阅 minimized 事件），保持窗口最小化到任务栏而非隐藏到托盘
+            self.assertEqual(len(win.events.minimized.handlers), 0, "不应订阅 minimized 事件")
             win.events.minimized.fire()
-            self.assertFalse(win.visible, "最小化后窗口未隐藏到托盘")
+            self.assertTrue(win.visible, "最小化不应把窗口隐藏到托盘")
             self.assertFalse(ctl.quit_event.is_set())
             self.assertIsNotNone(self._icon_in_tray(hwnd_tray))
 
-            # 2. 托盘单击消息 → 恢复窗口（验证独立线程消息循环真实工作）
-            win_tray.user32.PostMessageW(wintypes.HWND(hwnd_tray), win_tray.WM_TRAYICON, 0, win_tray.WM_LBUTTONUP)
-            for _ in range(30):
-                if win.visible:
-                    break
-                time.sleep(0.1)
-            self.assertTrue(win.visible, "单击托盘图标消息未恢复窗口")
-
-            # 3. 关闭按钮 closing → 返回 False 取消关闭，延迟隐藏到托盘
+            # 2. 关闭按钮 X（closing）→ 返回 False 取消关闭，延迟隐藏到托盘
             should_cancel = win.events.closing.fire(cancelable=True)
             self.assertTrue(should_cancel, "closing 应返回 True（即回调返回 False 取消关闭）")
             for _ in range(30):
@@ -153,7 +146,22 @@ class WinTrayTest(unittest.TestCase):
             self.assertFalse(win.visible, "关闭取消后窗口未隐藏到托盘")
             self.assertFalse(ctl.quit_event.is_set())
 
-            # 4. 菜单命令 IDM_SHOW → 恢复窗口（等待超过 0.25s 防双击抖动窗口）
+            # 3. 隐藏状态下托盘单击消息 → 恢复窗口（验证独立线程消息循环真实工作）
+            time.sleep(0.3)  # 超过 0.25s 防双击防抖窗口
+            win_tray.user32.PostMessageW(wintypes.HWND(hwnd_tray), win_tray.WM_TRAYICON, 0, win_tray.WM_LBUTTONUP)
+            for _ in range(30):
+                if win.visible:
+                    break
+                time.sleep(0.1)
+            self.assertTrue(win.visible, "单击托盘图标消息未恢复窗口")
+
+            # 4. 再次点 X 隐藏到托盘后，菜单命令 IDM_SHOW → 恢复窗口
+            win.events.closing.fire(cancelable=True)
+            for _ in range(30):
+                if not win.visible:
+                    break
+                time.sleep(0.05)
+            self.assertFalse(win.visible, "第二次关闭未收起到托盘")
             time.sleep(0.3)
             win_tray.user32.PostMessageW(wintypes.HWND(hwnd_tray), win_tray.WM_COMMAND, win_tray.IDM_SHOW, 0)
             for _ in range(30):

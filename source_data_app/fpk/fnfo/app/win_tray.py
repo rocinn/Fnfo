@@ -3,11 +3,12 @@
 """Windows 系统托盘支持（纯 ctypes Win32，零第三方依赖，供 PC exe 使用）。
 
 行为约定：
-- 最小化或点击关闭（X）主窗口时，隐藏窗口到系统托盘，串口/蓝牙推送与状态页后台服务持续运行；
+- 点击关闭（X）主窗口时，隐藏窗口到系统托盘，串口/蓝牙推送与状态页后台服务持续运行；
+  点击最小化（—）保持原生行为，最小化到任务栏，不进托盘；
 - 单击 / 双击托盘图标，或右键菜单「显示主窗口」，恢复并置顶主窗口；
 - 右键菜单「退出 Fnfo」才真正结束程序；退出前主动 NIM_DELETE 移除图标，避免托盘残留幽灵图标；
 - 托盘消息窗口运行在自己的守护线程与独立 Win32 消息循环中，不依赖 pywebview 内部消息泵；
-  仅当托盘图标创建成功后才接管最小化/关闭事件，避免托盘不可用时窗口被隐藏后找不回来。
+  仅当托盘图标创建成功后才接管关闭事件，避免托盘不可用时窗口被隐藏后找不回来。
 """
 
 import ctypes
@@ -523,7 +524,7 @@ class TrayController:
 
     注意 pywebview 事件约定：
     - ``closing`` 回调同步执行，返回 ``False`` 才会取消关闭（winforms 层据此设 args.Cancel=True）；
-    - ``minimized`` 回调在 pywebview 新建的工作线程执行，可直接调用 window.hide()；
+    - 不订阅 ``minimized``：最小化交给 WinForms 原生处理到任务栏，只有点关闭（X）才隐藏到托盘；
     - ``window.destroy()`` 内部用 Invoke 投递 Close 到 UI 线程，必须在非 UI 线程调用。
     """
 
@@ -541,19 +542,18 @@ class TrayController:
         self._started = False
         self._watchdog = None
         # 串行化 show/hide 窗口操作：只在工作线程获取（UI 线程的 _on_closing 不直接取锁，不会死锁），
-        # 避免恢复窗口的 SW_RESTORE 收尾与紧接着的最小化/关闭隐藏交错，导致窗口被重新弹出。
+        # 避免恢复窗口的 SW_RESTORE 收尾与紧接着的关闭隐藏交错，导致窗口被重新弹出。
         self._op_lock = threading.Lock()
         self._normal_rect = None       # 最近一次正常（非最小化）且在屏幕内的窗口外框 (l, t, r, b)
 
     def start(self):
-        """先建托盘图标，成功后再接管最小化/关闭事件；失败返回 False 且不改变原窗口行为。"""
+        """先建托盘图标，成功后只接管关闭（X）事件；最小化保持原生到任务栏。"""
         if os.name != "nt":
             return False
         if not self.tray.start(timeout=5.0):
             self.log(f"系统托盘图标创建失败：{self.tray._error or '超时'}")
             self.tray.stop()
             return False
-        self.window.events.minimized += self._on_minimized
         self.window.events.closing += self._on_closing
         # 记录正常窗口几何位置，供屏幕外兜底恢复使用（事件回调带可变参数，兼容 moved/resized/shown）
         for ev_name in ("shown", "moved", "resized"):
@@ -651,14 +651,8 @@ class TrayController:
             "窗口已收起到系统托盘，数据推送不会中断。\n单击托盘图标恢复窗口，右键选择「退出 Fnfo」结束程序。",
         )
 
-    def _on_minimized(self):
-        # 签名保持 0 个位置参数，匹配 pywebview Event.execute 的 inspect.signature 分支
-        if self.quit_event.is_set():
-            return
-        self._hide_safely("最小化")
-        self._notify_background_tip()
-
     def _on_closing(self):
+        # 签名保持 0 个位置参数，匹配 pywebview Event.execute 的 inspect.signature 分支
         if self.quit_event.is_set():
             return True                     # 真退出：不取消关闭
         timer = threading.Timer(0.05, self._hide_after_close)

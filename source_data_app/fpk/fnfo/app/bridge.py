@@ -2589,7 +2589,7 @@ def main():
     start_status_server()
     if getattr(sys, "frozen", False):
         # PC 版（PyInstaller exe）：日志落盘 → 后台线程推送 → pywebview 原生窗口内嵌状态页；
-        # Windows 下最小化/关闭窗口收起到系统托盘，后台推送持续运行，托盘菜单「退出 Fnfo」才结束进程。
+        # Windows 下点关闭（X）收起到系统托盘（最小化仍到任务栏），后台推送持续运行，托盘菜单「退出 Fnfo」才结束进程。
         # 窗口或托盘起不来时退化为原有关闭即退出 / 纯后台服务（浏览器访问状态页端口）。
         try:
             sys.stdout = sys.stderr = open(
@@ -2609,7 +2609,7 @@ def main():
                     candidate = TrayController(window, log=log, title="Fnfo")
                     if candidate.start():
                         tray_controller = candidate
-                        log("系统托盘已启用：最小化/关闭窗口收起到托盘，托盘菜单可恢复窗口或退出")
+                        log("系统托盘已启用：点关闭（X）收起到托盘，最小化到任务栏，托盘菜单可恢复窗口或退出")
                     else:
                         log("系统托盘不可用，保持窗口最小化/关闭的原生默认行为")
                 except Exception as tray_exc:
