@@ -31,6 +31,12 @@ D_HEADER_MIRRORS = [
     (D_HEADERS["d2"], ROOT / "esp32_screen" / "esp32c3_mini_0.96tft" / "firmware" / "robot_card" / "ui_d2_tv.h"),
     (D_HEADERS["d2"], ROOT / "d_tv_preview" / "firmware" / "ui_d2_tv.h"),
 ]
+TIGA_ENGINE = ROOT / "tiga_preview" / "screen-engine.js"
+TIGA_HEADER = ROOT / "esp32_screen" / "esp32c3_mini_0.96tft" / "firmware" / "fnfo20" / "ui_tiga.h"
+TIGA_HEADER_MIRRORS = [
+    (TIGA_HEADER, ROOT / "esp32_screen" / "esp32c3_mini_0.96tft" / "firmware" / "robot_card" / "ui_tiga.h"),
+    (TIGA_HEADER, ROOT / "tiga_preview" / "firmware" / "ui_tiga.h"),
+]
 
 
 def ts_defaults():
@@ -80,6 +86,14 @@ def d_engine_defaults(const_name):
     m = re.search(rf"\b{const_name}\s*=\s*\{{([^}}]*)\}}", src)
     if not m:
         raise SystemExit(f"screen-engine.js 未找到 {const_name}")
+    return {k: "#" + v.upper() for k, v in re.findall(r"(\w+):\s*'#([0-9A-Fa-f]{6})'", m.group(1))}
+
+
+def tiga_engine_defaults():
+    src = TIGA_ENGINE.read_text(encoding="utf-8")
+    m = re.search(r"\bTIGA_DEFAULTS\s*=\s*\{([^}]*)\}", src)
+    if not m:
+        raise SystemExit("tiga_preview/screen-engine.js 未找到 TIGA_DEFAULTS")
     return {k: "#" + v.upper() for k, v in re.findall(r"(\w+):\s*'#([0-9A-Fa-f]{6})'", m.group(1))}
 
 
@@ -138,6 +152,21 @@ def main():
         elif canon.is_file() and mirror.read_bytes() != canon.read_bytes():
             errors.append(f"D 头文件镜像与规范源不一致: {mirror.relative_to(ROOT)}")
 
+    if "tiga" not in ts:
+        errors.append("缺少 tiga 布局默认配色")
+    else:
+        if len(ts["tiga"]) != 6:
+            errors.append(f"tiga 配色槽位应为 6 个，实际 {len(ts['tiga'])}")
+        compare_tables("tftSim.tiga", {"tiga": ts["tiga"]},
+                       "tiga_engine.TIGA_DEFAULTS", {"tiga": tiga_engine_defaults()}, errors)
+    if not TIGA_HEADER.is_file():
+        errors.append(f"缺少生产 F 头文件: {TIGA_HEADER.relative_to(ROOT)}")
+    for canon, mirror in TIGA_HEADER_MIRRORS:
+        if not mirror.is_file():
+            errors.append(f"缺少 tiga 头文件镜像: {mirror.relative_to(ROOT)}")
+        elif canon.is_file() and mirror.read_bytes() != canon.read_bytes():
+            errors.append(f"tiga 头文件镜像与规范源不一致: {mirror.relative_to(ROOT)}")
+
     total_slots = sum(len(v) for v in ts.values())
     mlim = re.search(r"^UI_COLORS_LIMIT\s*=\s*(\d+)", BRIDGE.read_text(encoding="utf-8"), re.M)
     limit = int(mlim.group(1)) if mlim else 0
@@ -147,10 +176,10 @@ def main():
     for sketch in (INO, ROBOT_INO):
         src = sketch.read_text(encoding="utf-8")
         rel = sketch.relative_to(ROOT)
-        for hdr in ("ui_eva01_reference.h", "ui_d1_tv.h", "ui_d2_tv.h"):
+        for hdr in ("ui_eva01_reference.h", "ui_d1_tv.h", "ui_d2_tv.h", "ui_tiga.h"):
             if f'#include "{hdr}"' not in src:
                 errors.append(f"{rel} 未包含 {hdr}")
-        for u in ("eva", "d1", "d2"):
+        for u in ("eva", "d1", "d2", "tiga"):
             if f'uiType != "{u}"' not in src or f'uiType == "{u}"' not in src:
                 errors.append(f"{rel} 未接入 uiType={u} 白名单与绘制分派")
 
@@ -172,7 +201,7 @@ def main():
             print(e)
         return 1
     n = sum(len(v) for v in ts.values())
-    print(f"配色默认表、E/D 头文件镜像与状态页仿真生成文件一致（{len(ts)} 布局 / {n} 槽位 / 3 套默认表 + D 工作台表 / 6 份镜像）")
+    print(f"配色默认表、E/D/F 头文件镜像与状态页仿真生成文件一致（{len(ts)} 布局 / {n} 槽位 / 3 套默认表 + D/F 工作台表 / 8 份镜像）")
     return 0
 
 

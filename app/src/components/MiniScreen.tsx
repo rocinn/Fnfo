@@ -24,6 +24,7 @@ const LAYOUT_OPTIONS: { id: UiType; num: string; label: string; shortLabel: stri
   { id: 'eva', num: '5', label: 'EVA 参考布局', shortLabel: '紫绿参考' },
   { id: 'd1', num: '6', label: 'D1 蓝青电视 OSD', shortLabel: '蓝青电视' },
   { id: 'd2', num: '7', label: 'D2 粉色信号电平', shortLabel: '粉色电平' },
+  { id: 'tiga', num: '8', label: 'F 红紫平直光条', shortLabel: '光之色带' },
 ]
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -45,7 +46,7 @@ function nextState(prev: SimState): SimState {
 
 const MAX_LINES = 6
 
-/** 七款 160×80 像素级布局同屏平铺实时仿真 + 选中态（不用 Tab 切换）；选中项联动 3D 屏贴图与串口 JSON 流 */
+/** 八款 160×80 像素级布局同屏平铺实时仿真 + 选中态（不用 Tab 切换）；选中项联动 3D 屏贴图与串口 JSON 流 */
 export default function MiniScreen() {
   const [s, setS] = useState<SimState>(() => ({
     ip: '192.168.5.135',
@@ -105,7 +106,7 @@ export default function MiniScreen() {
     return () => clearInterval(timer)
   }, [uiType])
 
-  // 7 张卡片各自固定渲染自己的布局，同时刷新；点选只改选中高亮，不隐藏任何屏幕
+  // 8 张卡片各自固定渲染自己的布局，同时刷新；点选只改选中高亮，不隐藏任何屏幕
   useEffect(() => {
     const m = simModRef.current
     if (!m || !simReady) return
@@ -137,7 +138,7 @@ export default function MiniScreen() {
 
   return (
     <div className="w-full">
-      {/* 自适应宽度平铺：网格内只放 7 张布局卡，每行卡片数随容器宽度自动增减、等宽铺满每行 */}
+      {/* 自适应宽度平铺：网格内只放 8 张布局卡，每行卡片数随容器宽度自动增减、等宽铺满每行 */}
       <div
         className="grid gap-3"
         style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 190px), 1fr))' }}
@@ -201,7 +202,7 @@ export default function MiniScreen() {
         <span>
           当前选中：<strong className="font-semibold text-foreground">布局 {currentOption.num} · {currentOption.label}</strong>
         </span>
-        <span>七屏同屏 · 点击改选中 · 联动 3D 屏与串口流</span>
+        <span>八屏同屏 · 点击改选中 · 联动 3D 屏与串口流</span>
       </div>
 
       {/* 串口监视器：选中布局对应的 JSON 流 */}

@@ -24,7 +24,7 @@ D2_DEFAULTS = {
     "bg": "#1A0D17", "panel": "#33172B", "pink": "#FB7299", "cyan": "#23ADE5",
     "label": "#F3B8CB", "text": "#FFF8FA", "track": "#3D2138",
 }
-EXPECTED_UI_TYPES = ("default", "card", "bars", "dash", "eva", "d1", "d2")
+EXPECTED_UI_TYPES = ("default", "card", "bars", "dash", "eva", "d1", "d2", "tiga")
 
 
 def check(cond, msg):
@@ -81,7 +81,7 @@ def check_static_sources():
 
     ino20 = (FW_DIR / "fnfo20" / "fnfo20.ino").read_text(encoding="utf-8")
     mver = re.search(r'#define\s+FNFO_FW_VERSION\s+"([^"]+)"', ino20)
-    check(mver and mver.group(1) == "2.3.14", f"fnfo20 固件版本应为 2.3.14，实际 {mver and mver.group(1)}")
+    check(mver and mver.group(1) == "2.3.15", f"fnfo20 固件版本应为 2.3.15，实际 {mver and mver.group(1)}")
 
     # 1/2/3 布局页脚文字在底部区域（57..79 / 59..79 / 65..79）内墨迹上下居中（2.3.14 起）
     ts_src = (ROOT / "app/src/lib/tftSim.ts").read_text(encoding="utf-8")
@@ -97,12 +97,12 @@ def check_static_sources():
         check(ui_types == EXPECTED_UI_TYPES, f"{rel} UI_TYPES 应为 {EXPECTED_UI_TYPES}，实际 {ui_types}")
 
     manifest = (ROOT / "source_data_app/fpk/fnfo/manifest").read_text(encoding="utf-8")
-    check(re.search(r"^version=2\.4\.8\s*$", manifest, re.M) is not None, "manifest 版本应为 2.4.8")
+    check(re.search(r"^version=2\.4\.9\s*$", manifest, re.M) is not None, "manifest 版本应为 2.4.9")
     cfg = (ROOT / "app/src/config.ts").read_text(encoding="utf-8")
-    check("APP_VERSION = '2.4.8'" in cfg and "FW_VERSION = '2.3.14'" in cfg, "官网 config.ts 版本未同步")
+    check("APP_VERSION = '2.4.9'" in cfg and "FW_VERSION = '2.3.15'" in cfg, "官网 config.ts 版本未同步")
     wb = (ROOT / ".github/workflows/build-bin.yml").read_text(encoding="utf-8")
     we = (ROOT / ".github/workflows/build-exe.yml").read_text(encoding="utf-8")
-    check('default: "2.3.14"' in wb and 'default: "2.4.8"' in we, "CI 工作流默认版本未同步")
+    check('default: "2.3.15"' in wb and 'default: "2.4.9"' in we, "CI 工作流默认版本未同步")
 
 
 def main():
@@ -122,10 +122,10 @@ def main():
         check(bridge.UI_COLOR_DEFAULTS.get("d1") == D1_DEFAULTS, "d1 默认配色错误")
         check(bridge.UI_COLOR_DEFAULTS.get("d2") == D2_DEFAULTS, "d2 默认配色错误")
         total_keys = sum(len(v) for v in bridge.UI_COLOR_DEFAULTS.values())
-        check(total_keys == 49 and total_keys <= bridge.UI_COLORS_LIMIT, f"配色总槽位异常: {total_keys}")
+        check(total_keys == 55 and total_keys <= bridge.UI_COLORS_LIMIT, f"配色总槽位异常: {total_keys}")
 
         bsrc = (APP_DIR / "bridge.py").read_text(encoding="utf-8")
-        check(bsrc.count('class="ui-opt"') == 7, "状态页缩略图按钮总数应为 7")
+        check(bsrc.count('class="ui-opt"') == 8, "状态页缩略图按钮总数应为 8")
         for u, num in (("d1", "6"), ("d2", "7")):
             check(bsrc.count(f'data-value="{u}"') == 1 and f'aria-label="布局 {num}"' in bsrc, f"状态页缺少布局 {num}（{u}）按钮")
             check(re.search(rf'data-value="{u}"[\s\S]{{0,600}}?<span class="ui-name">{num}</span>', bsrc) is not None,

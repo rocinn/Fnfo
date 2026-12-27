@@ -70,8 +70,8 @@ const TV_D2_SCHEME = SCHEMES.findIndex((s) => s.name === '小电视粉')
 const EVA_SCHEME = SCHEMES.findIndex((s) => s.name === '紫绿灰橙')
 const F_SCHEME = SCHEMES.findIndex((s) => s.name === '光之色带')
 const THEME_SCHEME: Partial<Record<CaseVariantKey, number>> = { D1: TV_D1_SCHEME, D2: TV_D2_SCHEME, E: EVA_SCHEME, F: F_SCHEME }
-/** 主题外壳对应的专属界面（D1→界面 6 d1，D2→界面 7 d2，E→界面 5 eva）；离开自动切换且用户未手改时恢复原布局 */
-const THEME_UI: Partial<Record<CaseVariantKey, UiType>> = { D1: 'd1', D2: 'd2', E: 'eva' }
+/** 主题外壳对应的专属界面（D1→界面 6 d1，D2→界面 7 d2，E→界面 5 eva，F→界面 8 tiga）；离开自动切换且用户未手改时恢复原布局 */
+const THEME_UI: Partial<Record<CaseVariantKey, UiType>> = { D1: 'd1', D2: 'd2', E: 'eva', F: 'tiga' }
 const OVERLAY_DEFAULTS = { signal: '#F28A1E', core: '#D9362B', red: '#C92330', purple: '#563A96', dot: '#25BFF2' }
 
 function resolveSchemeColors(s: RawScheme): SchemeColorSet {
@@ -598,9 +598,9 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
     else if (prevThemed) applyScheme(nonTvSchemeRef.current)
   }, [variant])
 
-  // 主题外壳联动专属界面（D1→d1 界面 6，D2→d2 界面 7，E→eva 界面 5）：
+  // 主题外壳联动专属界面（D1→d1 界面 6，D2→d2 界面 7，E→eva 界面 5，F→tiga 界面 8）：
   // 只恢复“由主题外壳自动切换且用户期间未手改”的布局；进入前已是目标布局时不标记为自动，
-  // 离开外壳保持用户选择。D1↔D2↔E 之间直接切换时保留最初保存的用户非自动布局。
+  // 离开外壳保持用户选择。D1↔D2↔E↔F 之间直接切换时保留最初保存的用户非自动布局。
   useEffect(() => {
     if (autoThemeUiRef.current !== null && uiType !== autoThemeUiRef.current) {
       autoThemeUiRef.current = null

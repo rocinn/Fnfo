@@ -46,6 +46,10 @@
  *   底部分割线下移至 y=56、底部 9x15B 适中字号 IP（无右端小方块）
  * 2.3.14 界面：default（1）/ card（2）/ bars（3）底部页脚文字行带对齐整个底部区域
  *   （分别为 57..79、59..79、65..79），文字在底部区域/色块内按墨迹上下居中（原行带偏上 1~2px）
+ * 2.3.15 界面：新增 tiga（界面 8，F 光之色带主题屏 uiType="tiga"）——赤红 CPU / 蓝紫 MEM 两条 19 段
+ *   平直光带计量条（原 V 光带直接拉平，4×3 段块从中心向两侧展开点亮，屏幕内无蓝点）+ 顶行实时设备名/时钟 + 中央 10x20 大 IP
+ *   + 底部温度与上下行网速条（直接调用共享规范头文件 ui_tiga.h，与 tiga_preview 同源生成），
+ *   支持 6 槽 DIY 配色（bg/panel/red/purple/text/track）；旧固件收到 tiga 回退 card
  *
  * 2.1 数据通道（相对 2.0 移除全部 Wi-Fi/配网逻辑）：
  *   - 串口（第 1 通道，默认）：每行一条 JSON，115200，插上 USB 即始终可用
@@ -102,6 +106,7 @@
 #include "ui_eva01_reference.h"           // E 型号唯一参考数据屏（与 eva_preview 共用同一绘制源码）
 #include "ui_d1_tv.h"                     // D1 内嵌小电视主题数据屏（界面 6，与 d_tv_preview 同源）
 #include "ui_d2_tv.h"                     // D2 外伸小电视主题数据屏（界面 7，与 d_tv_preview 同源）
+#include "ui_tiga.h"                      // F 光之色带主题数据屏（界面 8，与 tiga_preview 同源）
 #include <esp_mac.h>                    // esp_read_mac：取蓝牙 MAC 生成唯一广播名
 #include <protocomm.h>
 #include <protocomm_ble.h>
@@ -111,7 +116,7 @@
 #include <freertos/semphr.h>
 
 // ---- 配置宏（按需修改后重新烧录）----
-#define FNFO_FW_VERSION   "2.3.14"
+#define FNFO_FW_VERSION   "2.3.15"
 // dash 布局顶栏时钟时区偏移（秒）：推送 ts 为 UTC Unix 时间戳，默认东八区 UTC+8
 #define FNFO_UTC_OFFSET_SEC (8L * 3600L)
 // BLE 广播名前缀（≤29 字符约束见 protocomm_ble.h MAX_BLE_DEVNAME_LEN）：运行期拼接
@@ -207,6 +212,13 @@ uint16_t COL_D2_CYAN  = COL565(35, 173, 229);    // #23ADE5 D2 信号青（内�
 uint16_t COL_D2_LABEL = COL565(243, 184, 203);   // #F3B8CB D2 柱顶标签
 uint16_t COL_D2_TEXT  = COL565(255, 248, 250);   // #FFF8FA D2 时钟/IP/温度
 uint16_t COL_D2_TRACK = COL565(61, 33, 56);      // #3D2138 D2 暗槽与分隔线
+// 2.3.15 tiga 专用：与 ui_tiga.h TigaPal（6 字段）一一对应
+uint16_t COL_TIGA_BG     = COL565(11, 18, 32);    // #0B1220 F 深空蓝黑背景
+uint16_t COL_TIGA_PANEL  = COL565(23, 35, 56);    // #172338 F 底部温度/网速信息条
+uint16_t COL_TIGA_RED    = COL565(229, 50, 62);   // #E5323E F 赤红 CPU 光条与标签
+uint16_t COL_TIGA_PURPLE = COL565(139, 107, 255); // #8B6BFF F 蓝紫 MEM 光条与标签
+uint16_t COL_TIGA_TEXT   = COL565(240, 244, 250); // #F0F4FA F 银白文字
+uint16_t COL_TIGA_TRACK  = COL565(38, 51, 73);    // #263349 F 暗轨道与分隔线
 
 // ---- 数据界面 DIY 配色（2.3.5）----
 // (布局, 键) → 颜色变量 + 默认值。与官网 tftSim.ts 的 UI_COLOR_DEFAULTS 同构，
@@ -263,6 +275,12 @@ static UiColorKey UI_COLOR_KEYS[] = {
   {"d2", "label",  &COL_D2_LABEL, COL565(243, 184, 203)},
   {"d2", "text",   &COL_D2_TEXT,  COL565(255, 248, 250)},
   {"d2", "track",  &COL_D2_TRACK, COL565(61, 33, 56)},
+  {"tiga", "bg",     &COL_TIGA_BG,     COL565(11, 18, 32)},
+  {"tiga", "panel",  &COL_TIGA_PANEL,  COL565(23, 35, 56)},
+  {"tiga", "red",    &COL_TIGA_RED,    COL565(229, 50, 62)},
+  {"tiga", "purple", &COL_TIGA_PURPLE, COL565(139, 107, 255)},
+  {"tiga", "text",   &COL_TIGA_TEXT,   COL565(240, 244, 250)},
+  {"tiga", "track",  &COL_TIGA_TRACK,  COL565(38, 51, 73)},
 };
 
 // 待机页顶栏固定蓝：不参与 DIY 配色（保持 2.3.4 及以前待机页观感不变）
@@ -321,7 +339,7 @@ Arduino_Canvas *canvas = new Arduino_Canvas(160, 80, gfx);   // 整帧缓冲，�
 
 // ---- 显示状态（沿用 1.x 语义）----
 String ip = "--", upStr = "--", cpuS = "--", memS = "--";
-String uiType = "card";                       // 数据显示界面：card / default / bars / dash / eva / d1 / d2（由 JSON 的 uiType 控制）
+String uiType = "card";                       // 数据显示界面：card / default / bars / dash / eva / d1 / d2 / tiga（由 JSON 的 uiType 控制）
 String devName = "--";                        // 设备名称：主机推送的 name 字段（主机名），bars 页脚左侧与 dash 顶栏显示
 float cpuVal = 0, memVal = 0, cpuTemp = 0;    // 进度条百分比数值与 CPU 温度（bars/dash 用）
 bool hasTemp = false;                         // cputemp 是否有效（无传感器推送 null 时为 false，显示 --）
@@ -549,7 +567,7 @@ void applyJson(JsonDocument& doc, uint8_t channel) {
   if (!online) { draw(); return; }
 
   uiType = doc["uiType"] | "card";            // 数据界面样式；缺失/非法值回退卡片布局
-  if (uiType != "default" && uiType != "bars" && uiType != "dash" && uiType != "eva" && uiType != "d1" && uiType != "d2") uiType = "card";
+  if (uiType != "default" && uiType != "bars" && uiType != "dash" && uiType != "eva" && uiType != "d1" && uiType != "d2" && uiType != "tiga") uiType = "card";
   colorsApplied = applyUiColors(doc, uiType.c_str());   // DIY 配色：先恢复默认再叠加本帧 colors
   devName = doc["name"] | "--";               // 设备名称（推送 name 字段）；旧版桥无此字段时保持 --
 
@@ -652,6 +670,7 @@ void draw() {
   else if (uiType == "eva") drawEvaData();
   else if (uiType == "d1") drawD1Data();
   else if (uiType == "d2") drawD2Data();
+  else if (uiType == "tiga") drawTigaData();
   else drawCardData();
   canvas->flush();
 }
@@ -977,6 +996,28 @@ void drawD2Data() {
     cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f), devName.c_str()
   };
   fnfo_d2_ui::drawD2Data(canvas, pal, d);
+}
+
+// uiType=tiga：F 光之色带「赤红/蓝紫双平直光条」——直接调用 ui_tiga.h（与 tiga_preview 机械生成场景同源），
+// 颜色经 TigaPal 由当前帧 DIY 配色变量提供；温度/网速格式化与 bars 一致，时钟沿用 UTC+8 规则。
+void drawTigaData() {
+  fnfo_tiga_ui::TigaPal pal = {
+    COL_TIGA_BG, COL_TIGA_PANEL, COL_TIGA_RED, COL_TIGA_PURPLE,
+    COL_TIGA_TEXT, COL_TIGA_TRACK
+  };
+  char clockBuf[6] = "";
+  if (tsSec > 0) {
+    long t = (tsSec + FNFO_UTC_OFFSET_SEC) % 86400L;
+    if (t < 0) t += 86400L;
+    snprintf(clockBuf, sizeof(clockBuf), "%02d:%02d", (int)(t / 3600), (int)((t % 3600) / 60));
+  }
+  String tempText = hasTemp ? String((int)(cpuTemp + 0.5f)) + "°C" : String("--");
+  String rxText = fmtRate(rxBps), txText = fmtRate(txBps);
+  fnfo_tiga_ui::TigaData d = {
+    ip.c_str(), clockBuf, tempText.c_str(), rxText.c_str(), txText.c_str(),
+    cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f), devName.c_str()
+  };
+  fnfo_tiga_ui::drawTigaData(canvas, pal, d);
 }
 
 // 动画状态键：天线灯相位 + 眨眼相位 + 等待页布局/文案相关状态位。

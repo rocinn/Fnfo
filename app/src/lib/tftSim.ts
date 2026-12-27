@@ -74,6 +74,13 @@ let COL_D2_CYAN = col565(35, 173, 229)
 let COL_D2_LABEL = col565(243, 184, 203)
 let COL_D2_TEXT = col565(255, 248, 250)
 let COL_D2_TRACK = col565(61, 33, 56)
+// 2.3.15 tiga 专用：与 ui_tiga.h 的 TigaPal（6 字段）一一对应
+let COL_TIGA_BG = col565(11, 18, 32)
+let COL_TIGA_PANEL = col565(23, 35, 56)
+let COL_TIGA_RED = col565(229, 50, 62)
+let COL_TIGA_PURPLE = col565(139, 107, 255)
+let COL_TIGA_TEXT = col565(240, 244, 250)
+let COL_TIGA_TRACK = col565(38, 51, 73)
 
 /** 每布局配色默认表（唯一事实源；与固件 fnfo20.ino 的 UI_COLOR_KEYS 同构，
  * 由 source_data_app/fpk/tools/check_ui_colors.py 校验防漂移） */
@@ -85,6 +92,7 @@ export const UI_COLOR_DEFAULTS: Record<string, Record<string, string>> = {
   eva: { bg: '#1B1028', panel: '#2D1A44', purple: '#9359E2', lime: '#18C96B', orange: '#F59216', text: '#FFFFFF', dim: '#422863' },
   d1: { bg: '#071C29', panel: '#0E2C40', cyan: '#23ADE5', label: '#7CD6F7', text: '#F7FBFF', dim: '#16435C' },
   d2: { bg: '#1A0D17', panel: '#33172B', pink: '#FB7299', cyan: '#23ADE5', label: '#F3B8CB', text: '#FFF8FA', track: '#3D2138' },
+  tiga: { bg: '#0B1220', panel: '#172338', red: '#E5323E', purple: '#8B6BFF', text: '#F0F4FA', track: '#263349' },
 }
 
 export type TftColorsOverride = Record<string, string>
@@ -123,6 +131,11 @@ const PALETTE_APPLIERS: Record<string, Record<string, (v: number) => void>> = {
     bg: v => { COL_D2_BG = v }, panel: v => { COL_D2_PANEL = v }, pink: v => { COL_D2_PINK = v },
     cyan: v => { COL_D2_CYAN = v }, label: v => { COL_D2_LABEL = v }, text: v => { COL_D2_TEXT = v },
     track: v => { COL_D2_TRACK = v },
+  },
+  tiga: {
+    bg: v => { COL_TIGA_BG = v }, panel: v => { COL_TIGA_PANEL = v }, red: v => { COL_TIGA_RED = v },
+    purple: v => { COL_TIGA_PURPLE = v }, text: v => { COL_TIGA_TEXT = v },
+    track: v => { COL_TIGA_TRACK = v },
   },
 }
 
@@ -972,13 +985,99 @@ function drawD2Data(c: TftCanvas, st: SimState): void {
   c.setTextWrap(true)
 }
 
+// uiType=tiga：F 光之色带「赤红/蓝紫双平直光条」布局（坐标/字库与 ui_tiga.h 一致，
+// 原 19 段 4×3 V 光带直接拉平（x 不变），从中心向两侧对称点亮、无蓝点；由 test_tiga_sim.mjs 与机械生成场景逐像素比对）
+function tigaTinyArrow(c: TftCanvas, x: number, y: number, down: boolean, col: number): void {
+  if (down) {
+    c.fillRect(x + 2, y, 1, 6, col)
+    c.fillRect(x, y + 5, 5, 1, col)
+    c.fillRect(x + 1, y + 6, 3, 1, col)
+    c.fillRect(x + 2, y + 7, 1, 1, col)
+  } else {
+    c.fillRect(x + 2, y + 2, 1, 6, col)
+    c.fillRect(x, y + 2, 5, 1, col)
+    c.fillRect(x + 1, y + 1, 3, 1, col)
+    c.fillRect(x + 2, y, 1, 1, col)
+  }
+}
+
+function tigaHeroIpFont(c: TftCanvas, s: string): string {
+  c.setFont('u8g2_font_10x20_tf')
+  if (measureInk(c, s).w <= 148) return 'u8g2_font_10x20_tf'
+  c.setFont('u8g2_font_6x13B_tf')
+  if (measureInk(c, s).w <= 140) return 'u8g2_font_6x13B_tf'
+  return 'u8g2_font_5x8_tf'
+}
+
+function tigaFlatMeter(c: TftCanvas, barY: number, segs: number, onCol: number, offCol: number): void {
+  for (let j = -9; j <= 9; j++) {
+    const r = j < 0 ? -j : j
+    c.fillRect(78 + j * 4, barY, 4, 3, r < segs ? onCol : offCol)
+  }
+}
+
+function drawTigaData(c: TftCanvas, st: SimState): void {
+  c.setTextWrap(false)
+  c.fillRect(0, 0, 160, 80, COL_TIGA_BG)
+
+  const tigaClock = formatClock(st.tsSec)
+  c.setFont('u8g2_font_6x13B_tf')
+  const tigaClockW = tigaClock ? measureInk(c, tigaClock).w : 0
+  const tigaClockLeft = tigaClockW > 0 ? 152 - tigaClockW + 1 : 153
+  let maxTigaNameW = tigaClockLeft - 8 - 8
+  if (maxTigaNameW < 24) maxTigaNameW = 24
+  c.setFont('u8g2_font_7x13B_tf')
+  printInkLeft(c, fitInkW(c, st.devName, maxTigaNameW), 8, 0, 13, COL_TIGA_TEXT)
+  c.setFont('u8g2_font_6x13B_tf')
+  printInkRight(c, tigaClock, 152, 0, 13, COL_TIGA_TEXT)
+  c.fillRect(8, 13, 144, 1, COL_TIGA_TRACK)
+
+  const cpu = Math.min(100, Math.max(0, Math.trunc(st.cpuVal + 0.5)))
+  const mem = Math.min(100, Math.max(0, Math.trunc(st.memVal + 0.5)))
+  const segsC = cpu > 0 ? Math.min(10, Math.max(1, Math.trunc((cpu * 10 + 50) / 100))) : 0
+  const segsM = mem > 0 ? Math.min(10, Math.max(1, Math.trunc((mem * 10 + 50) / 100))) : 0
+  tigaFlatMeter(c, 21, segsC, COL_TIGA_RED, COL_TIGA_TRACK)
+  c.setFont('u8g2_font_7x13B_tf')
+  printInkLeft(c, 'CPU', 8, 17, 12, COL_TIGA_RED)
+  printInkRight(c, st.cpuS, 152, 17, 12, COL_TIGA_TEXT)
+
+  tigaFlatMeter(c, 38, segsM, COL_TIGA_PURPLE, COL_TIGA_TRACK)
+  c.setFont('u8g2_font_7x13B_tf')
+  printInkLeft(c, 'MEM', 8, 34, 12, COL_TIGA_PURPLE)
+  printInkRight(c, st.memS, 152, 34, 12, COL_TIGA_TEXT)
+
+  const ipFont = tigaHeroIpFont(c, st.ip)
+  c.setFont(ipFont)
+  printInkCenter(c, st.ip, 0, 160, 47, 15, COL_TIGA_TEXT)
+
+  c.fillRect(0, 64, 160, 16, COL_TIGA_PANEL)
+  const tempText = st.hasTemp ? `${Math.trunc(st.cpuTemp + 0.5)}°C` : '--'
+  c.setFont('u8g2_font_6x10_tf')
+  printInkLeft(c, tempText, 8, 64, 16, COL_TIGA_TEXT)
+  const rxS = fmtRate(st.rxBps)
+  const txS = fmtRate(st.txBps)
+  c.setFont('u8g2_font_5x8_tf')
+  const rb = measureInk(c, rxS)
+  const tb = measureInk(c, txS)
+  const netX = 152 - rb.w - tb.w - 19
+  const upX = netX + 8 + rb.w + 4
+  tigaTinyArrow(c, netX, 68, true, COL_TIGA_TEXT)
+  c.setFont('u8g2_font_5x8_tf')
+  printInkLeft(c, rxS, netX + 8, 64, 16, COL_TIGA_TEXT)
+  tigaTinyArrow(c, upX, 68, false, COL_TIGA_TEXT)
+  c.setFont('u8g2_font_5x8_tf')
+  printInkLeft(c, txS, upX + 8, 64, 16, COL_TIGA_TEXT)
+
+  c.setTextWrap(true)
+}
+
 /** 计算当前输入在真机上应显示的 160×80 RGB565 像素帧 */
 export function renderTftFrame(input: TftInput, accentOverride?: string, colorsOverride?: TftColorsOverride): Uint16Array {
   preloadTftFonts()
   const st = buildState(input)
   const c = new TftCanvas()
   const u = input.uiType
-  const uiType = u === 'default' || u === 'bars' || u === 'dash' || u === 'eva' || u === 'd1' || u === 'd2' ? u : 'card'
+  const uiType = u === 'default' || u === 'bars' || u === 'dash' || u === 'eva' || u === 'd1' || u === 'd2' || u === 'tiga' ? u : 'card'
   applyPalette(uiType, accentOverride, colorsOverride)
   if (uiType === 'default') drawClassicData(c, st)
   else if (uiType === 'bars') drawBarsData(c, st)
@@ -986,6 +1085,7 @@ export function renderTftFrame(input: TftInput, accentOverride?: string, colorsO
   else if (uiType === 'eva') drawEvaData(c, st)
   else if (uiType === 'd1') drawD1Data(c, st)
   else if (uiType === 'd2') drawD2Data(c, st)
+  else if (uiType === 'tiga') drawTigaData(c, st)
   else drawCardData(c, st)
   return c.buf
 }

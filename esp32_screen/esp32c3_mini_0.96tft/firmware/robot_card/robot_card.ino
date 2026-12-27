@@ -8,7 +8,8 @@
  *   dash 深色仪表盘（圆点 + 设备名 name + 时钟 + 双进度条 + 网速/IP，无「在线」字样）；
  *   eva E 型号唯一参考数据屏（紫顶 fnOS/时钟 + 翠绿/暖橙 12 段条 + 底部 IP，固定参考配色，无 SYS/SYNC OK）/
  *   d1 D1 内嵌小电视蓝青复古电视 OSD 屏（内嵌细框 + 大 IP + OSD 仪表 + 温度网速）/
- *   d2 D2 外伸小电视品牌粉信号电平台（双 25 段细颗粒竖直电平柱 + 6x10 标签 + 同色大百分比 + 粉色页签 IP 卡）；
+ *   d2 D2 外伸小电视品牌粉信号电平台（双 25 段细颗粒竖直电平柱 + 6x10 标签 + 同色大百分比 + 粉色页签 IP 卡）/
+ *   tiga F 光之色带平直光条屏（红 CPU / 蓝紫 MEM 19 段原 V 拉平光带、中心向两侧展开 + 大 IP + 温度网速，无蓝点，固定参考配色）；
  *   字段缺失或非法值一律按 card 处理，收到新值即时切换
  *
  * 硬件接线（彩屏 8 针 -> ESP32-C3 Super Mini）:
@@ -40,6 +41,7 @@
 #include "ui_eva01_reference.h"           // E 型号唯一参考数据屏（与 fnfo20 / 网页预览同源）
 #include "ui_d1_tv.h"                     // D1 小电视主题屏（界面 6，与 fnfo20 同源共享头文件）
 #include "ui_d2_tv.h"                     // D2 小电视主题屏（界面 7，与 fnfo20 同源共享头文件）
+#include "ui_tiga.h"                      // F 光之色带主题屏（界面 8，与 fnfo20 同源共享头文件）
 
 // dash 布局顶栏时钟时区偏移（秒）：推送 ts 为 UTC Unix 时间戳，默认东八区 UTC+8
 #define FNFO_UTC_OFFSET_SEC (8L * 3600L)
@@ -115,7 +117,7 @@ InkBox printInkCenter(const String& s, int x0, int w, int y0, int h, uint16_t co
 void drawFooterSplit(const String& name, const String& up, int y0, int h, int leftX, int rightX, uint16_t color);
 
 String ip = "--", upStr = "--", cpuS = "--", memS = "--";
-String uiType = "card";                       // 数据显示界面：card / default / bars / dash / eva / d1 / d2（由串口 JSON 的 uiType 控制）
+String uiType = "card";                       // 数据显示界面：card / default / bars / dash / eva / d1 / d2 / tiga（由串口 JSON 的 uiType 控制）
 String devName = "--";                        // 设备名称：串口 JSON 的 name 字段（bars 页脚左侧与 dash 顶栏显示）
 float cpuVal = 0, memVal = 0, cpuTemp = 0;    // 进度条百分比数值与 CPU 温度（bars/dash 用）
 bool hasTemp = false;                         // cputemp 是否有效（null 时为 false，显示 --）
@@ -197,7 +199,7 @@ void parseLine(String line) {
   everOnline = true;
 
   uiType = doc["uiType"] | "card";      // 数据界面样式；缺失/非法值回退卡片布局
-  if (uiType != "default" && uiType != "bars" && uiType != "dash" && uiType != "eva" && uiType != "d1" && uiType != "d2") uiType = "card";
+  if (uiType != "default" && uiType != "bars" && uiType != "dash" && uiType != "eva" && uiType != "d1" && uiType != "d2" && uiType != "tiga") uiType = "card";
   devName = doc["name"] | "--";
 
   ip   = doc["ip"].as<String>();
@@ -541,6 +543,27 @@ void drawD2Data() {
   fnfo_d2_ui::drawD2Data(canvas, pal, d);
 }
 
+// uiType=tiga：与 fnfo20 共用 ui_tiga.h；纯串口固件使用固定参考配色（不解析 DIY colors）。
+void drawTigaData() {
+  fnfo_tiga_ui::TigaPal pal = {
+    COL565(11, 18, 32), COL565(23, 35, 56), COL565(229, 50, 62), COL565(139, 107, 255),
+    COL565(240, 244, 250), COL565(38, 51, 73)
+  };
+  char clockBuf[6] = "";
+  if (tsSec > 0) {
+    long t = (tsSec + FNFO_UTC_OFFSET_SEC) % 86400L;
+    if (t < 0) t += 86400L;
+    snprintf(clockBuf, sizeof(clockBuf), "%02d:%02d", (int)(t / 3600), (int)((t % 3600) / 60));
+  }
+  String tempText = hasTemp ? String((int)(cpuTemp + 0.5f)) + "°C" : String("--");
+  String rxText = fmtRate(rxBps), txText = fmtRate(txBps);
+  fnfo_tiga_ui::TigaData d = {
+    ip.c_str(), clockBuf, tempText.c_str(), rxText.c_str(), txText.c_str(),
+    cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f), devName.c_str()
+  };
+  fnfo_tiga_ui::drawTigaData(canvas, pal, d);
+}
+
 // 数据页用 INVON 极性（与仿真同色）；「等待NAS数据」待机页切回 INVOFF 极性，保持原显示效果
 void setPanelPolarity(bool forIdle) {
   if (!TFT_IPS) return;
@@ -562,6 +585,7 @@ void draw() {
   else if (uiType == "eva") drawEvaData();
   else if (uiType == "d1") drawD1Data();
   else if (uiType == "d2") drawD2Data();
+  else if (uiType == "tiga") drawTigaData();
   else drawCardData();
   canvas->flush();
 }

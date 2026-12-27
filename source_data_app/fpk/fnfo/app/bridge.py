@@ -26,8 +26,9 @@ default 经典三段式 / card 分区卡片式 / bars 进度条卡片（温度 +
 dash 深色仪表盘（设备名 + 时钟 + 双进度条 + 网速/IP，无「在线」字样）/
 eva E 型号唯一参考数据屏（紫顶栏 fnOS/时钟 + 翠绿/暖橙 12 段条 + 底部 IP，需固件 2.3.9+）/
 d1 D1 内嵌小电视蓝青复古电视 OSD 屏（内嵌细框 + 大 IP + OSD 仪表 + 温度网速，需固件 2.3.10+）/
-d2 D2 外伸小电视品牌粉信号电平台（双 25 段细颗粒竖直电平柱 + 6x10 标签 + 同色大百分比 + 粉色页签 IP 卡，需固件 2.3.10+，细颗粒与标签自 2.3.13 起）；
-固件收到缺失或非法值时回退为 card；旧版 fnfo20/robot_card 收到 eva / d1 / d2 回退 card，
+d2 D2 外伸小电视品牌粉信号电平台（双 25 段细颗粒竖直电平柱 + 6x10 标签 + 同色大百分比 + 粉色页签 IP 卡，需固件 2.3.10+，细颗粒与标签自 2.3.13 起）/
+tiga F 光之色带平直光条屏（红 CPU / 蓝紫 MEM 19 段拉直光带由中心向两侧展开，屏幕内无蓝点 + 大 IP + 温度网速条，需固件 2.3.15+）；
+固件收到缺失或非法值时回退为 card；旧版 fnfo20/robot_card 收到 eva / d1 / d2 / tiga 回退 card，
 更旧固件直接忽略 uiType / colors 字段。
 """
 
@@ -74,7 +75,7 @@ try:
 except Exception:
     tft_sim = None
 
-UI_TYPES = ("default", "card", "bars", "dash", "eva", "d1", "d2")
+UI_TYPES = ("default", "card", "bars", "dash", "eva", "d1", "d2", "tiga")
 
 # ---- 数据界面 DIY 配色（2.4.0）：默认表与固件 UI_COLOR_KEYS / tftSim.ts UI_COLOR_DEFAULTS 同构 ----
 UI_COLOR_DEFAULTS = {
@@ -92,6 +93,8 @@ UI_COLOR_DEFAULTS = {
            "text": "#F7FBFF", "dim": "#16435C"},
     "d2": {"bg": "#1A0D17", "panel": "#33172B", "pink": "#FB7299", "cyan": "#23ADE5",
            "label": "#F3B8CB", "text": "#FFF8FA", "track": "#3D2138"},
+    "tiga": {"bg": "#0B1220", "panel": "#172338", "red": "#E5323E", "purple": "#8B6BFF",
+             "text": "#F0F4FA", "track": "#263349"},
 }
 UI_COLORS_LIMIT = 64
 _HEX_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
@@ -726,6 +729,12 @@ STATUS_PAGE = """<!doctype html>
           </span>
           <span class="ui-name">7</span>
         </button>
+        <button type="button" class="ui-opt" role="option" data-value="tiga" aria-selected="false" aria-label="布局 8">
+          <span class="ui-thumb"><canvas width="160" height="80"></canvas>
+            <span class="ui-check"><svg viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg></span>
+          </span>
+          <span class="ui-name">8</span>
+        </button>
       </div>
     </div>
     <div class="ui-colors" id="ui_colors">
@@ -1003,7 +1012,7 @@ function refresh(force) {
   });
 }
 /* ---------------- 数据界面：仿真缩略图即按钮，自适应平铺换行 ---------------- */
-var UI_LAYOUT_NAMES = { default: "1", card: "2", bars: "3", dash: "4", eva: "5", d1: "6", d2: "7" };   // 界面只标序号 1–7，不显示布局中文名
+var UI_LAYOUT_NAMES = { default: "1", card: "2", bars: "3", dash: "4", eva: "5", d1: "6", d2: "7", tiga: "8" };   // 界面只标序号 1–8，不显示布局中文名
 var currentUiType = "default";
 var lastServerUiType = "default";
 var uiPendingValue = null;               // 点击切换进行中，避免 2 秒轮询把选中态画回旧值
@@ -1081,7 +1090,8 @@ var UI_COLOR_LABELS = {
   dash: { bg: "背景", accent: "进度条颜色", value: "CPU/内存值", label: "CPU/内存文字", net: "上传/下载", time: "时钟", name: "设备名/IP", track: "进度条右半部分" },
   eva: { bg: "背景", panel: "底部状态条", purple: "顶栏/分隔线紫", lime: "翠绿强调", orange: "暖橙强调", text: "文字/数值/IP", dim: "暗槽/中缝" },
   d1: { bg: "背景", panel: "底部信息条", cyan: "内框/进度条", label: "CPU/MEM 标签", text: "文字/数值/IP", dim: "轨道/分隔线" },
-  d2: { bg: "背景", panel: "IP 卡片底色", pink: "品牌粉/CPU", cyan: "信号青/内存", label: "柱顶标签", text: "时钟/IP/温度", track: "暗槽/分隔线" }
+  d2: { bg: "背景", panel: "IP 卡片底色", pink: "品牌粉/CPU", cyan: "信号青/内存", label: "柱顶标签", text: "时钟/IP/温度", track: "暗槽/分隔线" },
+  tiga: { bg: "深空背景", panel: "底部信息条", red: "赤红CPU光条", purple: "蓝紫MEM光条", text: "银白文字", track: "暗轨道/分隔线" }
 };
 var uiColors = {};                // 服务器快照（覆盖集）
 var uiColorsEdit = {};            // 编辑中本地态 {layout:{key:hex}}（优先于快照显示）

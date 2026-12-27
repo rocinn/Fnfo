@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { BLUEPRINT_DATA } from './blueprint-data.js';
 import { MESH_REPORT } from './mesh-report.js';
-import { renderStockScreen, rgb565ToRgb888 } from './screen-engine.js';
+import { renderStockScreen, rgb565ToRgb888, renderTigaPixels, drawPixelsToCanvas, TIGA_DEFAULTS, TIGA_SLOT_LABELS } from './screen-engine.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -31,11 +31,39 @@ const SCHEMES = {
   },
 };
 
+// 界面 8（uiType="tiga"）三形态屏幕配色预设：只覆盖非默认 colors 键、不改几何，对应外壳换耗材不换模型。
+// 与外壳 multi / power / sky 配色思路一一对应（key 均属于 TIGA_DEFAULTS 六槽）。
+const SCREEN_PRESETS = {
+  multi: {
+    name: '复合型印象',
+    colors: {},
+    note: '默认参考配色：赤红 CPU 直条 + 蓝紫 MEM 直条，对应外壳「复合型」的赤红与蓝紫主色（无需任何 colors 覆盖键）。',
+  },
+  power: {
+    name: '强力型印象',
+    colors: { purple: '#E5323E' },
+    note: '只覆盖 purple 为赤红（red 默认已是赤红），CPU 与 MEM 两条平直光条及标签统一红色；对应外壳把 red、purple 指派同一红色耗材。',
+  },
+  sky: {
+    name: '空中型印象',
+    colors: { red: '#6C4FF8', purple: '#6C4FF8' },
+    note: '把 red、purple 统一覆盖为蓝紫，两条平直光条与标签同为蓝紫；对应外壳把 red、purple 指派同一蓝紫耗材。',
+  },
+};
+
+const LAB_DEMO_STATE = {
+  ip: '192.168.1.6', name: 'fnos', cpu: 23, mem: 41, cputemp: 45,
+  rx: Math.round(3.2 * 1024 * 1024), tx: 480 * 1024, clock: '22:36',
+};
+
 const state = {
   variant: 'tiga',
   scheme: 'multi',
   displayMode: 'parts',
   colors: { case: SCHEMES.multi.case, body: SCHEMES.multi.body, red: SCHEMES.multi.red, purple: SCHEMES.multi.purple, accent: SCHEMES.multi.accent },
+  screen: 'theme',
+  screenPreset: 'multi',
+  screenColors: {},
   view: 'iso',
   autoRotate: false,
   dims: true,
@@ -48,7 +76,10 @@ const state = {
   printRoute: 'ams',
 };
 
-const sim = { cpu: 23, mem: 41, ip: '192.168.1.6', clock: '14:27' };
+const sim = {
+  cpu: 23, mem: 41, ip: '192.168.1.6', clock: '14:27',
+  name: 'fnos', cputemp: 45, rx: Math.round(3.2 * 1024 * 1024), tx: 480 * 1024,
+};
 const clockNow = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 sim.clock = clockNow();
 
@@ -61,7 +92,7 @@ function toast(text) {
   toastTimer = setTimeout(() => el.classList.remove('is-visible'), 2600);
 }
 
-// ---------- A 原版数据布局示意（3D 贴图与工程图共用，永不随外壳配色改变主题） ----------
+// ---------- 3D 贴图与工程图屏幕渲染（F-01 默认主题界面 8 tiga，A 对照固定 A 原版示意） ----------
 const tmp160 = document.createElement('canvas');
 tmp160.width = 160; tmp160.height = 80;
 const stockTexCanvas = document.createElement('canvas');
@@ -69,13 +100,24 @@ stockTexCanvas.width = 640; stockTexCanvas.height = 354;
 const stockTexCtx = stockTexCanvas.getContext('2d');
 let stockDataUrl = '';
 let lastStockRender = null;
+let lastThemeRender = null;
+
+function isThemeScreenActive() {
+  return state.variant !== 'a' && state.screen === 'theme';
+}
 
 function renderStockDisplay(force = false) {
-  const r = renderStockScreen(sim);
-  const sig = `${sim.cpu}|${sim.mem}|${sim.ip}|${sim.clock}`;
+  const themeActive = isThemeScreenActive();
+  const r = themeActive
+    ? renderTigaPixels({ colors: state.screenColors, state: sim })
+    : renderStockScreen(sim);
+  const sig = themeActive
+    ? `theme|${sim.cpu}|${sim.mem}|${sim.cputemp}|${sim.ip}|${sim.clock}|${sim.rx}|${sim.tx}|${sim.name}|${JSON.stringify(state.screenColors)}`
+    : `stock|${sim.cpu}|${sim.mem}|${sim.ip}|${sim.clock}`;
   if (!force && sig === renderStockDisplay.lastSig) return false;
   renderStockDisplay.lastSig = sig;
   lastStockRender = r;
+  if (themeActive) lastThemeRender = r;
   const ctx = tmp160.getContext('2d');
   const img = ctx.createImageData(160, 80);
   for (let i = 0; i < r.pixels.length; i++) {
@@ -84,8 +126,8 @@ function renderStockDisplay(force = false) {
     img.data[o] = rr; img.data[o + 1] = gg; img.data[o + 2] = bb; img.data[o + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
-  // 160×80 整数 4 倍最近邻放大为 640×320，上下各留 17px 深色遮边成 A 视窗比例
-  stockTexCtx.fillStyle = '#0D0D10';
+  // 160×80 整数 4 倍最近邻放大为 640×320，上下各留 17px 主题底色遮边成 A 视窗比例（不拉伸像素）
+  stockTexCtx.fillStyle = themeActive ? r.hex.bg : '#0D0D10';
   stockTexCtx.fillRect(0, 0, 640, 354);
   stockTexCtx.imageSmoothingEnabled = false;
   stockTexCtx.drawImage(tmp160, 0, 17, 640, 320);
@@ -498,16 +540,100 @@ function syncUI() {
   $$('[data-scheme]').forEach((b) => { const on = b.dataset.scheme === state.scheme; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', String(on)); });
 
   $('#schemeNote').textContent = isA
-    ? 'A 对照组固定为白壳 + 黑平板。两台模型显示完全相同的 A 原版数据屏，方便只比较外壳本身。'
+    ? 'A 对照组固定为白壳 + 黑平板，屏幕固定显示 A 原版示意数据布局。'
     : state.displayMode === 'mono'
       ? '单色一体预览：直接渲染一体 STL，折线和蓝点由 0.4mm 沟槽勾边，只靠凹凸阴影成形。'
       : (state.scheme === 'custom' ? '自定义外壳配色已应用到四个分件；几何图形保持不变。' : SCHEMES[state.scheme].note);
+
+  $$('[data-screen-mode]').forEach((b) => {
+    const mode = b.dataset.screenMode;
+    const on = mode === state.screen && !(isA && mode === 'theme');
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-pressed', String(on));
+    b.disabled = isA && mode === 'theme';
+  });
+  const activeTheme = isThemeScreenActive();
+  $('#stageScreenTag').textContent = isA
+    ? '屏幕：A 原版示意'
+    : activeTheme
+      ? `屏幕：界面 8 · tiga（${SCREEN_PRESETS[state.screenPreset]?.name || '自定义'}）`
+      : '屏幕：A 原版示意';
+  $('#screenModeNote').textContent = isA
+    ? 'A 对照组固定显示 A 原版示意；切回 F-01 即可预览专属界面 8。'
+    : activeTheme
+      ? `正在 3D 与工程图上显示 F 专属界面 8（uiType="tiga"），当前为${SCREEN_PRESETS[state.screenPreset]?.name || '自定义'}配色；屏幕每秒数据平滑更新。`
+      : '正在显示 A 原版数据布局示意（仅作外壳搭配对照，非 F 专属主题）；切到「界面 8 · tiga」查看专属布局。';
 
   applyMaterials();
   renderStockDisplay(true);
   renderDrawing();
   renderSection();
   renderHeroMini();
+  renderScreenLab();
+}
+
+function setScreenMode(mode) {
+  state.screen = mode === 'stock' ? 'stock' : 'theme';
+  syncUI();
+}
+
+function applyScreenPreset(key) {
+  const p = SCREEN_PRESETS[key];
+  if (!p) return;
+  state.screenPreset = key;
+  state.screenColors = { ...p.colors };
+  syncUI();
+}
+
+// #screen-lab 界面 8 大图、三形态预设态、生效色板与 colors JSON 片段（均由 ui_tiga.h 机械生成场景渲染）
+function renderScreenLab() {
+  const canvas = $('#tigaLabScreen');
+  if (!canvas) return;
+  const r = renderTigaPixels({ colors: state.screenColors, state: LAB_DEMO_STATE });
+  drawPixelsToCanvas(r.pixels, canvas);
+  const preset = SCREEN_PRESETS[state.screenPreset] || SCREEN_PRESETS.multi;
+  $$('[data-screen-preset]').forEach((b) => {
+    const on = b.dataset.screenPreset === state.screenPreset;
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  $('#labActivePresetChip').textContent = preset.name;
+  $('#screenPresetDesc').textContent = preset.note;
+  const jsonText = JSON.stringify(state.screenColors);
+  $('#tigaColorsJson').textContent = jsonText;
+  const swatches = $('#tigaLabSwatches');
+  swatches.innerHTML = Object.keys(TIGA_DEFAULTS).map((key) => {
+    const hex = r.hex[key];
+    const isOverridden = hex.toUpperCase() !== TIGA_DEFAULTS[key].toUpperCase();
+    return `<div class="lab-swatch" data-key="${key}" title="槽位 ${key}${isOverridden ? '（当前预设覆盖）' : ''}"><span class="lab-swatch-dot" style="background:${hex}"></span><span class="lab-swatch-name">${TIGA_SLOT_LABELS[key] || key}</span><code>${hex}</code></div>`;
+  }).join('');
+}
+
+function jumpToThemeScreen() {
+  state.variant = 'tiga';
+  setScreenMode('theme');
+  $('#workbench').scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+  toast('已在 3D 外壳与正视工程图上显示 F 专属界面 8（tiga）');
+}
+
+async function copyTigaColorsJson() {
+  const text = JSON.stringify(state.screenColors, null, 2);
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('clipboard unavailable');
+    await navigator.clipboard.writeText(text);
+    toast('已复制界面 8 的 colors JSON');
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove();
+    toast(ok ? '已复制界面 8 的 colors JSON' : '浏览器限制自动复制，请手动选中 JSON 文本复制');
+  }
 }
 
 function applyScheme(key) {
@@ -567,6 +693,10 @@ function bindEvents() {
   $$('.mode-tab').forEach((b) => b.addEventListener('click', () => { state.variant = b.dataset.variant; syncUI(); }));
   $$('[data-scheme]').forEach((b) => b.addEventListener('click', () => applyScheme(b.dataset.scheme)));
   $$('[data-display-mode]').forEach((b) => b.addEventListener('click', () => setDisplayMode(b.dataset.displayMode)));
+  $$('[data-screen-mode]').forEach((b) => b.addEventListener('click', () => setScreenMode(b.dataset.screenMode)));
+  $$('[data-screen-preset]').forEach((b) => b.addEventListener('click', () => applyScreenPreset(b.dataset.screenPreset)));
+  $('#labShowOn3dBtn').addEventListener('click', jumpToThemeScreen);
+  $('#copyTigaColorsBtn').addEventListener('click', copyTigaColorsJson);
   $$('[data-view]').forEach((b) => b.addEventListener('click', () => setCameraView(b.dataset.view)));
 
   for (const [key, id] of [['case', 'Case'], ['body', 'Body'], ['red', 'Red'], ['purple', 'Purple'], ['accent', 'Accent']]) {
@@ -625,11 +755,14 @@ function boot() {
   syncPrintRoute();
   syncUI();
 
-  // 屏幕只运行 A 原版数据布局的数值更新，不切换界面布局
+  // 屏幕数据按 2s 节拍小幅游走刷新（A 原版示意与 F 界面 8 共用同一 sim 数据源）
   setInterval(() => {
     if (document.hidden) return;
     sim.cpu = Math.min(70, Math.max(6, sim.cpu + Math.round((Math.random() - .5) * 8)));
     sim.mem = Math.min(65, Math.max(30, sim.mem + Math.round((Math.random() - .5) * 4)));
+    sim.cputemp = Math.min(58, Math.max(36, sim.cputemp + Math.round((Math.random() - .5) * 3)));
+    sim.rx = Math.max(2048, Math.min(9 * 1024 * 1024, sim.rx + Math.round((Math.random() - .5) * 512000)));
+    sim.tx = Math.max(4096, Math.min(12 * 1024 * 1024, sim.tx + Math.round((Math.random() - .5) * 768000)));
     sim.clock = clockNow();
     if (renderStockDisplay(false)) {
       const img = $('#bpScreenImage'); if (img) img.setAttribute('href', stockDataUrl);
@@ -659,8 +792,13 @@ function boot() {
   window.__tigaPreview = {
     ready, state, MESH_REPORT, stockScreenChecksum,
     stockAudit: () => lastStockRender ? { overlaps: lastStockRender.overlaps, missingChars: lastStockRender.missingChars } : null,
+    themeScreenAudit: () => lastThemeRender ? {
+      overlaps: lastThemeRender.overlaps, missingChars: lastThemeRender.missingChars,
+      texts: lastThemeRender.texts, hex: lastThemeRender.hex,
+    } : null,
+    labThemeRender: () => renderTigaPixels({ colors: state.screenColors, state: LAB_DEMO_STATE }),
     setVariant: (v) => { state.variant = v === 'a' ? 'a' : 'tiga'; syncUI(); },
-    applyScheme, setDisplayMode, setExplode,
+    applyScheme, setDisplayMode, setExplode, setScreenMode, applyScreenPreset,
     setCameraView: (v, instant = true) => setCameraView(v, instant),
     renderNow: () => { if (!three.ready) return false; three.controls.update(); three.renderer.render(three.scene, three.camera); return true; },
     rendererInfo: () => three.renderer ? { triangles: three.renderer.info.render.triangles, calls: three.renderer.info.render.calls } : null,

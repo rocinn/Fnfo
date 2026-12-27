@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="基于 FNFO A 版外壳的迪迦色彩风格极简设计：顶部纯银留白、红紫平行折线与蓝点，0.6mm 低浮雕不改 A 结构与原版屏幕。">
+  <meta name="description" content="基于 FNFO A 版外壳的迪迦色彩风格极简设计：顶部纯银留白、红紫平行折线与蓝点，0.6mm 低浮雕不改 A 结构；配套专属主题界面 8（tiga）同源像素预览。">
   <meta name="theme-color" content="#0C1624">
   <title>F-01 光之色带 · 迪迦色彩风格外壳概念</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -28,9 +28,10 @@
       <nav class="topnav" aria-label="页面导航">
         <a href="#workbench">3D 外壳台</a>
         <a href="#composition">正面构成</a>
+        <a href="#screen-lab">主题界面</a>
         <a href="#print">结构与打印</a>
       </nav>
-      <div class="top-status"><span class="dot" aria-hidden="true"></span>正式 F 型号 · 不改屏幕</div>
+      <div class="top-status"><span class="dot" aria-hidden="true"></span>正式 F 型号 · 专属界面 8</div>
     </div>
   </header>
 
@@ -39,9 +40,10 @@
       <div class="hero-copy">
         <p class="kicker">BASED ON A_SHAPE_ONLY · COLOR &amp; LINE STUDY</p>
         <h1>取迪迦的色彩与线条，<br><span class="accent-text">不画迪迦的脸。</span></h1>
-        <p class="hero-lead">顶部恢复干净的纯银留白，只把赤红、蓝紫两条平行折线和一颗计时器蓝点收在屏幕下方。去掉额头水晶包，也不加头冠、眼睛或复杂胸甲；最大正面浮雕只有 0.6 mm，A 的结构和原版数据屏原样保留。</p>
+        <p class="hero-lead">顶部恢复干净的纯银留白，只把赤红、蓝紫两条平行折线和一颗计时器蓝点收在屏幕下方。去掉额头水晶包，也不加头冠、眼睛或复杂胸甲；最大正面浮雕只有 0.6 mm，A 的结构原样保留，屏幕另有专属主题界面 8（tiga）。</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#workbench">查看 3D 外壳</a>
+          <a class="btn btn-outline" href="#screen-lab">主题界面 8</a>
           <a class="btn btn-outline" href="./downloads/F01_concept_pack.zip" download>下载外壳概念包 ZIP</a>
           <a class="ref-link" href="https://en.tsuburaya-prod.co.jp/heroes/ultraman-tiga" target="_blank" rel="noopener noreferrer">配色灵感：圆谷官方迪迦资料 ↗</a>
         </div>
@@ -82,7 +84,7 @@
         <div class="stage-panel">
           <div class="stage-hud">
             <div><span class="stage-kicker" id="stageKicker">F-01 · MULTI PALETTE</span><strong id="stageTitle">红紫银 · 复合型色彩印象</strong></div>
-            <div class="stage-tags"><span>实 STL 网格</span><span>屏幕固定为 A 原布局</span></div>
+            <div class="stage-tags"><span>实 STL 网格</span><span id="stageScreenTag">屏幕：界面 8 · tiga</span></div>
           </div>
           <div class="canvas-host" id="canvasHost" tabindex="0" role="application" aria-label="三维外壳预览，拖拽旋转、滚轮缩放，方向键可调整视角">
             <div class="stage-loading" id="stageLoading"><span class="spinner" aria-hidden="true"></span><p>正在装配 A 三件套与 F-01 色带前面板…</p></div>
@@ -152,7 +154,17 @@
               <label><input type="color" id="colorPurple" value="#563A96" aria-label="紫折线颜色"><span>紫纹</span><code id="hexPurple">#563A96</code></label>
               <label><input type="color" id="colorAccent" value="#25BFF2" aria-label="蓝点颜色"><span>蓝点</span><code id="hexAccent">#25BFF2</code></label>
             </div>
-            <p class="plain-note">强力 / 空中方案只是把现有折线换成对应色耗材，几何图形不变；屏幕画面始终显示 A 原版数据布局，不随外壳换主题。</p>
+            <p class="plain-note">强力 / 空中外壳方案只是把现有折线换成对应色耗材，几何图形不变；屏幕画面可在下方「屏幕画面」独立切换，三形态屏幕配色预设见「主题界面」区块。</p>
+          </section>
+
+          <section class="control-card" aria-label="屏幕画面预览设置">
+            <div class="card-title"><h2>屏幕画面</h2><span>真机字库像素仿真</span></div>
+            <div class="two-seg" role="group" aria-label="屏幕内容切换">
+              <button type="button" class="is-active" data-screen-mode="theme" aria-pressed="true">界面 8 · tiga</button>
+              <button type="button" data-screen-mode="stock" aria-pressed="false">A 原版示意</button>
+            </div>
+            <p class="plain-note" id="screenModeNote"></p>
+            <a class="ref-link screen-lab-jump-link" href="#screen-lab">三形态配色预设与 6 槽色板 ↓</a>
           </section>
 
           <section class="control-card">
@@ -171,7 +183,7 @@
               <div><dt>底座 / 上盖外部</dt><dd>0 改动（内刻 A→F）</dd></div>
               <div><dt>A 3.2mm 背板</dt><dd>0.00 mm 额外减薄</dd></div>
               <div><dt>正面新增孔 / 刻字</dt><dd>0 个 / 0 处</dd></div>
-              <div><dt>屏幕与固件界面</dt><dd>完全沿用 A，不改</dd></div>
+              <div><dt>专属主题界面</dt><dd>界面 8 tiga（可切回 A 示意）</dd></div>
             </dl>
           </section>
         </aside>
@@ -215,6 +227,78 @@
               <h3 id="featureTitle"></h3>
               <p id="featureDesc"></p>
               <dl class="spec-list" id="featureSpecs"></dl>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen-lab-section" id="screen-lab" aria-labelledby="screenLabTitle">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <p class="kicker">MATCHING SCREEN THEME · FIRMWARE UI 8 (uiType="tiga")</p>
+            <h2 id="screenLabTitle">F 专属主题界面：红紫平直光带</h2>
+            <p class="section-lead">取外壳的赤红与蓝紫双色做成干净的屏幕仪表：左标签/右百分比对置的 <strong>CPU 赤红 19 段直条</strong> 与 <strong>MEM 蓝紫 19 段直条</strong> 由原 V 光带直接拉平、从中心向左右两侧对称展开点亮，屏幕内不画蓝点，避免与面板下方的实体浮雕重复；下方 <code>10x20</code> 大 IP 居中，底部温度与上下行网速整齐收边。</p>
+          </div>
+          <div class="blue-actions">
+            <button type="button" class="btn btn-primary" id="labShowOn3dBtn">在 3D 上查看主题屏</button>
+          </div>
+        </div>
+
+        <div class="screen-lab-grid">
+          <article class="screen-lab-card">
+            <div class="screen-lab-bar">
+              <span class="mono">界面 8 · uiType="tiga"</span>
+              <span class="lab-ver-chip" id="labActivePresetChip">复合型印象</span>
+            </div>
+            <div class="screen-lab-bezel">
+              <canvas id="tigaLabScreen" width="640" height="320" role="img" aria-label="F 界面 8 光之色带实时像素预览（与固件 ui_tiga.h 同源）"></canvas>
+            </div>
+            <div class="screen-lab-body">
+              <div class="lab-subhead"><strong>三形态配色预设</strong><span>只改 <code>colors</code> 不改几何，呼应外壳换耗材不换模型</span></div>
+              <div class="preset-grid" role="group" aria-label="屏幕三形态配色预设">
+                <button type="button" class="preset-btn is-active" data-screen-preset="multi" aria-pressed="true">
+                  <span class="swatches"><i style="background:#E5323E"></i><i style="background:#8B6BFF"></i></span>
+                  <strong>复合型印象</strong><small>红 CPU + 蓝紫 MEM（默认）</small>
+                </button>
+                <button type="button" class="preset-btn" data-screen-preset="power" aria-pressed="false">
+                  <span class="swatches"><i style="background:#E5323E"></i><i style="background:#E5323E"></i></span>
+                  <strong>强力型印象</strong><small>两条直条统一赤红</small>
+                </button>
+                <button type="button" class="preset-btn" data-screen-preset="sky" aria-pressed="false">
+                  <span class="swatches"><i style="background:#6C4FF8"></i><i style="background:#6C4FF8"></i></span>
+                  <strong>空中型印象</strong><small>两条直条统一蓝紫</small>
+                </button>
+              </div>
+              <p class="control-note" id="screenPresetDesc"></p>
+
+              <div class="lab-json-box">
+                <div class="lab-json-head"><span>推送 JSON 的 <code>colors</code> 字段（仅非默认覆盖键）</span><button type="button" class="btn btn-small btn-outline" id="copyTigaColorsBtn">复制 JSON</button></div>
+                <pre class="lab-json-pre"><code id="tigaColorsJson">{}</code></pre>
+              </div>
+            </div>
+          </article>
+
+          <aside class="screen-lab-card screen-lab-info">
+            <div class="screen-lab-body">
+              <div class="lab-subhead"><strong>6 个配色槽（状态页「配色 · 8」逐槽 DIY）</strong><span id="labSwatchHint">当前预设生效色</span></div>
+              <div class="lab-swatches" id="tigaLabSwatches"></div>
+
+              <div class="lab-subhead" style="margin-top:18px"><strong>像素布局与固件同源</strong><span>160 × 80 · U8g2 原始点阵</span></div>
+              <ul class="lab-region-list">
+                <li><b>顶行</b><span>左实时设备名 <code>name</code>（x=8 起、超宽整字截断）/ 右时钟（右缘 x=152），<code>y=13</code> 统一 <code>track</code> 细分割线（无红色左段、无信号格/天线装饰）</span></li>
+                <li><b>CPU 直条</b><span>原 19 段 <code>4×3</code> V 光带直接拉平（x=42..117、y=21..23），10 光阶四舍五入、非零至少亮中心格，从中心向左右两侧对称展开</span></li>
+                <li><b>拉直 / 无蓝点</b><span>屏幕内把 V 的高低落差拉平成同一水平线并去掉蓝色圆点（外壳面板下方的实体折线与蓝点保持不变），原蓝点色 #25BFF2 在默认画面零像素</span></li>
+                <li><b>MEM 直条</b><span>与 CPU 同几何、同中心 x=79.5 的第二条拉平直光带（蓝紫，y=38..40），左标签与右百分比行带对齐</span></li>
+                <li><b>IP 与底条</b><span>中央 <code>10x20</code> 大 IP（含 <code>255.255.255.255</code> 的全部 IPv4 均大字，超宽降 <code>6x13B</code>/<code>5x8</code>）；底部信息条左温度右上下行，全屏左右边界统一 x=8 / x=152</span></li>
+              </ul>
+
+              <div class="lab-compat-note">
+                <p><strong>版本要求：</strong>固件 <code>fnfo20</code> ≥ <code>2.3.15</code>、状态页应用（fpk / Windows exe）≥ <code>2.4.9</code> 提供界面 8 按钮与 6 槽配色面板；纯串口 <code>robot_card</code> 源码同步支持固定参考色 <code>tiga</code>。</p>
+                <p><strong>旧固件兼容：</strong>固件 <code>&lt;2.3.15</code> 收到 <code>uiType="tiga"</code> 会按既有白名单自动回退 <code>card</code> 并忽略对应配色键，不会报错。</p>
+                <p><strong>同源与文案约定：</strong>本图由 <code>ui_tiga.h</code> 机械生成场景渲染，与官网/状态页仿真经逐像素 0 差异测试；屏幕只显示 <code>CPU</code>、<code>MEM</code>、百分比、设备名、时钟、IP、温度与网速等通用 OSD 文案，不出现型号或角色名称字样。</p>
+              </div>
             </div>
           </aside>
         </div>
@@ -322,7 +406,7 @@
     <div class="wrap footer-inner">
       <div>
         <strong>FNFO · F 光之色带（正式型号 F_tiga，基于 A_shape_only）</strong>
-        <p>F 已正式收录于 <code>case/variants/F_tiga</code>（<code>stl-v1.4.0</code>）并接入官网外壳展示；本目录保留为同源纯外壳设计工作台，固件与屏幕界面未改动。</p>
+        <p>F 已正式收录于 <code>case/variants/F_tiga</code>（几何版本线 <code>stl-v1.5.1</code>，本界面落地不改外壳 STL）并接入官网外壳展示；本目录保留为同源外壳与主题界面设计工作台，专属界面 8（<code>uiType="tiga"</code>）随固件 <code>2.3.15</code> 与应用 <code>2.4.9</code> 提供。屏幕场景由 <code>concept/generate_screen_assets.py</code> 从固件规范头文件 <code>ui_tiga.h</code> 机械生成，字库点阵来自 U8g2（与真机同源）。</p>
       </div>
       <div class="footer-links">
         <a href="https://en.tsuburaya-prod.co.jp/heroes/ultraman-tiga" target="_blank" rel="noopener noreferrer">圆谷官方 Ultraman Tiga ↗</a>

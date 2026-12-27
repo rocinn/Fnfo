@@ -4,6 +4,8 @@
 自 `stl-v1.5.1` 起，推送 `stl-v<版本>` 标签会触发 `build-stl.yml`（`tools/package_stl_pack.py`），自动把七款单色打印三件套 STL（取自 `variants/*/stl/`）、`ams_parts/` 分件与 D1/D2/E/F `3mf/` 多色工程（含打印说明与盘面图）打成 `fnfo-case-stl-3mf-v<版本>.zip` 并发布到 GitHub Release（附 SHA256 校验）。
 
 > **后续配套界面说明（外壳 STL 与版本线不变）**：`fnfo20` **2.3.10** 与状态页应用 **2.4.2** 为 D1/D2 补充专属主题界面 6 `uiType="d1"` 与界面 7 `uiType="d2"`（共享头文件 `firmware/fnfo20/ui_d1_tv.h` / `ui_d2_tv.h` 同步到 `robot_card`）；本次不改动任何 `variants/*/stl/`、`ams_parts/` 或 `3mf/` 文件，`stl-v1.5.0` 及所有几何哈希保持不变；固件 2.3.10 已在 COM4 真机刷写并通过界面 6/7 共 17 帧像素 0 差异回读验证（CRC32 全通过）。
+>
+> **后续配套界面说明（F 主题界面，外壳 STL 与版本线不变）**：`fnfo20` **2.3.15** 与状态页应用 **2.4.9** 为 F 补充专属主题界面 8 `uiType="tiga"`（共享头文件 `firmware/fnfo20/ui_tiga.h` 同步到 `robot_card`，官网选中 F 外壳自动联动界面 8，`tiga_preview` 增加同源屏幕预览与三形态配色预设；屏幕内采用赤红/蓝紫 19 段原 V 拉平直光带（中心向两侧展开点亮）、不画蓝点，支持 6 槽 `colors` DIY）；本次不改动任何 `variants/*/stl/`、`ams_parts/` 或 `3mf/` 文件，`stl-v1.5.1` 及所有几何哈希保持不变。已完成本机 `arduino-cli` 全量编译（`fnfo20` 2.3.15 与 `robot_card`）与仿真/机械生成场景逐像素 0 差异验证、三端浏览器验证，并已在 COM3 真机刷写 2.3.15 通过 8 组用例 `screenshot`（CRC32 全过、与仿真逐像素 0 差异）验证；托管官网 `fnfo.ok.kimi.link` 也已更新为含布局 8 的新版。
 
 文件位置（每版三件：`esp32c3_base` 底板 / `esp32c3_cover` 盖子 / `display_shim` 前面板）：
 

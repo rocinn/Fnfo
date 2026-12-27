@@ -16,7 +16,7 @@ const VARIANTS: { key: CaseVariantKey; name: string; desc: string; img: string }
   { key: 'D1', name: '内嵌小电视', desc: '内嵌 V 天线 + 圆角电视饰圈（配界面 6 蓝青 OSD 屏）', img: '/images/variant_D1.webp' },
   { key: 'D2', name: '外伸小电视', desc: '顶边外伸短粗 V 天线（配界面 7 品牌粉电平屏）', img: '/images/variant_D2.webp' },
   { key: 'E', name: '紫绿撞色', desc: '紫罗兰面板 + 翠绿块、浅灰侧条与对角橙点（配界面 5 唯一参考屏）', img: '/images/variant_E.webp' },
-  { key: 'F', name: '光之色带', desc: '红紫平行折线 + 一点蓝，银底留白的迪迦色彩印象', img: '/images/variant_F.webp' },
+  { key: 'F', name: '光之色带', desc: '红紫平行折线 + 一点蓝，银底留白的迪迦色彩印象（配界面 8 光之色带屏）', img: '/images/variant_F.webp' },
 ]
 
 export default function Showcase() {
