@@ -181,9 +181,7 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
   const uiType = useUiType()
   const uiTypeRef = useRef(uiType)
   uiTypeRef.current = uiType
-  const [autoRotate, setAutoRotate] = useState(
-    () => typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
+  const [autoRotate, setAutoRotate] = useState(false)
 
   const threeRef = useRef<ThreeBundle | null>(null)
   const apiRef = useRef<{
