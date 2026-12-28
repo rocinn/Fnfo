@@ -14,9 +14,9 @@ export default function Home() {
       <Navbar />
       <main>
         <Hero />
+        <Showcase />
         <Architecture />
         <Features />
-        <Showcase />
         <Protocol />
         <Download />
         <Faq />

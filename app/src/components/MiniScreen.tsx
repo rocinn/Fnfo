@@ -142,7 +142,7 @@ export default function MiniScreen() {
       {/* 自适应宽度平铺：网格内只放 8 张布局卡，每行卡片数随容器宽度自动增减、等宽铺满每行 */}
       <div
         className="grid gap-3"
-        style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 190px), 1fr))' }}
+        style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 120px), 1fr))' }}
         data-testid="layout-tiles"
         role="group"
         aria-label="屏幕界面布局平铺预览"

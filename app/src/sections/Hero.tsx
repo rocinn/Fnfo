@@ -29,7 +29,7 @@ export default function Hero() {
         }}
       />
 
-      <div className="relative mx-auto grid max-w-[1600px] grid-cols-1 items-center gap-10 px-4 pb-10 pt-7 sm:px-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-10 lg:pb-14 lg:pt-12">
+      <div className="relative mx-auto max-w-[1600px] px-4 pb-10 pt-7 sm:px-6 lg:pb-14 lg:pt-10">
         <div ref={leftRef} className="reveal min-w-0">
           <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-fluent-card">
             <span className="inline-block h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
@@ -83,7 +83,7 @@ export default function Hero() {
           </dl>
         </div>
 
-        <div ref={rightRef} className="reveal w-full min-w-0">
+        <div ref={rightRef} className="reveal mt-8 w-full min-w-0">
           <MiniScreen />
           <p className="mt-3 text-center text-xs text-muted-foreground">
             像素级仿真：自适应宽度平铺同屏实时渲染（160×80 真机字库点阵，含 E 参考布局与 D1/D2/F 主题布局，不用 Tab 切换），点选高亮项联动下方 3D 屏幕与串口流

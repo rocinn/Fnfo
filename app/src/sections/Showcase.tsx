@@ -5,10 +5,14 @@ import { useReveal } from '@/hooks/useReveal'
 import type { CaseVariantKey } from '@/lib/caseVariantsData'
 import { BOARD_OPTIONS, type BoardKey } from '@/lib/boardOptions'
 
-const PHOTOS: LightboxPhoto[] = [
-  { src: '/images/board.webp', alt: 'ESP32-C3 Super Mini 开发板', caption: 'ESP32-C3 Super Mini · 原生 USB + BLE' },
-  { src: '/images/screen.webp', alt: '0.96 寸 ST7735S 彩色 TFT 屏幕', caption: '0.96″ ST7735S 彩屏 · 160×80 · SPI' },
-]
+const SCREEN_PHOTO: LightboxPhoto = { src: '/images/screen.webp', alt: '0.96 寸 ST7735S 彩色 TFT 屏幕', caption: '0.96″ ST7735S 彩屏 · 160×80 · SPI' }
+
+function boardPhotos(board: BoardKey): LightboxPhoto[] {
+  const boardPhoto: LightboxPhoto = board === 'pro_mini'
+    ? { src: '/images/board_pro_mini.webp', alt: 'ESP32-C3 Pro Mini 开发板正反面', caption: 'ESP32-C3 Pro Mini · 原生 USB + BLE' }
+    : { src: '/images/board.webp', alt: 'ESP32-C3 Super Mini 开发板', caption: 'ESP32-C3 Super Mini · 原生 USB + BLE' }
+  return [boardPhoto, SCREEN_PHOTO]
+}
 
 const VARIANTS: { key: CaseVariantKey; name: string; desc: string; img: string }[] = [
   { key: 'A', name: '极简框架', desc: '纯平圆角前面板 + 四角沉孔，干净利落', img: '/images/variant_A.webp' },
@@ -25,6 +29,7 @@ export default function Showcase() {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const [variant, setVariant] = useState<CaseVariantKey>('D1')
   const [board, setBoard] = useState<BoardKey>('super_mini')
+  const photos = boardPhotos(board)
   const activeBoard = BOARD_OPTIONS.find((b) => b.key === board)!
   const activeVariant = VARIANTS.find((v) => v.key === variant)!
 
@@ -35,44 +40,6 @@ export default function Showcase() {
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
           巴掌大的开发板加一块拇指大的彩屏，装进打印外壳就是桌面常驻的状态仪表。
         </p>
-
-        <div className="mt-10 grid gap-4 sm:grid-cols-2">
-          {PHOTOS.map((p, i) => (
-            <figure
-              key={p.src}
-              className="group overflow-hidden rounded-xl border border-border bg-card shadow-fluent-card"
-            >
-              <button
-                type="button"
-                aria-label={`查看原图：${p.alt}`}
-                onClick={() => setLightboxIndex(i)}
-                className="relative block flex h-52 w-full cursor-zoom-in items-center justify-center bg-[#f7f8fa] p-4"
-              >
-                <img
-                  src={p.src}
-                  alt={p.alt}
-                  loading="lazy"
-                  className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
-                />
-                <span className="absolute right-3 top-3 rounded-full bg-black/55 p-1.5 text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
-                    <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </span>
-              </button>
-              <figcaption className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
-                {p.caption}
-              </figcaption>
-            </figure>
-          ))}
-        </div>
-
-        <Lightbox
-          photos={PHOTOS}
-          index={lightboxIndex}
-          onClose={() => setLightboxIndex(null)}
-          onIndexChange={setLightboxIndex}
-        />
 
         {/* 款式选择：A/B/C/D1/D2/E/F 变体卡片，选中后下方 360° 预览同步切换 */}
         <div className="mt-4 overflow-hidden rounded-xl border border-border bg-card shadow-fluent-card">
@@ -149,6 +116,44 @@ export default function Showcase() {
             交互式 3D：几何数据来自仓库 STL，低功耗渲染，离屏自动暂停
           </p>
         </div>
+        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          {photos.map((p, i) => (
+            <figure
+              key={p.src}
+              className="group overflow-hidden rounded-xl border border-border bg-card shadow-fluent-card"
+            >
+              <button
+                type="button"
+                aria-label={`查看原图：${p.alt}`}
+                onClick={() => setLightboxIndex(i)}
+                className="relative block flex h-52 w-full cursor-zoom-in items-center justify-center bg-[#f7f8fa] p-4"
+              >
+                <img
+                  src={p.src}
+                  alt={p.alt}
+                  loading="lazy"
+                  className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
+                />
+                <span className="absolute right-3 top-3 rounded-full bg-black/55 p-1.5 text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
+                    <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+              </button>
+              <figcaption className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
+                {p.caption}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+
+        <Lightbox
+          photos={photos}
+          index={lightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+          onIndexChange={setLightboxIndex}
+        />
+
       </div>
     </section>
   )

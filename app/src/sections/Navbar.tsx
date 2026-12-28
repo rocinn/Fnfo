@@ -3,8 +3,8 @@ import { Download, Github, Menu, X } from 'lucide-react'
 import { RELEASES_URL, REPO_URL } from '@/config'
 
 const NAV_ITEMS = [
-  { href: '#features', label: '特性' },
   { href: '#showcase', label: '展示' },
+  { href: '#features', label: '特性' },
   { href: '#protocol', label: '协议' },
   { href: '#download', label: '下载' },
   { href: '#faq', label: '常见问题' },
