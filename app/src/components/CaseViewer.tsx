@@ -184,11 +184,7 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
   const [autoRotate, setAutoRotate] = useState(false)
 
   const threeRef = useRef<ThreeBundle | null>(null)
-  const apiRef = useRef<{
-    wake: (ms?: number) => void
-    setView?: (pos: [number, number, number], target: [number, number, number]) => void
-  } | null>(null)
-  const pendingViewRef = useRef<{ pos: [number, number, number]; target: [number, number, number] } | null>(null)
+  const apiRef = useRef<{ wake: (ms?: number) => void } | null>(null)
   const zoomDistRef = useRef<number | null>(null)
   const schemeRef = useRef(0)
   const customRef = useRef(custom)
@@ -204,7 +200,6 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
   const appliedComboRef = useRef<string | null>(null)
   const swapTokenRef = useRef(0)
   const prevVariantRef = useRef<CaseVariantKey>(variant)
-  const prevBoardRef = useRef<BoardKey>(board)
   const nonTvSchemeRef = useRef(2)
   const savedUserUiRef = useRef<UiType>('bars')
   const autoThemeUiRef = useRef<UiType | null>(null)
@@ -270,25 +265,6 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
     void applyVariantGeometry(variant, board)
   }, [variant, board, status, applyVariantGeometry])
 
-  /** 应用预设相机位置（3D 未就绪时挂起，就绪后补应用） */
-  const applyCameraPreset = useCallback((pos: [number, number, number], target: [number, number, number]) => {
-    if (threeRef.current && apiRef.current?.setView) {
-      apiRef.current.setView(pos, target)
-    } else {
-      pendingViewRef.current = { pos, target }
-    }
-  }, [])
-
-  // 主板切换给出可见反馈：Pro Mini 仅改内部板坑长，暂停旋转并展开原版沿轴分解露出底板；切回 Super Mini 恢复默认
-  useEffect(() => {
-    if (prevBoardRef.current === board) return
-    prevBoardRef.current = board
-    setExplode(board === 'pro_mini')
-    setAutoRotate(board !== 'pro_mini')
-    if (board === 'pro_mini') applyCameraPreset([104, 150, 114], [-2, 10, 11])
-    else applyCameraPreset([-40, 138, 46], [0, 0, 2])
-  }, [board, applyCameraPreset])
-
   // 到达可视区附近 → 一次性初始化（仅挂载时绑定一次）
   useEffect(() => {
     const host = hostRef.current
@@ -311,21 +287,7 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
       idleUntilRef.current = Math.max(idleUntilRef.current, performance.now() + ms)
       ensureLoop()
     }
-    apiRef.current = {
-      wake,
-      setView(pos, target) {
-        const t = threeRef.current
-        if (!t) {
-          pendingViewRef.current = { pos, target }
-          return
-        }
-        zoomDistRef.current = null
-        t.controls.target.set(...target)
-        t.camera.position.set(...pos)
-        t.controls.update()
-        wake(1400)
-      },
-    }
+    apiRef.current = { wake }
 
     function frame() {
       // 执行期间保持 rafRef 非零：controls.update() 会同步派发 change，防止重复排入多条 RAF 链
@@ -575,12 +537,7 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
         ensureLoop()
         // 初始配色：把当前配色方案落到材质上（材质初始为统一米白，否则首屏与方案按钮态不一致）
         applyScheme(schemeRef.current)
-        // 查看器就绪：若外部已选了非默认款式或待应用视角，立即执行
-        if (pendingViewRef.current) {
-          const pv = pendingViewRef.current
-          pendingViewRef.current = null
-          apiRef.current?.setView?.(pv.pos, pv.target)
-        }
+        // 查看器就绪：按当前款式与主板加载几何
         void applyVariantGeometry(variantRef.current, boardRef.current)
       } catch {
         if (!cancelled) setStatus('fallback')
@@ -756,12 +713,7 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
     }
   }
 
-  const toggleExplode = () => {
-    const next = !explode
-    setExplode(next)
-    if (next) applyCameraPreset(board === 'pro_mini' ? [-96, 140, 108] : [-44, 156, 94], [-2, 10, 16])
-    else applyCameraPreset([-40, 138, 46], [0, 0, 2])
-  }
+  const toggleExplode = () => setExplode((v) => !v)
   const toggleRotate = () => setAutoRotate((v) => !v)
 
   const rotateBy = (angle: number) => {
