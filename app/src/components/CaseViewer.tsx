@@ -285,7 +285,7 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
     setExplode(board === 'pro_mini')
     setAutoRotate(board !== 'pro_mini')
     if (board === 'pro_mini') applyCameraPreset([104, 150, 114], [-2, 10, 11])
-    else applyCameraPreset([34, 118, 40], [0, 0, 2])
+    else applyCameraPreset([-34, 118, 40], [0, 0, 2])
   }, [board, applyCameraPreset])
 
   // 到达可视区附近 → 一次性初始化（仅挂载时绑定一次）
@@ -380,7 +380,7 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
         const scene = new THREE.Scene()
         const camera = new THREE.PerspectiveCamera(32, 4 / 3, 1, 800)
         camera.up.set(0, 0, 1) // 设备坐标 Z 轴向上
-        camera.position.set(34, 118, 40) // 初始正对屏幕(+Y 前方)，与原页一致
+        camera.position.set(-34, 118, 40) // 初始正面朝左前方（左下角视角）
 
         // 交互照搬原页：OrbitControls（拖拽方向、阻尼、自动旋转速率一致）
         const controls = new OrbitControls(camera, canvas)
@@ -716,8 +716,8 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
   const toggleExplode = () => {
     const next = !explode
     setExplode(next)
-    if (next) applyCameraPreset(board === 'pro_mini' ? [96, 140, 108] : [44, 156, 94], [-2, 10, 16])
-    else applyCameraPreset([34, 118, 40], [0, 0, 2])
+    if (next) applyCameraPreset(board === 'pro_mini' ? [-96, 140, 108] : [-44, 156, 94], [-2, 10, 16])
+    else applyCameraPreset([-34, 118, 40], [0, 0, 2])
   }
   const toggleRotate = () => setAutoRotate((v) => !v)
 
