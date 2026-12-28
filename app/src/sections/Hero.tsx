@@ -37,9 +37,7 @@ export default function Hero() {
           </p>
 
           <h1 className="mt-6 font-display text-4xl font-semibold leading-[1.15] tracking-tight sm:text-5xl lg:text-[3.4rem]">
-            NAS 的状态，
-            <br />
-            抬眼即见。
+            NAS 的状态，抬眼即见。
           </h1>
 
           <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
