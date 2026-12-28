@@ -26,8 +26,8 @@
         {
           "filament_id": "GFA00",
           "id": 1,
-          "main_used_g": 4.391597270965576,
-          "total_used_g": 5.237445831298828
+          "main_used_g": 4.39159631729126,
+          "total_used_g": 5.237444877624512
         },
         {
           "filament_id": "GFA00",
@@ -93,7 +93,7 @@
     },
     "D2_tv_fullset_2color": {
       "filename": "D2_tv_fullset_2color.3mf",
-      "size_kb": 317.6,
+      "size_kb": 356.0,
       "palette": [
         "#FB7299",
         "#FFF8FA"
@@ -129,17 +129,17 @@
         {
           "filament_id": "GFA00",
           "id": 1,
-          "main_used_g": 4.2964348793029785,
-          "total_used_g": 9.111320495605469
+          "main_used_g": 4.39159631729126,
+          "total_used_g": 9.57900333404541
         },
         {
           "filament_id": "GFA00",
           "id": 2,
-          "main_used_g": 21.134523391723633,
-          "total_used_g": 25.526710510253906
+          "main_used_g": 21.091991424560547,
+          "total_used_g": 25.947118759155273
         }
       ],
-      "filament_changes": 22,
+      "filament_changes": 23,
       "warnings": "",
       "gcode_filament_colour": [
         "#FB7299",

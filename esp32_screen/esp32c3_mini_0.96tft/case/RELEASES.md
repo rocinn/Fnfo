@@ -7,6 +7,7 @@
 >
 > **后续配套界面说明（F 主题界面，外壳 STL 与版本线不变）**：`fnfo20` **2.3.15** 与状态页应用 **2.4.9** 为 F 补充专属主题界面 8 `uiType="tiga"`（共享头文件 `firmware/fnfo20/ui_tiga.h` 同步到 `robot_card`，官网选中 F 外壳自动联动界面 8，`tiga_preview` 增加同源屏幕预览与三形态配色预设；屏幕内采用赤红/蓝紫 19 段原 V 拉平直光带（中心向两侧展开点亮）、不画蓝点，支持 6 槽 `colors` DIY）；本次不改动任何 `variants/*/stl/`、`ams_parts/` 或 `3mf/` 文件，`stl-v1.5.1` 及所有几何哈希保持不变。已完成本机 `arduino-cli` 全量编译（`fnfo20` 2.3.15 与 `robot_card`）与仿真/机械生成场景逐像素 0 差异验证、三端浏览器验证，并已在 COM3 真机刷写 2.3.15 通过 8 组用例 `screenshot`（CRC32 全过、与仿真逐像素 0 差异）验证；托管官网 `fnfo.ok.kimi.link` 也已更新为含布局 8 的新版。
 
+
 文件位置（每版三件：`esp32c3_base` 底板 / `esp32c3_cover` 盖子 / `display_shim` 前面板）：
 
 ```
@@ -21,6 +22,16 @@ esp32_screen/esp32c3_mini_0.96tft/case/variants/
 ```
 
 每版 `stl/` 目录严格只有三件打印 STL（`esp32c3_base` / `esp32c3_cover` / `display_shim`）。D 版的 `render/display_shim_trim.stl`、E 版 `render/` 下 trim/core/signal 与 F 版 `render/` 下 red/purple/dot 辅助层仅供三维查看器与装配预览显示分色，**不是额外打印件**（D 版预览层与主体含 0.10 / 0.05 mm 咬合重叠，也不可叠打）。D1/D2、E、F 的 `ams_parts/` 为互不重叠的 AMS 多零件导入分件参考（D 版为 `body` + `trim` 两件双色分件），不要与一体 `display_shim.stl` 叠打。D1/D2、E、F 的多色 `.3mf` 工程分别在各自 `3mf/` 目录。
+
+## stl-v1.6.0（2026-12-29）
+
+新增 ESP32-C3 Pro Mini 换板适配，并为 Super Mini 七款底板补充板型内刻（打印装配几何不变）：
+
+- **ESP32-C3 Pro Mini 专用底板**：板身 18×24 mm 实测（含 Type-C 外伸总长 25.5 mm），原 Super Mini `18.4×22.6 mm` 板坑放不下，故单独做 `18.4×24.0 mm` 板坑底板（Y 从 1.2 起向屏幕侧加长至 25.2 mm），已经实物打印试装验证 OK。底面保留 `rocinn`，型号行刻 `ESP32-C3 Pro Mini` 以区分主板；上盖、前面板、螺丝与固件完全沿用 A~F（B/D1/D2/E/F 接口与 A 一致，C 圆角风格略有差异）。打印包内独立放在 `boards/esp32c3_pro_mini/`（含 STL、SCAD、说明与 4 张引脚/尺寸参考图），不占用第 8 款外观编号；换板说明在 `esp32_screen/esp32c3_pro_mini_0.96tft/README.md`。
+- **Super Mini 七款底板型号内刻**：A~F 七款底座底面第二行（Y=29.5 居中、字号 2.6、深 0.5 mm）统一加刻 `ESP32-C3 Super Mini`（文字局部 `$fn=20` 兼顾刻字与网格体积），保留原 `rocinn` 与版本字母；外廓 40×45×6.3、板坑 18.4×22.6、孔位与走线缺口 **0 改动**。正式七版单色底座 STL、E/F 工作台同源底座与官网 3D 预览分包已同步。
+- **多色 3MF 与打包同步**：5 个整套 3MF（D1/D2 fullset、E 4slot/5slot、F fullset）经 Bambu Studio 原生回写与 CLI 实切片验证（`return_code=0`、零警告、逐层分色检查通过；底座内嵌体积与新底座 STL 一致），仅前面板 `front_*` 3MF 保持原字节不变；各 3MF README 实测克数/换料次数、下载镜像与 4 份 ZIP 已同步重打包。打包文件数量更新为单色 STL 22 + AMS STL 14 + 3MF 9。
+- **官网（`app/`）**：外壳展示区新增「适配主板」切换（Super Mini / Pro Mini），Pro Mini 模式仅按需加载替换底板网格（独立分包 gzip 约 61 KB），自动三向分解、暂停旋转并对底板叠加自适应深浅棱线以克服无阴影 Lambert 深色下看不清坑的问题；下载区保留 Release 总包（`STL_VERSION` 升至 `1.6.0`）并新增静态托管 `public/downloads/fnfo-pro-mini-base-24mm.zip` 小 zip 直链（免等标签、不依赖 Release 即可单独下载底板），FAQ 补充两板外壳兼容性说明。
+- **验证**：七版 `ray_check.py` 全过，E/F 18 项一致性检查 18/18 通过，前端 `npm run build` 与真实无头浏览器冒烟测试（主板双向切换、分解联动、深浅棱线、静态 zip 下载、FAQ，0 JS 报错）全部通过；外壳 A~F 与上盖/前面板 STL 未改动。尚未为所有外观逐一实物试打，MakerWorld 在线打印配置仍需手动同步。
 
 ## stl-v1.5.1（2026-12-25，本地版本线）
 

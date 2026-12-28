@@ -104,6 +104,12 @@ difference() {
             mirror([1, 0, 0])
                 text(sign_text, size = sign_size, halign = "center", valign = "center");
 
+    // 板型内刻：底面第二行刻 ESP 型号，与 Pro Mini 底板对称区分（装配几何不变）
+    translate([outer_l / 2, 29.5, -0.01])
+        linear_extrude(sign_depth + 0.02)
+            mirror([1, 0, 0])
+                text("ESP32-C3 Super Mini", size = 2.6, halign = "center", valign = "center", $fn = 20);
+
     // 版本内刻：与防伪标识同处底面，混盘打印时可区分 A/B/C 零件
     translate([outer_l / 2 + 12, 35, -0.01])
         linear_extrude(sign_depth + 0.02)

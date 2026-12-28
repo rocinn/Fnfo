@@ -33,6 +33,8 @@
 | 0.96 寸 SPI 彩屏 | 8 针 ST7735S，80×160（横向使用），4 线 SPI，65K 色 |
 | USB 数据线 | 连 NAS USB 口，建议 2 米内（串口通道必需；BLE 通道也由 USB 供电） |
 
+> **换板提示**：若改用 **ESP32-C3 Pro Mini**（板身 18×24 mm 实测，比 Super Mini 长），原 22.6 mm 板坑放不下；专用 24 mm 板坑底板与装配说明见姊妹目录 [esp32c3_pro_mini_0.96tft](../esp32c3_pro_mini_0.96tft/README.md)，上盖/前面板（A~F）与本节固件、接线均可直接复用。
+
 ### 彩屏接线（与烧录时一致）
 
 | 彩屏 | ESP32-C3 Super Mini |
@@ -399,6 +401,7 @@ runner 自带，无需自建）。
 - 外壳独立版本线：当前 `stl-v1.5.0`，发布说明与版本策略见 [case/RELEASES.md](case/RELEASES.md)
 - 七版（A/B/C/D1/D2/E/F）前面板**四角合壳孔**均为 ⌀2.3 通孔 + 正面 ⌀3.5×深 1.2 沉孔（与 B/C 对齐）；屏幕固定孔是背面 4×⌀1.8×深 1 圆坑（M2×3），两组孔位不同。合壳统一用 **M2×8 自攻螺丝**（×6，BOM 与装配步骤见 case/README.md）
 - 配色与款式预览：官网外壳展示区可直接切换 A/B/C/D1/D2/E/F、360° 旋转、分解和换色（D1/D2 自动推荐蓝青/粉色，E 自动推荐紫绿灰橙纯配色，F 自动推荐光之色带或白壳配色）；`case/color-preview/index.html` 为早期 `case/stl/` 三件套装配预览
+- **主板换成 ESP32-C3 Pro Mini 时**：A~F 默认底板板坑为 `18.4×22.6 mm`，放不下 Pro Mini 实测 `18×24 mm` 的板身；专用 `18.4×24.0 mm` 板坑底板（已经实物试装确认）单独维护在姊妹目录 `../esp32c3_pro_mini_0.96tft/`（见[其 README](../esp32c3_pro_mini_0.96tft/README.md)），上盖与前面板仍直接用本节 A~F 文件（B/D1/D2/E/F 接口与 A 一致；C 底座外圆角为 R5 略有差异，详见该 README）
 - 改模型后：A/B/C 用 OpenSCAD 导出二进制 STL；D1/D2 可运行 `python case/variants/build_d_variants.py`，E 运行 `python case/variants/build_e_variant.py`，F 运行 `python case/variants/build_f_variant.py`。随后在 `case/color-preview/` 运行 `python build_variants_data.py` 刷新官网七款独立分包几何（旧 `case/stl/` 三件套预览仍用 `build_data.py`）
 - E 版四色/单色纯配色工作台与单套 160×80 界面配色参考（已删 P1/P2，无 EVA/01 字样）保留在根目录 `eva_preview/`；F 版外壳配色与专属主题界面 8（`uiType="tiga"`）同源设计工作台保留在根目录 `tiga_preview/`（含由 `ui_tiga.h` 机械生成的屏幕场景预览、三形态配色预设与 3D 屏幕贴图联动）；`d_tv_preview/` 为 D 版预研存档
 
@@ -444,6 +447,7 @@ runner 自带，无需自建）。
 | `.github/workflows/` | FPK、Windows EXE、ESP32 固件的标签构建与 Release 发布流程 |
 | `.tools/` | 本机构建工具存放处（fnpack、arduino-cli，见 fpk build.sh / 6.3）；已 gitignore，不入库 |
 | `../../esp32c3_mini_0.96oled/` | OLED 时代 sketch 存档（U8g2 中文显示 + 超时离线提示及 dvd/ekg/radar/robot 变体，不再演进） |
+| `../esp32c3_pro_mini_0.96tft/` | ESP32-C3 Pro Mini 换板适配目录（仅含 18.4×24.0 mm 板坑的专用底板 SCAD/STL 与说明；上盖/前面板沿用本项目 A~F） |
 | `README.md` | 本文档 |
 
 ## 10. 后续可扩展方向

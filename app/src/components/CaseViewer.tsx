@@ -3,6 +3,7 @@ import { setUiType, useUiType, type UiType } from '@/lib/screenLayout'
 import { Loader2, RotateCcw, RotateCw } from 'lucide-react'
 import { CASE_DATA } from '@/lib/caseData'
 import type { CaseVariantKey } from '@/lib/caseVariantsData'
+import { loadBoardBaseOverride, type BoardKey } from '@/lib/boardOptions'
 
 /** 配色方案（复刻 case/color-preview）：盖子 / 垫板·前面板 / 底面板 + 屏幕点缀色 */
 type RawScheme = {
@@ -84,7 +85,7 @@ function resolveSchemeColors(s: RawScheme): SchemeColorSet {
 const PART_LABELS = ['盖子', '垫板·前面板', '底面板'] as const
 
 /** 分解视图偏移（设备系：Z 向上，+Y 正面） */
-const EXPLODE_OFFSETS = { cover: [0, 0, 34] as const, shim: [0, 26, 0] as const, base: [0, 0, 0] as const }
+const EXPLODE_OFFSETS = { cover: [-38, -18, 36] as const, shim: [38, 28, 0] as const, base: [0, 0, 0] as const }
 const PART_KEYS = ['cover', 'shim', 'base'] as const
 type PartKey = (typeof PART_KEYS)[number]
 
@@ -137,6 +138,13 @@ function drawScreen(c: CanvasRenderingContext2D, accent: string, uiType: import(
 
 type Status = 'idle' | 'loading' | 'ready' | 'fallback'
 
+/** 无阴影 Lambert 下水平坑底与台面同色，按当前底板颜色亮度切换深/浅棱线保证坑轮廓始终清晰 */
+function syncBaseOutlineColor(t: { mats: ThreeBundle['mats']; baseOutline: ThreeBundle['baseOutline'] }) {
+  const c = t.mats.base.color
+  const lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
+  ;(t.baseOutline.material as import('three').LineBasicMaterial).color.set(lum > 0.2 ? 0x111827 : 0xf8fafc)
+}
+
 type ThreeBundle = {
   THREE: typeof import('three')
   renderer: import('three').WebGLRenderer
@@ -145,6 +153,7 @@ type ThreeBundle = {
   controls: import('three/examples/jsm/controls/OrbitControls.js').OrbitControls
   groups: Record<PartKey, import('three').Group>
   meshes: Record<PartKey, import('three').Mesh>
+  baseOutline: import('three').LineSegments
   mats: Record<PartKey, import('three').MeshLambertMaterial>
   overlayMeshes: Record<OverlayField, import('three').Mesh>
   overlayMats: Record<OverlayField, import('three').MeshLambertMaterial>
@@ -162,7 +171,7 @@ type ThreeBundle = {
  * - 渲染循环只在 拖拽交互 / 自动旋转 / 分解动画 / 阻尼未停 时运行，离屏或切页即停
  * - variant 由外部（款式选择器）控制；切换时按需动态加载变体几何分包并替换网格
  */
-export default function CaseViewer({ variant, variantName }: { variant: CaseVariantKey; variantName: string }) {
+export default function CaseViewer({ board = 'super_mini', variant, variantName }: { board?: BoardKey; variant: CaseVariantKey; variantName: string }) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [status, setStatus] = useState<Status>('idle')
@@ -177,7 +186,11 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
   )
 
   const threeRef = useRef<ThreeBundle | null>(null)
-  const apiRef = useRef<{ wake: (ms?: number) => void } | null>(null)
+  const apiRef = useRef<{
+    wake: (ms?: number) => void
+    setView?: (pos: [number, number, number], target: [number, number, number]) => void
+  } | null>(null)
+  const pendingViewRef = useRef<{ pos: [number, number, number]; target: [number, number, number] } | null>(null)
   const schemeRef = useRef(0)
   const customRef = useRef(custom)
   const customDirtyRef = useRef(false)
@@ -188,9 +201,11 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
   const rafRef = useRef(0)
   const idleUntilRef = useRef(0)
   const variantRef = useRef<CaseVariantKey>(variant)
-  const appliedVariantRef = useRef<CaseVariantKey | null>(null)
+  const boardRef = useRef<BoardKey>(board)
+  const appliedComboRef = useRef<string | null>(null)
   const swapTokenRef = useRef(0)
   const prevVariantRef = useRef<CaseVariantKey>(variant)
+  const prevBoardRef = useRef<BoardKey>(board)
   const nonTvSchemeRef = useRef(2)
   const savedUserUiRef = useRef<UiType>('bars')
   const autoThemeUiRef = useRef<UiType | null>(null)
@@ -200,25 +215,34 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
   explodeRef.current = explode
   autoRotateRef.current = autoRotate
   variantRef.current = variant
+  boardRef.current = board
 
-  /** 切换外壳款式：按需动态加载变体几何分包，替换三件网格（材质/配色/屏幕保持不变） */
-  const applyVariantGeometry = useCallback(async (key: CaseVariantKey) => {
-    if (appliedVariantRef.current === key) return
+  /** 切换外观款式或适配主板：加载变体分包并按主板替换底板网格（材质/配色/屏幕保持不变） */
+  const applyVariantGeometry = useCallback(async (key: CaseVariantKey, b: BoardKey) => {
+    const combo = `${b}:${key}`
+    if (appliedComboRef.current === combo) return
     const token = ++swapTokenRef.current
-    appliedVariantRef.current = key
+    appliedComboRef.current = combo
     try {
       const mod = await import('@/lib/caseVariantsData')
-      const variantMod = await mod.loadCaseVariant(key)
+      const [variantMod, overrideBase] = await Promise.all([mod.loadCaseVariant(key), loadBoardBaseOverride(b)])
       const t = threeRef.current
       if (!t || token !== swapTokenRef.current) return
       const data = variantMod.DATA
       for (const k of PART_KEYS) {
+        const b64 = k === 'base' && overrideBase ? overrideBase : data[k]
         const geo = new t.THREE.BufferGeometry()
-        geo.setAttribute('position', new t.THREE.BufferAttribute(decodeGeom(data[k]), 3))
+        geo.setAttribute('position', new t.THREE.BufferAttribute(decodeGeom(b64), 3))
         geo.computeVertexNormals()
         t.meshes[k].geometry.dispose()
         t.meshes[k].geometry = geo
         t.disposables.push(geo)
+        if (k === 'base' && t.baseOutline) {
+          t.baseOutline.geometry.dispose()
+          t.baseOutline.geometry = new t.THREE.EdgesGeometry(geo, 30)
+          t.baseOutline.visible = b === 'pro_mini'
+          syncBaseOutlineColor(t)
+        }
       }
       for (const field of OVERLAY_FIELDS) {
         const mesh = t.overlayMeshes[field]
@@ -237,15 +261,31 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
       }
       apiRef.current?.wake(400)
     } catch {
-      if (token === swapTokenRef.current) appliedVariantRef.current = null
+      if (token === swapTokenRef.current) appliedComboRef.current = null
     }
   }, [])
 
-  // 款式由外部选择器控制：查看器就绪后跟随；未就绪时由 init 结尾补应用
+  // 款式/主板由外部选择器控制：查看器就绪后跟随；未就绪时由 init 结尾补应用（内部按组合去重）
   useEffect(() => {
     if (status !== 'ready') return
-    if (appliedVariantRef.current !== variant) void applyVariantGeometry(variant)
-  }, [variant, status, applyVariantGeometry])
+    void applyVariantGeometry(variant, board)
+  }, [variant, board, status, applyVariantGeometry])
+
+  // 主板切换给出可见反馈：Pro Mini 仅改内部板坑长，暂停旋转并停在斜俯视角分解展示底板；切回 Super Mini 恢复默认
+  useEffect(() => {
+    if (prevBoardRef.current === board) return
+    prevBoardRef.current = board
+    setExplode(board === 'pro_mini')
+    setAutoRotate(board !== 'pro_mini')
+    const view = board === 'pro_mini'
+      ? { pos: [-44, 150, 126] as [number, number, number], target: [0, 10, 26] as [number, number, number] }
+      : { pos: [34, 118, 40] as [number, number, number], target: [0, 0, 2] as [number, number, number] }
+    if (threeRef.current && apiRef.current?.setView) {
+      apiRef.current.setView(view.pos, view.target)
+    } else {
+      pendingViewRef.current = view
+    }
+  }, [board])
 
   // 到达可视区附近 → 一次性初始化（仅挂载时绑定一次）
   useEffect(() => {
@@ -268,7 +308,20 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
       idleUntilRef.current = Math.max(idleUntilRef.current, performance.now() + ms)
       ensureLoop()
     }
-    apiRef.current = { wake }
+    apiRef.current = {
+      wake,
+      setView(pos, target) {
+        const t = threeRef.current
+        if (!t) {
+          pendingViewRef.current = { pos, target }
+          return
+        }
+        t.controls.target.set(...target)
+        t.camera.position.set(...pos)
+        t.controls.update()
+        wake(1400)
+      },
+    }
 
     function frame() {
       // 执行期间保持 rafRef 非零：controls.update() 会同步派发 change，防止重复排入多条 RAF 链
@@ -366,6 +419,14 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
           scene.add(g)
         }
 
+        // Pro Mini 模式下给底板叠加细棱线描边：无阴影 Lambert 下深色底板坑壁对比弱，棱线让 24mm 坑口清晰可读
+        const baseOutlineMat = new THREE.LineBasicMaterial({ color: 0x111827, transparent: true, opacity: 0.6 })
+        const baseOutline = new THREE.LineSegments(new THREE.EdgesGeometry(meshes.base.geometry, 30), baseOutlineMat)
+        baseOutline.visible = boardRef.current === 'pro_mini'
+        syncBaseOutlineColor({ mats, baseOutline })
+        meshes.base.add(baseOutline)
+        disposables.push(baseOutlineMat)
+
         // 顶面/嵌件分色预览辅助层（不是独立打印件；按当前款式数据中的字段显示，其余隐藏）
         const overlayMeshes = {} as Record<OverlayField, import('three').Mesh>
         const overlayMats = {} as Record<OverlayField, import('three').MeshLambertMaterial>
@@ -427,7 +488,7 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
 
         threeRef.current = {
           THREE,
-          renderer, scene, camera, controls, groups, meshes, mats, overlayMeshes, overlayMats,
+          renderer, scene, camera, controls, groups, meshes, baseOutline, mats, overlayMeshes, overlayMats,
           scrCtx: scrCtx as CanvasRenderingContext2D,
           scrTex, glow,
           zAxis: new THREE.Vector3(0, 0, 1),
@@ -471,10 +532,13 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
         ensureLoop()
         // 初始配色：把当前配色方案落到材质上（材质初始为统一米白，否则首屏与方案按钮态不一致）
         applyScheme(schemeRef.current)
-        // 查看器就绪：若外部已选了非默认款式，立即换上变体几何
-        if (appliedVariantRef.current !== variantRef.current) {
-          void applyVariantGeometry(variantRef.current)
+        // 查看器就绪：若外部已选了非默认款式或待应用视角，立即执行
+        if (pendingViewRef.current) {
+          const pv = pendingViewRef.current
+          pendingViewRef.current = null
+          apiRef.current?.setView?.(pv.pos, pv.target)
         }
+        void applyVariantGeometry(variantRef.current, boardRef.current)
       } catch {
         if (!cancelled) setStatus('fallback')
       }
@@ -532,6 +596,7 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
       }
       const t = threeRef.current
       if (t) {
+        t.baseOutline.geometry.dispose()
         for (const d of t.disposables) d.dispose()
         threeRef.current = null
       }
@@ -580,6 +645,7 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
     t.mats.cover.color.set(colors.cover)
     t.mats.shim.color.set(colors.face)
     t.mats.base.color.set(colors.base)
+    if (t.baseOutline) syncBaseOutlineColor(t)
     for (const field of OVERLAY_FIELDS) t.overlayMats[field].color.set(colors[field])
     drawScreen(t.scrCtx, colors.accent, uiTypeRef.current)
     t.scrTex.needsUpdate = true
@@ -632,7 +698,10 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
       if (t) {
         if (part === 'cover') t.mats.cover.color.set(value)
         else if (part === 'face') t.mats.shim.color.set(value)
-        else if (part === 'base') t.mats.base.color.set(value)
+        else if (part === 'base') {
+          t.mats.base.color.set(value)
+          if (t.baseOutline) syncBaseOutlineColor(t)
+        }
         else if (part === 'accent') {
           drawScreen(t.scrCtx, value, uiTypeRef.current)
           t.scrTex.needsUpdate = true
@@ -671,6 +740,11 @@ export default function CaseViewer({ variant, variantName }: { variant: CaseVari
         <span className="rounded-md border border-border bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
           {variantName}
         </span>
+        {board === 'pro_mini' && (
+          <span className="rounded-md bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
+            Pro Mini 24mm 底板
+          </span>
+        )}
         <span className="ml-auto flex flex-wrap items-center gap-1.5" role="group" aria-label="配色方案">
           {SCHEMES.map((s, i) => (
             <button

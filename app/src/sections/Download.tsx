@@ -1,4 +1,4 @@
-import { Package, MonitorDown, CircuitBoard, Tag, FileTerminal, FlaskConical, ArrowUpRight, Printer, Palette } from 'lucide-react'
+import { Package, MonitorDown, CircuitBoard, Tag, FileTerminal, FlaskConical, ArrowUpRight, Printer, Palette, Layers } from 'lucide-react'
 import { useReveal } from '@/hooks/useReveal'
 import { APP_VERSION, FW_VERSION, STL_VERSION, RELEASES_URL, STL_RELEASES_URL, REPO_URL, MAKERWORLD_URL } from '@/config'
 
@@ -32,16 +32,23 @@ const ARTIFACTS = [
   },
   {
     icon: Printer,
-    name: '外壳 STL + 3MF（七款）',
+    name: '外壳 STL + 3MF 打印包',
     version: `v${STL_VERSION}`,
     tag: 'stl-v' + STL_VERSION,
-    desc: '七款单色打印三件套 STL + D1/D2/E/F 多色 3MF 工程与 AMS 分件打包 ZIP，附打印说明，开箱即打。',
+    desc: '七款外观单色三件套（Super Mini）+ Pro Mini 专用 24mm 坑底板 + D1/D2/E/F 多色 3MF 工程与 AMS 分件 ZIP。',
     href: STL_RELEASES_URL,
     primary: true,
   },
 ]
 
-const EXTRAS = [
+const EXTRAS: { icon: typeof Palette; name: string; desc: string; href: string; download?: boolean }[] = [
+  {
+    icon: Layers,
+    name: 'Pro Mini 专用底板单独下载（小 zip）',
+    desc: '换用 ESP32-C3 Pro Mini（板身 18×24 mm）？上盖/前面板与固件通用，只需打印这块 18.4×24.0 mm 坑底板（含 SCAD 与说明，已试装验证）。',
+    href: '/downloads/fnfo-pro-mini-base-24mm.zip',
+    download: true,
+  },
   {
     icon: Palette,
     name: 'MakerWorld 一键打印',
@@ -115,6 +122,7 @@ export default function Download() {
                 href={e.href}
                 target="_blank"
                 rel="noreferrer"
+                download={e.download || undefined}
                 className="flex h-full items-start gap-3 rounded-xl border border-dashed border-border bg-background/60 p-4 transition-colors hover:border-muted-foreground/50 hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <e.icon className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />

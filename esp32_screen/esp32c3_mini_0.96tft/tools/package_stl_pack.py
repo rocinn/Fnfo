@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""打包外壳发布 ZIP：七款单色打印 STL + 多色 3MF 工程（含 AMS 分件与打印说明）+ SHA256SUMS。
+"""打包外壳发布 ZIP：七款单色打印 STL + 多色 3MF 工程 + ESP32-C3 Pro Mini 换板底板 + SHA256SUMS。
 
 用法：
   python esp32_screen/esp32c3_mini_0.96tft/tools/package_stl_pack.py \
@@ -21,6 +21,7 @@ from pathlib import Path
 TOOLS_DIR = Path(__file__).resolve().parent
 CASE_DIR = TOOLS_DIR.parent / "case"
 REPO_ROOT = TOOLS_DIR.parents[2]
+PRO_MINI_DIR = REPO_ROOT / "esp32_screen/esp32c3_pro_mini_0.96tft"
 
 VARIANTS = [
     ("A_shape_only", "A 简约", "单色三件套（无 AMS 分件 / 3MF）"),
@@ -47,13 +48,14 @@ def build_readme(version: str) -> str:
     lines = [
         f"# Fnfo 外壳打印包 v{version}（STL + 3MF）",
         "",
-        "本包同时包含七款外壳的单色打印 STL、AMS 分件参考，以及多色 Bambu Studio 3MF 工程。",
+        "本包包含七款外壳（适配 ESP32-C3 Super Mini）的单色打印 STL、AMS 分件参考、多色 Bambu Studio 3MF 工程，以及 **ESP32-C3 Pro Mini 换板专用底板**。",
         "",
         "## 目录说明",
         "",
         "- `variants/<型号>/stl/`：正式单色打印三件套（每版严格三件：`esp32c3_base` 底板 / `esp32c3_cover` 盖子 / `display_shim` 前面板）。",
         "- `variants/<型号>/3mf/`：多色 3MF 工程（仅 D1 / D2 / E / F 提供），可直接用 Bambu Studio 打开切片，附各目录打印说明与盘面预览图。",
         "- `variants/<型号>/ams_parts/`：互不重叠的 AMS 分件导入参考（D1/D2 为 body+trim；E 为 body/trim/core/signal；F 为 body/red/purple/accent），供 PrusaSlicer 等自行拼装。",
+        "- `boards/esp32c3_pro_mini/`：ESP32-C3 Pro Mini（板身 18×24 mm 实测、含 Type-C 总长 25.5 mm）换板专用底板（板坑 `18.4×24.0 mm`），含 `stl/`、`parts/` 源文件、说明与参考图。",
         "",
         "## 各型号内容",
         "",
@@ -66,6 +68,8 @@ def build_readme(version: str) -> str:
         "",
         "## 重要提醒",
         "",
+        "- **换用 ESP32-C3 Pro Mini 主板**：只打印 `boards/esp32c3_pro_mini/stl/esp32c3_base.stl` 这一块底板（已实物试装验证，底面刻 `ESP32-C3 Pro Mini`）；上盖和前面板直接用 ZIP 内 `variants/A_shape_only/stl/`（或 B/D1/D2/E/F 同件，接口通用；C 圆角风格略有差异，详见 Pro Mini 目录 README），固件直接烧录官方 fnfo20 无需改代码。",
+        "- **Super Mini 底板型号内刻**：自 v1.6.0 起七款 Super Mini 底板底面新增 `ESP32-C3 Super Mini` 型号凹刻（原 `rocinn` 与版本字母保留），装配外廓、板坑与孔位不变。",
         "- **不要叠打**：`ams_parts/` 与一体 `display_shim.stl` 是同一前面板的两种提供形式，只选其一；3MF 工程内已包含正确分件，直接打开对应 `.3mf` 即可，不要再导入 `stl/` 叠放。",
         "- `render/` 下的 trim/core/signal/red/purple/dot 等文件仅为网页三维预览分色辅助层，本包不收录，也不可当打印件。",
         "- 螺丝与螺丝刀：M2 自攻螺丝规格与装配关系见仓库 `case/README.md`。",
@@ -78,10 +82,12 @@ def build_readme(version: str) -> str:
 def extract_release_notes(version: str) -> str:
     src = (CASE_DIR / "RELEASES.md").read_text(encoding="utf-8")
     m = re.search(rf"^## stl-v{re.escape(version)}[^\n]*\n(.*?)(?=^## stl-|\Z)", src, re.M | re.S)
-    body = m.group(1).strip() if m else ""
+    if not m:
+        raise SystemExit(f"RELEASES.md 未找到 ## stl-v{version} 发布说明小节")
+    body = m.group(1).strip()
     header = (
         f"外壳打印包 **v{version}**（`fnfo-case-stl-3mf-v{version}.zip`）：\n"
-        "包含 A/B/C/D1/D2/E/F 七款单色三件套 STL、AMS 分件参考与 D1/D2/E/F 多色 3MF 工程（附 SHA256 校验）。\n\n"
+        "包含 A/B/C/D1/D2/E/F 七款单色三件套 STL、ESP32-C3 Pro Mini 换板专用底板、AMS 分件参考与 D1/D2/E/F 多色 3MF 工程（附 SHA256 校验）。\n\n"
     )
     return header + (body + "\n" if body else "")
 
@@ -140,6 +146,20 @@ def main() -> int:
         if mf_3mf_count != expected_mf:
             raise SystemExit(f"{key} 3MF 数量异常：期望 {expected_mf}，实际 {mf_3mf_count}")
 
+    # ESP32-C3 Pro Mini 换板专用底板（只含底板与源文件/说明，不冒充第 8 款外观变体）
+    pm_rel = [
+        ("case/stl/esp32c3_base.stl", "stl/esp32c3_base.stl"),
+        ("case/parts/esp32c3_base.scad", "parts/esp32c3_base.scad"),
+        ("README.md", "README.md"),
+    ]
+    for src_rel, arc_rel in pm_rel:
+        src = PRO_MINI_DIR / src_rel
+        if not src.is_file():
+            raise SystemExit(f"缺少 Pro Mini 底板必需文件：{src}")
+        entries[f"{root_prefix}boards/esp32c3_pro_mini/{arc_rel}"] = src.read_bytes()
+    for img in sorted((PRO_MINI_DIR / "images").glob("*.png")):
+        entries[f"{root_prefix}boards/esp32c3_pro_mini/images/{img.name}"] = img.read_bytes()
+
     entries[f"{root_prefix}README_打印说明.md"] = build_readme(ver).encode("utf-8")
     entries[f"{root_prefix}RELEASES.md"] = (CASE_DIR / "RELEASES.md").read_bytes()
 
@@ -156,7 +176,7 @@ def main() -> int:
         names = zf.namelist()
         n_3mf = sum(1 for n in names if n.endswith(".3mf"))
         n_stl = sum(1 for n in names if n.endswith(".stl"))
-    if n_3mf != 9 or n_stl != 21 + 2 + 2 + 4 + 4:
+    if n_3mf != 9 or n_stl != 21 + 1 + 2 + 2 + 4 + 4:
         raise SystemExit(f"ZIP 内文件数量异常：3MF={n_3mf}, STL={n_stl}")
 
     digest = hashlib.sha256(zip_path.read_bytes()).hexdigest()
@@ -166,7 +186,7 @@ def main() -> int:
     notes_path = out_dir / "RELEASE_NOTES.md"
     notes_path.write_text(extract_release_notes(ver), encoding="utf-8", newline="\n")
 
-    print(f"STL_3MF_PACK_OK {zip_path} ({zip_path.stat().st_size} bytes, {len(names)} 项: 单色 STL 21 + AMS STL 14 + 3MF {n_3mf})")
+    print(f"STL_3MF_PACK_OK {zip_path} ({zip_path.stat().st_size} bytes, {len(names)} 项: 单色 STL 22（含 Pro Mini 底板 1）+ AMS STL 14 + 3MF {n_3mf})")
     print(f"SHA256 {digest}")
     return 0
 

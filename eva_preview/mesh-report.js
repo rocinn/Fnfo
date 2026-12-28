@@ -188,8 +188,8 @@ export const MESH_REPORT = {
   },
   "referenceVolumesMm3": {
     "aShim": 3768.99,
-    "aBase": 8746.44,
-    "eBase": 8746.22,
+    "aBase": 8733.35,
+    "eBase": 8733.13,
     "aCover": 14438.62,
     "eCover": 14438.27
   }

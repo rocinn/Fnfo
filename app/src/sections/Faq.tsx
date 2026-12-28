@@ -8,6 +8,10 @@ import { useReveal } from '@/hooks/useReveal'
 
 const FAQS = [
   {
+    q: 'ESP32-C3 Super Mini 和 Pro Mini 的外壳能通用吗？',
+    a: '上盖、前面板、螺丝和固件都能通用；底板板坑不通用（Super Mini 板坑 18.4×22.6 mm，Pro Mini 板身长 24 mm 需 18.4×24.0 mm 板坑）。Pro Mini 只需到「下载与部署」区点「Pro Mini 专用底板单独下载（小 zip）」，搭配 A~F 任意外观的上盖和前面板即可；也可在外壳展示区顶部切换主板查看 3D 底板效果。',
+  },
+  {
     q: '背光亮但无内容？',
     a: '检查 SCL / SDA / RES / DC / CS 五根信号线是否插错位、杜邦线是否接触不良。',
   },

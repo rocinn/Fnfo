@@ -61,7 +61,7 @@
     },
     "fullset_4slot": {
       "filename": "E_eva_fullset_4slot.3mf",
-      "size_kb": 267.3,
+      "size_kb": 305.9,
       "palette": [
         "#9659E3",
         "#18C96B",
@@ -99,29 +99,29 @@
         {
           "filament_id": "GFA00",
           "id": 1,
-          "main_used_g": 3.6252615451812744,
-          "total_used_g": 8.446141242980957
+          "main_used_g": 3.720424175262451,
+          "total_used_g": 8.347989082336426
         },
         {
           "filament_id": "GFA00",
           "id": 2,
           "main_used_g": 0.038687072694301605,
-          "total_used_g": 0.8343318104743958
+          "total_used_g": 0.8392251133918762
         },
         {
           "filament_id": "GFA00",
           "id": 3,
           "main_used_g": 0.011067952960729599,
-          "total_used_g": 0.40889033675193787
+          "total_used_g": 0.8116060495376587
         },
         {
           "filament_id": "GFA00",
           "id": 4,
-          "main_used_g": 18.902318954467773,
-          "total_used_g": 22.63015365600586
+          "main_used_g": 18.858234405517578,
+          "total_used_g": 23.13014793395996
         }
       ],
-      "filament_changes": 22,
+      "filament_changes": 23,
       "warnings": "",
       "gcode_filament_colour": [
         "#9659E3",
@@ -132,7 +132,7 @@
     },
     "fullset_5color": {
       "filename": "E_eva_fullset_5color.3mf",
-      "size_kb": 267.5,
+      "size_kb": 306.1,
       "palette": [
         "#9659E3",
         "#18C96B",
@@ -171,35 +171,35 @@
         {
           "filament_id": "GFA00",
           "id": 1,
-          "main_used_g": 3.6252615451812744,
-          "total_used_g": 8.693007469177246
+          "main_used_g": 3.720424175262451,
+          "total_used_g": 8.463852882385254
         },
         {
           "filament_id": "GFA00",
           "id": 2,
           "main_used_g": 0.038687072694301605,
-          "total_used_g": 0.8392251133918762
+          "total_used_g": 0.8397421836853027
         },
         {
           "filament_id": "GFA00",
           "id": 3,
           "main_used_g": 0.03758443146944046,
-          "total_used_g": 0.8381224870681763
+          "total_used_g": 0.838639497756958
         },
         {
           "filament_id": "GFA00",
           "id": 4,
           "main_used_g": 0.011067952960729599,
-          "total_used_g": 0.4113369584083557
+          "total_used_g": 0.8121230602264404
         },
         {
           "filament_id": "GFA00",
           "id": 5,
-          "main_used_g": 18.86473274230957,
-          "total_used_g": 22.68255615234375
+          "main_used_g": 18.820587158203125,
+          "total_used_g": 23.197877883911133
         }
       ],
-      "filament_changes": 24,
+      "filament_changes": 25,
       "warnings": "",
       "gcode_filament_colour": [
         "#9659E3",

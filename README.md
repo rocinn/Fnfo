@@ -33,6 +33,7 @@ Fnfo/
 │   │   ├── tools/screen_capture.py  #   串口回读真机屏幕像素保存 PNG（2.3.1+ 固件）
 │   │   ├── docs/                    #   设计文档存档
 │   │   └── README.md                #   接线 / 烧录 / 部署 / CI / FAQ 完整方案说明
+│   ├── esp32c3_pro_mini_0.96tft/    # 换板适配：ESP32-C3 Pro Mini（板身 18×24 实测）+ 同屏，仅含专用 24mm 坑底板（沿用 A 上盖/前面板与原固件）
 │   ├── esp32c3_mini_0.96oled/       # OLED 时代 sketch 存档（不再演进）
 │   └── images/                      # 开发板与屏幕参考照片
 └── source_data_app/                 # 数据源侧推送应用
@@ -48,13 +49,14 @@ Fnfo/
 | --- | --- |
 | 逛逛官网（仿真演示 + 3D 外壳配色预览） | https://fnfo.ok.kimi.link |
 | 硬件清单 / 接线 / 屏幕烧录 / fnOS 部署 / 常见问题 | [esp32_screen/esp32c3_mini_0.96tft/README.md](esp32_screen/esp32c3_mini_0.96tft/README.md) |
+| 换用 ESP32-C3 Pro Mini 主板（板身 18×24 实测）的外壳底板与接线 | [esp32_screen/esp32c3_pro_mini_0.96tft/README.md](esp32_screen/esp32c3_pro_mini_0.96tft/README.md)（沿用 A~F 上盖/前面板与原固件，仅换专用 24mm 板坑底板） |
 | 打包 fnOS 应用（fpk） | `cd source_data_app/fpk/fnfo && ./build.sh`，详见其目录 [README](source_data_app/fpk/fnfo/README.md) |
 | 构建 Windows 客户端（exe） | `python source_data_app/exe/build.py --version x.y.z` |
 | 免应用中心的独立部署（systemd） | `source_data_app/bridge/fnos_bridge.py` |
 | 调试屏幕（无 NAS 模拟数据源） | `source_data_app/bridge/fnos_sim.py`（支持 `uiType` 参数或 `cycle` 轮播 8 款布局） |
 | 本机预览像素级屏幕仿真 | `cd app && npm install && npm run dev`（或 `npm run build && npm run preview`），8 款布局平铺同屏可点选 |
 | 查看真机屏幕实际像素 | 调用状态页 `POST /api/screenshot`（2.3.1+ 固件，经 USB 串口回读），或 `python esp32_screen/esp32c3_mini_0.96tft/tools/screen_capture.py COM4 out.png`（未开推送占用串口时） |
-| 打印外壳（A/B/C/D1/D2/E/F 七版 STL，当前 stl-v1.5.1） | [MakerWorld 一键打印](https://makerworld.com.cn/zh/models/3513398)（在线平台配置以 MakerWorld 页面为准；新收录或改版型号请先取仓库 STL）或仓库 `esp32_screen/esp32c3_mini_0.96tft/case/variants/*/stl/`（D 版 `D1_tv`/`D2_tv`，E 版 `E_eva`，F 光之色带目录 `F_tiga`；D1/D2 双色、E/F 多色的 AMS 分件分别在各自 `ams_parts/`，现成 Bambu 多色 3MF 工程在 `D1_tv/3mf/`、`D2_tv/3mf/`、`E_eva/3mf/`、`F_tiga/3mf/`），版本说明见 [case/RELEASES.md](esp32_screen/esp32c3_mini_0.96tft/case/RELEASES.md)。D1/D2 的设计工作台保留在根目录 `d_tv_preview/`（含配色/结构预研与已落地为固件界面 6/7 的 D1/D2 主题屏同源预览）；E、F 的 HTML 设计工作台分别保留在根目录 `eva_preview/`（E 纯配色四色工作台，含已落地为固件界面 5 的唯一参考布局预览）与 `tiga_preview/`（F 外壳配色与已落地为固件界面 8 的光之色带主题屏同源设计工作台）。装配螺丝：屏幕 **M2×3 沉头（头径 4）×4**、外壳 **M2×8 自攻 ×6** |
+| 打印外壳（A/B/C/D1/D2/E/F 七版 STL，当前 stl-v1.6.0） | [MakerWorld 一键打印](https://makerworld.com.cn/zh/models/3513398)（在线平台配置以 MakerWorld 页面为准；新收录或改版型号请先取仓库 STL）或仓库 `esp32_screen/esp32c3_mini_0.96tft/case/variants/*/stl/`（D 版 `D1_tv`/`D2_tv`，E 版 `E_eva`，F 光之色带目录 `F_tiga`；D1/D2 双色、E/F 多色的 AMS 分件分别在各自 `ams_parts/`，现成 Bambu 多色 3MF 工程在 `D1_tv/3mf/`、`D2_tv/3mf/`、`E_eva/3mf/`、`F_tiga/3mf/`），版本说明见 [case/RELEASES.md](esp32_screen/esp32c3_mini_0.96tft/case/RELEASES.md)。D1/D2 的设计工作台保留在根目录 `d_tv_preview/`（含配色/结构预研与已落地为固件界面 6/7 的 D1/D2 主题屏同源预览）；E、F 的 HTML 设计工作台分别保留在根目录 `eva_preview/`（E 纯配色四色工作台，含已落地为固件界面 5 的唯一参考布局预览）与 `tiga_preview/`（F 外壳配色与已落地为固件界面 8 的光之色带主题屏同源设计工作台）。装配螺丝：屏幕 **M2×3 沉头（头径 4）×4**、外壳 **M2×8 自攻 ×6** |
 
 ## 发布与构建（GitHub Actions）
 
@@ -73,9 +75,9 @@ Fnfo/
   `source_data_app/fpk/fnfo/manifest`，标签与 manifest 不符时 CI 直接失败
 - **固件独立版本**：版本即 `firmware/fnfo20/fnfo20.ino` 中的 `FNFO_FW_VERSION`，
   只在固件代码变化时升级并打 `bin-v<固件版本>` 标签
-- **外壳 STL 独立版本**（当前 v1.5.1）：版本即 `config.ts` 的 `STL_VERSION`，打 `stl-v<版本>` 标签
-  由 `build-stl.yml` 调用 `tools/package_stl_pack.py` 自动打包 `case/variants/*/stl/` 单色三件套、
-  `ams_parts/` 分件与 `3mf/` 多色工程（含 3MF 打印说明）为 `fnfo-case-stl-3mf-v<版本>.zip` 并发布 Release；
+- **外壳 STL 独立版本**（当前 v1.6.0）：版本即 `config.ts` 的 `STL_VERSION`，打 `stl-v<版本>` 标签
+  由 `build-stl.yml` 调用 `tools/package_stl_pack.py` 自动打包 `case/variants/*/stl/` 单色三件套（含底面型号内刻）、
+  `boards/esp32c3_pro_mini/` 换板底板、`ams_parts/` 分件与 `3mf/` 多色工程（含 3MF 打印说明）为 `fnfo-case-stl-3mf-v<版本>.zip` 并发布 Release；
   标签与 `STL_VERSION` 不符时 CI 直接失败。间隙微调进补丁号，结构改动进次版本号，
   发布说明见 [case/RELEASES.md](esp32_screen/esp32c3_mini_0.96tft/case/RELEASES.md)
 

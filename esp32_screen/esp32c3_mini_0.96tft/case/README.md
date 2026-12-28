@@ -71,7 +71,7 @@
 
 - 七版外观方案对比：`variants/`（A_shape_only / B_full / C_retro / D1_tv / D2_tv / E_eva / F_tiga，并排图 `variants/comparison.png`）；七版盖子侧壁底边均带朝下半圆定位凸台（r2 × 厚 1.5，靠屏幕侧），底板顶面对应半圆凹槽（r2.2 × 深 2.2），槽外侧不开通、组装后不可见
 - 七版上盖前上螺丝坑结构（`stl-v1.5.0` 起）：保留顶板下方 6×5×6.3 mm 一级螺丝坑加厚块（⌀2×深2 坑位、坑深不变），已去除其下方的二级内藏角块（原 `boss`），避免挤占屏幕模组上沿/排针与右上 M2×3 螺丝头（头径 4）装配空间；七版一致
-- 外壳版本线与发布说明：[RELEASES.md](RELEASES.md)（当前 `stl-v1.5.1`）
+- 外壳版本线与发布说明：[RELEASES.md](RELEASES.md)（当前 `stl-v1.6.0`）；ESP32-C3 Pro Mini 换板专用底板见仓库 `esp32_screen/esp32c3_pro_mini_0.96tft/`
 - 配色试搭：官网外壳展示区支持 A/B/C/D1/D2/E/F 360° 旋转、分解与换色；`color-preview/index.html` 为早期三件套基础配色页（几何对应 `case/stl/`）
 - 改模型后：A/B/C 用 OpenSCAD 重导出二进制 STL 到 `variants/<版>/stl/`；D1/D2 可运行 `python variants/build_d_variants.py` 一次导出（含 `ams_parts/`）。E_eva 运行 `python variants/build_e_variant.py`，F_tiga 运行 `python variants/build_f_variant.py`；随后到 `color-preview/` 运行 `python build_variants_data.py` 刷新官网七款独立几何分包（旧 `case/stl/` 三件套用 `build_data.py`）。改 D 版几何后需重新生成对应 3MF，不能只重跑镜像打包脚本
 
