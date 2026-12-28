@@ -285,7 +285,7 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
     setExplode(board === 'pro_mini')
     setAutoRotate(board !== 'pro_mini')
     if (board === 'pro_mini') applyCameraPreset([104, 150, 114], [-2, 10, 11])
-    else applyCameraPreset([-34, 118, 40], [0, 0, 2])
+    else applyCameraPreset([-40, 138, 46], [0, 0, 2])
   }, [board, applyCameraPreset])
 
   // 到达可视区附近 → 一次性初始化（仅挂载时绑定一次）
@@ -297,6 +297,7 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
     let removeStart: (() => void) | null = null
     let removeEnd: (() => void) | null = null
     let removeChange: (() => void) | null = null
+    let removeWheel: (() => void) | null = null
     const RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     function ensureLoop() {
@@ -380,7 +381,7 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
         const scene = new THREE.Scene()
         const camera = new THREE.PerspectiveCamera(32, 4 / 3, 1, 800)
         camera.up.set(0, 0, 1) // 设备坐标 Z 轴向上
-        camera.position.set(-34, 118, 40) // 初始正面朝左前方（左下角视角）
+        camera.position.set(-40, 138, 46) // 默认稍小、正面朝左下角视角
 
         // 交互照搬原页：OrbitControls（拖拽方向、阻尼、自动旋转速率一致）
         const controls = new OrbitControls(camera, canvas)
@@ -514,6 +515,14 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
         removeEnd = () => controls.removeEventListener('end', onEnd)
         removeChange = () => controls.removeEventListener('change', onChange)
 
+        // 仅 Ctrl+滚轮缩放模型；普通滚轮不拦截页面滚动（stopPropagation 不 preventDefault）
+        const hostEl = hostRef.current
+        const onWheelCapture = (e: WheelEvent) => {
+          if (!e.ctrlKey) e.stopPropagation()
+        }
+        hostEl?.addEventListener('wheel', onWheelCapture, { capture: true })
+        removeWheel = () => hostEl?.removeEventListener('wheel', onWheelCapture, { capture: true })
+
         const resize = () => {
           const el = hostRef.current
           if (!el) return
@@ -590,6 +599,7 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
       removeStart?.()
       removeEnd?.()
       removeChange?.()
+      removeWheel?.()
       document.removeEventListener('visibilitychange', onVis)
       if (rafRef.current) {
         cancelAnimationFrame(rafRef.current)
@@ -717,7 +727,7 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
     const next = !explode
     setExplode(next)
     if (next) applyCameraPreset(board === 'pro_mini' ? [-96, 140, 108] : [-44, 156, 94], [-2, 10, 16])
-    else applyCameraPreset([-34, 118, 40], [0, 0, 2])
+    else applyCameraPreset([-40, 138, 46], [0, 0, 2])
   }
   const toggleRotate = () => setAutoRotate((v) => !v)
 
@@ -780,6 +790,9 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
         role="img"
         aria-label="3D 打印外壳三件套三维模型：盖子、底板、前面板，可拖拽旋转查看"
       >
+        <div className="pointer-events-none absolute left-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white shadow-md ring-2 ring-white/80">
+          Ctrl+鼠标滚轴 缩放
+        </div>
         {status === 'fallback' ? (
           <img
             src="/images/assembly_front.png"
@@ -979,7 +992,7 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
           >
             <RotateCw className="h-3.5 w-3.5" aria-hidden />
           </button>
-          拖拽旋转 · 滚轮缩放
+          拖拽旋转 · Ctrl+滚轮缩放
         </span>
       </div>
 
