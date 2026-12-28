@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react'
  */
 export type UiType = 'bars' | 'dash' | 'card' | 'default' | 'eva' | 'd1' | 'd2' | 'tiga'
 
-let current: UiType = 'bars'
+let current: UiType = 'd1'  // 默认布局 6（D1 蓝青电视 OSD），与默认选中的 D1 外壳对应
 const listeners = new Set<() => void>()
 
 export function getUiType(): UiType {

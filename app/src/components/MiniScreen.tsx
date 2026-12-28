@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Check } from 'lucide-react'
 import { setUiType, useUiType, type UiType } from '@/lib/screenLayout'
 
 /** 模拟设备状态：随机游走，贴近真实 NAS 负载曲线 */
@@ -175,7 +176,11 @@ export default function MiniScreen() {
                     {opt.shortLabel}
                   </span>
                 </span>
-                {active && <span className="shrink-0 font-medium text-primary">✓ 选中</span>}
+                {active && (
+                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white" aria-hidden>
+                    <Check className="h-3.5 w-3.5 stroke-[3]" />
+                  </span>
+                )}
               </span>
               <span className="mt-1.5 block overflow-hidden rounded-md border border-black/40 bg-[#141414] p-1">
                 <canvas

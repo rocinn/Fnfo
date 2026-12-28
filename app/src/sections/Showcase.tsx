@@ -23,7 +23,7 @@ const VARIANTS: { key: CaseVariantKey; name: string; desc: string; img: string }
 export default function Showcase() {
   const ref = useReveal<HTMLDivElement>()
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
-  const [variant, setVariant] = useState<CaseVariantKey>('C')
+  const [variant, setVariant] = useState<CaseVariantKey>('D1')
   const [board, setBoard] = useState<BoardKey>('super_mini')
   const activeBoard = BOARD_OPTIONS.find((b) => b.key === board)!
   const activeVariant = VARIANTS.find((v) => v.key === variant)!
