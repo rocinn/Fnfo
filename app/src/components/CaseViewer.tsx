@@ -189,6 +189,7 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
     setView?: (pos: [number, number, number], target: [number, number, number]) => void
   } | null>(null)
   const pendingViewRef = useRef<{ pos: [number, number, number]; target: [number, number, number] } | null>(null)
+  const zoomDistRef = useRef<number | null>(null)
   const schemeRef = useRef(0)
   const customRef = useRef(custom)
   const customDirtyRef = useRef(false)
@@ -318,6 +319,7 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
           pendingViewRef.current = { pos, target }
           return
         }
+        zoomDistRef.current = null
         t.controls.target.set(...target)
         t.camera.position.set(...pos)
         t.controls.update()
@@ -344,6 +346,24 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
         const tgt = explodeRef.current ? g.userData.explodePos : g.userData.homePos
         g.position.lerp(tgt, RM ? 1 : 0.09)
         if (g.position.distanceToSquared(tgt) > 0.02) active = true
+      }
+
+      // Ctrl+滚轮平滑缩放：逐帧 lerp 逼近目标距离，消除离散滚轮档位的阶段跳感
+      const zoomTarget = zoomDistRef.current
+      if (zoomTarget !== null) {
+        const alpha = RM ? 1 : 0.2
+        const offset = t.camera.position.clone().sub(t.controls.target)
+        const cur = offset.length()
+        const next = cur + (zoomTarget - cur) * alpha
+        if (alpha === 1 || Math.abs(zoomTarget - next) < 0.02) {
+          offset.setLength(zoomTarget)
+          t.camera.position.copy(t.controls.target).add(offset)
+          zoomDistRef.current = null
+        } else {
+          offset.setLength(next)
+          t.camera.position.copy(t.controls.target).add(offset)
+          active = true
+        }
       }
 
       const controlsMoving = t.controls.update()
@@ -499,6 +519,7 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
 
         // 拖拽期间由 interactingRef 保持循环，change 兜底唤醒；松手后靠 controls.update() 跑完阻尼
         const onStart = () => {
+          zoomDistRef.current = null
           interactingRef.current = true
           if (autoRotateRef.current) setAutoRotate(false)
           wake(1600)
@@ -515,10 +536,22 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
         removeEnd = () => controls.removeEventListener('end', onEnd)
         removeChange = () => controls.removeEventListener('change', onChange)
 
-        // 仅 Ctrl+滚轮缩放模型；普通滚轮不拦截页面滚动（stopPropagation 不 preventDefault）
+        // 仅 Ctrl+滚轮缩放模型：接管滚轮只累加目标距离（平滑插值），普通滚轮照常滚页面
         const hostEl = hostRef.current
         const onWheelCapture = (e: WheelEvent) => {
-          if (!e.ctrlKey) e.stopPropagation()
+          if (!e.ctrlKey) {
+            e.stopPropagation()
+            return
+          }
+          e.preventDefault()
+          e.stopPropagation()
+          const t = threeRef.current
+          if (!t) return
+          const base = zoomDistRef.current ?? t.camera.position.distanceTo(t.controls.target)
+          const factor = Math.exp(Math.max(-0.6, Math.min(0.6, e.deltaY * 0.0014)))
+          const next = Math.min(t.controls.maxDistance, Math.max(t.controls.minDistance, base * factor))
+          zoomDistRef.current = next
+          wake(350)
         }
         hostEl?.addEventListener('wheel', onWheelCapture, { capture: true })
         removeWheel = () => hostEl?.removeEventListener('wheel', onWheelCapture, { capture: true })
