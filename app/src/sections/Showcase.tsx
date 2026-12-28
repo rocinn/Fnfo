@@ -9,7 +9,7 @@ const SCREEN_PHOTO: LightboxPhoto = { src: '/images/screen.webp', alt: '0.96 寸
 
 function boardPhotos(board: BoardKey): LightboxPhoto[] {
   const boardPhoto: LightboxPhoto = board === 'pro_mini'
-    ? { src: '/images/board_pro_mini.webp', alt: 'ESP32-C3 Pro Mini 开发板正反面', caption: 'ESP32-C3 Pro Mini · 原生 USB + BLE' }
+    ? { src: '/images/pro_mini_strip.webp', alt: 'ESP32-C3 Pro Mini 资料长图（自上而下参数/引脚/外观/尺寸）', caption: 'ESP32-C3 Pro Mini · 原生 USB + BLE' }
     : { src: '/images/board.webp', alt: 'ESP32-C3 Super Mini 开发板', caption: 'ESP32-C3 Super Mini · 原生 USB + BLE' }
   return [boardPhoto, SCREEN_PHOTO]
 }
@@ -26,7 +26,7 @@ const VARIANTS: { key: CaseVariantKey; name: string; desc: string; img: string }
 
 export default function Showcase() {
   const ref = useReveal<HTMLDivElement>()
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
+  const [lightboxPhoto, setLightboxPhoto] = useState<LightboxPhoto | null>(null)
   const [variant, setVariant] = useState<CaseVariantKey>('D1')
   const [board, setBoard] = useState<BoardKey>('super_mini')
   const photos = boardPhotos(board)
@@ -113,7 +113,7 @@ export default function Showcase() {
           </p>
         </div>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          {photos.map((p, i) => (
+          {photos.map((p) => (
             <figure
               key={p.src}
               className="group overflow-hidden rounded-xl border border-border bg-card shadow-fluent-card"
@@ -121,8 +121,8 @@ export default function Showcase() {
               <button
                 type="button"
                 aria-label={`查看原图：${p.alt}`}
-                onClick={() => setLightboxIndex(i)}
-                className="relative block flex h-52 w-full cursor-zoom-in items-center justify-center bg-[#f7f8fa] p-4"
+                onClick={() => setLightboxPhoto(p)}
+                className="relative flex h-52 w-full cursor-zoom-in items-center justify-center bg-[#f7f8fa] p-4"
               >
                 <img
                   src={p.src}
@@ -143,12 +143,7 @@ export default function Showcase() {
           ))}
         </div>
 
-        <Lightbox
-          photos={photos}
-          index={lightboxIndex}
-          onClose={() => setLightboxIndex(null)}
-          onIndexChange={setLightboxIndex}
-        />
+        <Lightbox photo={lightboxPhoto} onClose={() => setLightboxPhoto(null)} />
 
       </div>
     </section>
