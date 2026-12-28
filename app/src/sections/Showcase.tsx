@@ -74,33 +74,8 @@ export default function Showcase() {
           onIndexChange={setLightboxIndex}
         />
 
-        {/* 款式选择：A/B/C/D1/D2/E/F 变体卡片，选中后下方 360° 预览同步切换；主板型号独立选择 */}
+        {/* 款式选择：A/B/C/D1/D2/E/F 变体卡片，选中后下方 360° 预览同步切换 */}
         <div className="mt-4 overflow-hidden rounded-xl border border-border bg-card shadow-fluent-card">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-secondary/30 px-4 py-3">
-            <span className="text-xs font-medium text-muted-foreground">适配主板</span>
-            <div className="inline-flex rounded-lg border border-border bg-background p-0.5" role="group" aria-label="适配主板型号">
-              {BOARD_OPTIONS.map((b) => {
-                const active = b.key === board
-                return (
-                  <button
-                    key={b.key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setBoard(b.key)}
-                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    {b.label}
-                  </button>
-                )
-              })}
-            </div>
-            <span className="rounded-md bg-accent px-2 py-0.5 font-mono-num text-[11px] text-accent-foreground">
-              {activeBoard.pocketText}
-            </span>
-            <p className="w-full text-xs leading-relaxed text-muted-foreground">{activeBoard.hint}</p>
-          </div>
           <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-4" role="group" aria-label="外壳款式">
             {VARIANTS.map((v) => {
               const active = v.key === variant
@@ -143,10 +118,35 @@ export default function Showcase() {
         </div>
 
         <div className="mt-4">
+          {/* 适配主板切换：紧贴在 360° 3D 预览正上方 */}
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card px-4 py-3 shadow-fluent-card">
+            <span className="text-xs font-medium text-muted-foreground">适配主板</span>
+            <div className="inline-flex rounded-lg border border-border bg-background p-0.5" role="group" aria-label="适配主板型号">
+              {BOARD_OPTIONS.map((b) => {
+                const active = b.key === board
+                return (
+                  <button
+                    key={b.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setBoard(b.key)}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      active ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {b.label}
+                  </button>
+                )
+              })}
+            </div>
+            <span className="rounded-md bg-accent px-2 py-0.5 font-mono-num text-[11px] text-accent-foreground">
+              {activeBoard.pocketText}
+            </span>
+            <span className="flex-1 text-xs leading-relaxed text-muted-foreground">{activeBoard.hint}</span>
+          </div>
           <CaseViewer board={board} variant={variant} variantName={`${activeVariant.key} · ${activeVariant.name}`} />
           <p className="mt-3 text-center text-xs text-muted-foreground">
             交互式 3D：几何数据来自仓库 STL，低功耗渲染，离屏自动暂停
-            {board === 'pro_mini' && ' · 当前底板为 Pro Mini 24mm 专用几何，上盖/前面板沿用所选外观（下载见下方下载区）'}
           </p>
         </div>
       </div>

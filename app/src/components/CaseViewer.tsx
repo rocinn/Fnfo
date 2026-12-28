@@ -85,7 +85,7 @@ function resolveSchemeColors(s: RawScheme): SchemeColorSet {
 const PART_LABELS = ['盖子', '垫板·前面板', '底面板'] as const
 
 /** 分解视图偏移（设备系：Z 向上，+Y 正面） */
-const EXPLODE_OFFSETS = { cover: [-38, -18, 36] as const, shim: [38, 28, 0] as const, base: [0, 0, 0] as const }
+const EXPLODE_OFFSETS = { cover: [0, 0, 34] as const, shim: [0, 26, 0] as const, base: [0, 0, 0] as const }
 const PART_KEYS = ['cover', 'shim', 'base'] as const
 type PartKey = (typeof PART_KEYS)[number]
 
@@ -271,21 +271,24 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
     void applyVariantGeometry(variant, board)
   }, [variant, board, status, applyVariantGeometry])
 
-  // 主板切换给出可见反馈：Pro Mini 仅改内部板坑长，暂停旋转并停在斜俯视角分解展示底板；切回 Super Mini 恢复默认
+  /** 应用预设相机位置（3D 未就绪时挂起，就绪后补应用） */
+  const applyCameraPreset = useCallback((pos: [number, number, number], target: [number, number, number]) => {
+    if (threeRef.current && apiRef.current?.setView) {
+      apiRef.current.setView(pos, target)
+    } else {
+      pendingViewRef.current = { pos, target }
+    }
+  }, [])
+
+  // 主板切换给出可见反馈：Pro Mini 仅改内部板坑长，暂停旋转并展开原版沿轴分解露出底板；切回 Super Mini 恢复默认
   useEffect(() => {
     if (prevBoardRef.current === board) return
     prevBoardRef.current = board
     setExplode(board === 'pro_mini')
     setAutoRotate(board !== 'pro_mini')
-    const view = board === 'pro_mini'
-      ? { pos: [-44, 150, 126] as [number, number, number], target: [0, 10, 26] as [number, number, number] }
-      : { pos: [34, 118, 40] as [number, number, number], target: [0, 0, 2] as [number, number, number] }
-    if (threeRef.current && apiRef.current?.setView) {
-      apiRef.current.setView(view.pos, view.target)
-    } else {
-      pendingViewRef.current = view
-    }
-  }, [board])
+    if (board === 'pro_mini') applyCameraPreset([104, 150, 114], [-2, 10, 11])
+    else applyCameraPreset([34, 118, 40], [0, 0, 2])
+  }, [board, applyCameraPreset])
 
   // 到达可视区附近 → 一次性初始化（仅挂载时绑定一次）
   useEffect(() => {
@@ -712,7 +715,12 @@ export default function CaseViewer({ board = 'super_mini', variant, variantName 
     }
   }
 
-  const toggleExplode = () => setExplode((v) => !v)
+  const toggleExplode = () => {
+    const next = !explode
+    setExplode(next)
+    if (next) applyCameraPreset(board === 'pro_mini' ? [96, 140, 108] : [44, 156, 94], [-2, 10, 16])
+    else applyCameraPreset([34, 118, 40], [0, 0, 2])
+  }
   const toggleRotate = () => setAutoRotate((v) => !v)
 
   const rotateBy = (angle: number) => {
