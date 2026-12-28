@@ -74,10 +74,6 @@ export default function Showcase() {
                       {v.key}
                     </span>
                   </span>
-                  <span className="block border-t border-border px-3 py-2">
-                    <span className={`text-sm font-medium ${active ? 'text-primary' : ''}`}>{v.name}</span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">{v.desc}</span>
-                  </span>
                 </button>
               )
             })}

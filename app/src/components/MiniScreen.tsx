@@ -172,9 +172,6 @@ export default function MiniScreen() {
                   >
                     {opt.num}
                   </span>
-                  <span className={active ? 'font-semibold text-foreground' : 'text-muted-foreground'}>
-                    {opt.shortLabel}
-                  </span>
                 </span>
                 {active && (
                   <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white" aria-hidden>
