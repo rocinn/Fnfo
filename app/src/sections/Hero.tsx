@@ -29,7 +29,7 @@ export default function Hero() {
         }}
       />
 
-      <div className="relative mx-auto max-w-[1600px] px-4 pb-10 pt-7 sm:px-6 lg:pb-14 lg:pt-10">
+      <div className="relative mx-auto max-w-6xl px-4 pb-10 pt-7 sm:px-6 lg:pb-14 lg:pt-10">
         <div ref={leftRef} className="reveal min-w-0">
           <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-fluent-card">
             <span className="inline-block h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
