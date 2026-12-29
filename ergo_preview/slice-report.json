@@ -1,0 +1,303 @@
+{
+  "engine": "Bambu Studio 02.09.02.65 CLI (bambu-studio.exe)",
+  "preset": "Bambu Lab P1S 0.4 nozzle · 0.20mm Standard（0.2mm 层高/首层，wall_loops=3，15% 填充，PLA）",
+  "support": "enable_support=0，G-code `; FEATURE: Support` 行数实测为 0",
+  "orient_note": "STL 已按免支撑贴床姿态导出；回写/切片全程 --orient 0 不自动旋转，仅 --arrange 平移排盘",
+  "variants": {
+    "baseline_A": {
+      "return_code": 0,
+      "warning_message": "",
+      "objects": 1,
+      "grams_main": 24.3,
+      "model_printing_time": "59m 39s",
+      "total_estimated_time": "59m 59s",
+      "model_time_min": 59.65,
+      "support_feature_lines": 0
+    },
+    "R1_shanlan": {
+      "return_code": 0,
+      "warning_message": "",
+      "objects": 1,
+      "grams_main": 35.87,
+      "model_printing_time": "1h 17m 2s",
+      "total_estimated_time": "1h 17m 22s",
+      "model_time_min": 77.03,
+      "support_feature_lines": 0
+    },
+    "R2_fangtang": {
+      "return_code": 0,
+      "warning_message": "",
+      "objects": 1,
+      "grams_main": 36.27,
+      "model_printing_time": "1h 21m 12s",
+      "total_estimated_time": "1h 21m 32s",
+      "model_time_min": 81.2,
+      "support_feature_lines": 0
+    },
+    "R3_tingsong": {
+      "return_code": 0,
+      "warning_message": "",
+      "objects": 1,
+      "grams_main": 32.54,
+      "model_printing_time": "1h 11m 45s",
+      "total_estimated_time": "1h 12m 5s",
+      "model_time_min": 71.75,
+      "support_feature_lines": 0
+    },
+    "R4_weicang": {
+      "return_code": 0,
+      "warning_message": "",
+      "objects": 1,
+      "grams_main": 36.04,
+      "model_printing_time": "1h 18m 59s",
+      "total_estimated_time": "1h 19m 19s",
+      "model_time_min": 78.98,
+      "support_feature_lines": 0
+    }
+  },
+  "parts": {
+    "R1_shanlan": {
+      "base": {
+        "return_code": 0,
+        "warning_message": "",
+        "objects": 1,
+        "grams_main": 14.55,
+        "model_printing_time": "29m 2s",
+        "total_estimated_time": "29m 22s",
+        "model_time_min": 29.03,
+        "support_feature_lines": 0,
+        "elapsed_wall_s": 6.0,
+        "qty_per_set": 1,
+        "set_total_grams": 14.55
+      },
+      "shell": {
+        "return_code": 0,
+        "warning_message": "",
+        "objects": 1,
+        "grams_main": 17.98,
+        "model_printing_time": "40m 55s",
+        "total_estimated_time": "41m 15s",
+        "model_time_min": 40.92,
+        "support_feature_lines": 0,
+        "elapsed_wall_s": 3.4,
+        "qty_per_set": 1,
+        "set_total_grams": 17.98
+      },
+      "plate": {
+        "return_code": 0,
+        "warning_message": "",
+        "objects": 1,
+        "grams_main": 3.62,
+        "model_printing_time": "8m 8s",
+        "total_estimated_time": "8m 28s",
+        "model_time_min": 8.13,
+        "support_feature_lines": 0,
+        "elapsed_wall_s": 6.5,
+        "qty_per_set": 1,
+        "set_total_grams": 3.62
+      }
+    },
+    "R2_fangtang": {
+      "base": {
+        "return_code": 0,
+        "warning_message": "",
+        "objects": 1,
+        "grams_main": 13.85,
+        "model_printing_time": "26m 49s",
+        "total_estimated_time": "27m 9s",
+        "model_time_min": 26.82,
+        "support_feature_lines": 0,
+        "elapsed_wall_s": 4.7,
+        "qty_per_set": 1,
+        "set_total_grams": 13.85
+      },
+      "shell": {
+        "return_code": 0,
+        "warning_message": "",
+        "objects": 1,
+        "grams_main": 18.78,
+        "model_printing_time": "46m 41s",
+        "total_estimated_time": "47m 1s",
+        "model_time_min": 46.68,
+        "support_feature_lines": 0,
+        "elapsed_wall_s": 4.6,
+        "qty_per_set": 1,
+        "set_total_grams": 18.78
+      },
+      "plate": {
+        "return_code": 0,
+        "warning_message": "",
+        "objects": 1,
+        "grams_main": 3.62,
+        "model_printing_time": "8m 7s",
+        "total_estimated_time": "8m 27s",
+        "model_time_min": 8.12,
+        "support_feature_lines": 0,
+        "elapsed_wall_s": 4.1,
+        "qty_per_set": 1,
+        "set_total_grams": 3.62
+      },
+      "ring": {
+        "return_code": 0,
+        "warning_message": "",
+        "objects": 1,
+        "grams_main": 0.39,
+        "model_printing_time": "1m 14s",
+        "total_estimated_time": "1m 34s",
+        "model_time_min": 1.23,
+        "support_feature_lines": 0,
+        "elapsed_wall_s": 4.4,
+        "qty_per_set": 1,
+        "set_total_grams": 0.39
+      },
+      "bar": {
+        "return_code": 0,
+        "warning_message": "",
+        "objects": 1,
+        "grams_main": 0.11,
+        "model_printing_time": "27s",
+        "total_estimated_time": "50s",
+        "model_time_min": 0.45,
+        "support_feature_lines": 0,
+        "elapsed_wall_s": 2.4,
+        "qty_per_set": 1,
+        "set_total_grams": 0.11
+      },
+      "dot": {
+        "return_code": 0,
+        "warning_message": "",
+        "objects": 1,
+        "grams_main": 0.1,
+        "model_printing_time": "23s",
+        "total_estimated_time": "46s",
+        "model_time_min": 0.38,
+        "support_feature_lines": 0,
+        "elapsed_wall_s": 5.4,
+        "qty_per_set": 1,
+        "set_total_grams": 0.1
+      }
+    },
+    "R3_tingsong": {
+      "base": {
+        "return_code": 0,
+        "warning_message": "",
+        "objects": 1,
+        "grams_main": 11.67,
+        "model_printing_time": "23m 21s",
+        "total_estimated_time": "23m 41s",
+        "model_time_min": 23.35,
+        "support_feature_lines": 0,
+        "elapsed_wall_s": 4.0,
+        "qty_per_set": 1,
+        "set_total_grams": 11.67
+      },
+      "shell": {
+        "return_code": 0,
+        "warning_message": "",
+        "objects": 1,
+        "grams_main": 17.3,
+        "model_printing_time": "40m 48s",
+        "total_estimated_time": "41m 8s",
+        "model_time_min": 40.8,
+        "support_feature_lines": 0,
+        "elapsed_wall_s": 2.8,
+        "qty_per_set": 1,
+        "set_total_grams": 17.3
+      },
+      "plate": {
+        "return_code": 0,
+        "warning_message": "",
+        "objects": 1,
+        "grams_main": 3.62,
+        "model_printing_time": "8m 9s",
+        "total_estimated_time": "8m 28s",
+        "model_time_min": 8.15,
+        "support_feature_lines": 0,
+        "elapsed_wall_s": 3.7,
+        "qty_per_set": 1,
+        "set_total_grams": 3.62
+      },
+      "seal": {
+        "return_code": 0,
+        "warning_message": "",
+        "objects": 1,
+        "grams_main": 0.1,
+        "model_printing_time": "24s",
+        "total_estimated_time": "47s",
+        "model_time_min": 0.4,
+        "support_feature_lines": 0,
+        "elapsed_wall_s": 4.2,
+        "qty_per_set": 1,
+        "set_total_grams": 0.1
+      }
+    },
+    "R4_weicang": {
+      "base": {
+        "return_code": 0,
+        "warning_message": "",
+        "objects": 1,
+        "grams_main": 8.97,
+        "model_printing_time": "28m 2s",
+        "total_estimated_time": "28m 22s",
+        "model_time_min": 28.03,
+        "support_feature_lines": 0,
+        "elapsed_wall_s": 4.7,
+        "qty_per_set": 1,
+        "set_total_grams": 8.97
+      },
+      "body": {
+        "return_code": 0,
+        "warning_message": "",
+        "objects": 1,
+        "grams_main": 22.49,
+        "model_printing_time": "49m 36s",
+        "total_estimated_time": "49m 56s",
+        "model_time_min": 49.6,
+        "support_feature_lines": 0,
+        "elapsed_wall_s": 4.2,
+        "qty_per_set": 1,
+        "set_total_grams": 22.49
+      },
+      "plate": {
+        "return_code": 0,
+        "warning_message": "",
+        "objects": 1,
+        "grams_main": 3.62,
+        "model_printing_time": "8m 9s",
+        "total_estimated_time": "8m 28s",
+        "model_time_min": 8.15,
+        "support_feature_lines": 0,
+        "elapsed_wall_s": 3.7,
+        "qty_per_set": 1,
+        "set_total_grams": 3.62
+      },
+      "knob": {
+        "return_code": 0,
+        "warning_message": "",
+        "objects": 1,
+        "grams_main": 0.66,
+        "model_printing_time": "3m 57s",
+        "total_estimated_time": "4m 17s",
+        "model_time_min": 3.95,
+        "support_feature_lines": 0,
+        "elapsed_wall_s": 3.3,
+        "qty_per_set": 2,
+        "set_total_grams": 1.32
+      }
+    }
+  },
+  "shared": {
+    "supermini_spacer_1p4mm": {
+      "return_code": 0,
+      "warning_message": "",
+      "objects": 1,
+      "grams_main": 0.23,
+      "model_printing_time": "1m 17s",
+      "total_estimated_time": "1m 37s",
+      "model_time_min": 1.28,
+      "support_feature_lines": 0
+    }
+  },
+  "all_clean": true,
+  "elapsed_s": 40.7
+}
