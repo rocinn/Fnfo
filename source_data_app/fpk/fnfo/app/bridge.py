@@ -265,6 +265,8 @@ SCREENSHOT_REQ = {"requested": False, "event": threading.Event(), "result": None
 SERIAL_SENDER = None              # 常驻串口连接（主循环创建，独立于推送开关）
 BLE_SENDER = None                 # BLE 推送通道 sender（启用时存在）
 FAIL_LOG = {"n": 0}               # 连续整轮全失败计数
+_SINGLE_INSTANCE_MUTEX = None     # Windows 单实例互斥体句柄（进程退出由内核自动释放）
+_WINDOW_ACTIVATOR = None          # PC 版唤醒已有窗口回调（供重复双击 exe 时调用）
 
 # ---------------------------------------------------------------- 日志
 def log(m):
@@ -821,6 +823,10 @@ function comboOpen(el) {
   if (card) card.classList.add("combo-host");
 }
 function comboRender(el) {
+  // 选项与选中值未变时不重建 innerHTML：避免 2 秒轮询反复销毁弹层节点导致闪烁/悬停丢失
+  var sig = JSON.stringify([el._options, el._value]);
+  if (el._renderSig === sig) return;
+  el._renderSig = sig;
   var popup = el.querySelector(".combo-popup");
   popup.innerHTML = el._options.map(function (o) {
     return '<div class="combo-item" role="option" data-value="' + esc(o.value) + '" aria-selected="'
@@ -908,42 +914,55 @@ function refresh(force) {
     const enabledChannels = [];
     if (s.serial_push) enabledChannels.push("串口");
     if (s.ble_push) enabledChannels.push("蓝牙");
+    let badgeLabel, badgeCls;
     if (!enabledChannels.length) {
-      badgeText.textContent = "未启用推送通道"; badge.className = "infobadge";
+      badgeLabel = "未启用推送通道"; badgeCls = "infobadge";
     } else {
       const channelsReady = (!s.serial_push || s.serial_open)
           && (!s.ble_push || s.ble_connected);
-      badgeText.textContent = "运行中 · " + enabledChannels.join(" + ")
+      badgeLabel = "运行中 · " + enabledChannels.join(" + ")
           + (channelsReady ? " 推送中" : "（部分通道待连接）");
-      badge.className = channelsReady ? "infobadge ok" : "infobadge wait";
+      badgeCls = channelsReady ? "infobadge ok" : "infobadge wait";
     }
+    if (badgeText.textContent !== badgeLabel) badgeText.textContent = badgeLabel;
+    if (badge.className !== badgeCls) badge.className = badgeCls;
 
     const sls = document.getElementById("serial_link_state");
+    let slsText, slsColor;
     if (s.serial_open) {
-      sls.textContent = "串口已打开 · " + (s.serial_push ? "正在推送数据（周期 " + s.push_interval + "s）" : "仅保持连接，数据推送已关闭");
-      sls.style.color = "var(--ok)";
+      slsText = "串口已打开 · " + (s.serial_push ? "正在推送数据（周期 " + s.push_interval + "s）" : "仅保持连接，数据推送已关闭");
+      slsColor = "var(--ok)";
     } else if (s.serial_error) {
-      sls.textContent = "串口未连接 · 错误：" + s.serial_error + "（将自动重试）";
-      sls.style.color = "var(--err)";
+      slsText = "串口未连接 · 错误：" + s.serial_error + "（将自动重试）";
+      slsColor = "var(--err)";
     } else {
-      sls.textContent = "串口等待设备 · 已配置，将自动重连（与推送开关无关）";
-      sls.style.color = "var(--text-3)";
+      slsText = "串口等待设备 · 已配置，将自动重连（与推送开关无关）";
+      slsColor = "var(--text-3)";
     }
+    if (sls.textContent !== slsText) sls.textContent = slsText;
+    if (sls.style.color !== slsColor) sls.style.color = slsColor;
 
     const tx = document.getElementById("c_tx");
+    let txText, txCls;
     if (s.tx_last_time) {
       const age = Math.max(0, Math.round(s.now - s.tx_last_time));
-      tx.textContent = "累计 " + s.tx_total + " 行";
-      tx.className = age <= 5 ? "v ok" : "v wait";
+      txText = "累计 " + s.tx_total + " 行";
+      txCls = age <= 5 ? "v ok" : "v wait";
     } else {
-      tx.textContent = "尚未发送"; tx.className = "v wait";
+      txText = "尚未发送"; txCls = "v wait";
     }
+    if (tx.textContent !== txText) tx.textContent = txText;
+    if (tx.className !== txCls) tx.className = txCls;
 
     document.getElementById("c_up").textContent = fmtUp(s.process_uptime);
 
-    document.getElementById("log_count").textContent = (s.logs || []).length;
-    document.getElementById("logs").textContent =
-        (s.logs || []).slice().reverse().join("\\n") || "（暂无）";
+    const logArr = (s.logs || []);
+    const logCount = document.getElementById("log_count");
+    if (logCount.textContent !== String(logArr.length)) logCount.textContent = String(logArr.length);
+    const logsEl = document.getElementById("logs");
+    const logsText = logArr.slice().reverse().join("\\n") || "（暂无）";
+    // 文本未变化时不重写 textContent，避免大段文本 + 毛玻璃背景每 2 秒全量重排重绘闪烁
+    if (logsEl.textContent !== logsText) logsEl.textContent = logsText;
     document.getElementById("f_ver").textContent = s.version;
     document.getElementById("f_port").textContent = s.status_port;
     if (s.theme === "dark" || s.theme === "light") applyTheme(s.theme, false);
@@ -957,10 +976,10 @@ function refresh(force) {
     if (!uiPendingValue && s.ui_type !== currentUiType) selectUiType(s.ui_type);
     else renderSimCanvases();
     const serSel = document.getElementById("ser_sel");
-    if (serSel && (force || !serSel.matches(":focus-within"))) {
+    if (serSel && !serSel.classList.contains("open") && (force || !serSel.matches(":focus-within"))) {
       const ports = (s.serial_ports || []).slice();
       if (ports.indexOf(s.serial_dev) < 0) ports.unshift(s.serial_dev);
-      comboSetOptions(serSel, ports.map(p => ({ value: p, text: p })), s.serial_dev);
+      comboSetOptions(serSel, ports.map(p => ({ value: p, text: p })), s.serial_dev, true);
     }
     const bleSel = document.getElementById("ble_sel");
     if (bleSel) {
@@ -1560,7 +1579,8 @@ def snapshot():
         "theme": THEME,
         "serial_ports": detect_ports(),
         "now": now,
-        "logs": logs[-2048:],
+        # 状态页只展示最近 300 行尾部日志：减少轮询载荷与大段 DOM 重排开销
+        "logs": logs[-300:],
         "transport": STATE["transport"],
         "transport_error": STATE["transport_error"],
         "serial_push": bool(STATE["serial_push"]),
@@ -1746,6 +1766,16 @@ class StatusHandler(BaseHTTPRequestHandler):
                 self.handle_transport()
             elif path == "/api/screenshot":
                 self.handle_screenshot()
+            elif path == "/api/activate":
+                # 重复双击 exe 时由单实例检测调用：唤醒已收起到托盘的窗口
+                if _WINDOW_ACTIVATOR is not None:
+                    try:
+                        threading.Thread(target=_WINDOW_ACTIVATOR, daemon=True).start()
+                    except Exception:
+                        pass
+                    self.send_json(200, {"ok": True, "window": True})
+                else:
+                    self.send_json(200, {"ok": True, "window": False})
             else:
                 self.send_json(404, {"ok": False, "error": "not_found"})
         except _PayloadTooLarge:
@@ -1995,15 +2025,72 @@ else:
     BLE_IMPORT_ERROR = ""
 
 
+class _StatusHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    # Windows 下 SO_REUSEADDR 允许两个进程同时监听同一 TCP 端口，
+    # 会使前端轮询轮流命中不同进程的不同内存状态（界面来回闪）。Windows 禁用地址复用。
+    allow_reuse_address = (os.name != "nt")
+
+
 def start_status_server():
     try:
-        srv = ThreadingHTTPServer(("0.0.0.0", STATUS_PORT), StatusHandler)
+        srv = _StatusHTTPServer(("0.0.0.0", STATUS_PORT), StatusHandler)
     except OSError as e:
         log(f"状态页启动失败（端口 {STATUS_PORT} 被占用？{e}），串口推送不受影响")
-        return
+        return None
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
     log(f"状态页已启动: http://<NAS-IP>:{STATUS_PORT}/")
+    return srv
+
+
+EXE_SINGLE_INSTANCE_MUTEX_NAME = r"Local\FnfoPC.Exe.SingleInstance"  # 全局限定名：不含端口/版本，禁止 exe 多开
+
+
+def _acquire_single_instance_mutex():
+    """Windows exe：命名互斥体严格禁止多开（点 X 只是收起到托盘，旧进程仍在后台时尤其重要）。
+    同一 Windows 会话内无论 STATUS_PORT 或 exe 文件名是否不同，都只允许一个实例持有。
+    成功持有互斥体返回 True（句柄挂全局变量，进程退出由内核自动释放）；已有实例在跑返回 False。"""
+    global _SINGLE_INSTANCE_MUTEX
+    if os.name != "nt":
+        return True
+    import ctypes
+    from ctypes import wintypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
+    kernel32.CreateMutexW.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = kernel32.CreateMutexW(None, False, EXE_SINGLE_INSTANCE_MUTEX_NAME)
+    if not handle:
+        return False                    # 严格禁止多开：互斥体创建失败时宁可不启动也不冒险双开
+    if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+        kernel32.CloseHandle(handle)
+        return False
+    _SINGLE_INSTANCE_MUTEX = handle
+    return True
+
+
+def _activate_existing_instance():
+    """已有实例在运行时：只唤醒已有窗口/页面，本进程立即退出，绝不启动第二份后台推送或 HTTP 服务。"""
+    import webbrowser
+    url = f"http://127.0.0.1:{STATUS_PORT}"
+    deadline = time.monotonic() + 5.0
+    while True:
+        try:
+            req = urllib.request.Request(url + "/api/activate", data=b"{}", method="POST")
+            with urllib.request.urlopen(req, timeout=2) as resp:
+                data = json.loads(resp.read().decode("utf-8") or "{}")
+            if data.get("window"):
+                return
+            break                       # 已有实例以纯后台模式运行（无原生窗口），改用浏览器打开其状态页
+        except Exception:
+            if time.monotonic() >= deadline:
+                return                  # 连不上已有实例也不启动新实例（严格不多开）
+            time.sleep(0.25)            # 刚双击完第一个实例，HTTP 服务可能尚未就绪，短暂重试
+    try:
+        webbrowser.open(url + "/")
+    except Exception:
+        pass
 
 # ---------------------------------------------------------------- 基础读取
 def read_proc(path):
@@ -2059,18 +2146,25 @@ class SerialSender:
         STATE["serial_open"] = False
 
     def _windows_pick_com(self):
-        """Windows：配置的 COM 口尚未出现或重插后编号变化时，自动改绑第一个可用 COM 口。"""
-        _coms = sorted(p.device for p in _serial_list_ports.comports())
+        """Windows：配置的 COM 口尚未出现或重插后编号变化时，自动改绑第一个可用 COM 口。
+        同步全局 SERIAL，避免后续重建 sender 时又退回已消失的旧 COM 口。"""
+        global SERIAL
+        try:
+            _coms = sorted(p.device for p in _serial_list_ports.comports())
+        except Exception:
+            return
         if _coms and self.dev not in _coms:
             log(f"串口 {self.dev} 不在当前设备列表（{', '.join(_coms)}），改绑 {_coms[0]}")
             self.dev = _coms[0]
+            SERIAL = self.dev
             STATE["serial_dev"] = self.dev
 
     def _open(self):
         if os.name == "nt" and _PYSERIAL:
             # 占位符（启动时无 COM 口）或配置的 COM 口消失（重插后编号变化）时自动改绑
             self._windows_pick_com()
-            self.fd = _PYSERIAL.Serial(self.dev, 115200, timeout=0.05)
+            # write_timeout 必须有界：否则拔出瞬间驱动写阻塞/flush 会卡死推送主循环
+            self.fd = _PYSERIAL.Serial(self.dev, 115200, timeout=0.05, write_timeout=1)
             return
         self.fd = os.open(self.dev, os.O_RDWR | getattr(os, "O_NOCTTY", 0)
                           | getattr(os, "O_NONBLOCK", 0))
@@ -2080,15 +2174,24 @@ class SerialSender:
             pass          # 个别驱动不支持完整 termios 属性，USB CDC 下不影响写入
 
     def connect(self):
-        """按配置尝试打开串口；与是否推送数据无关，失败由主循环每 2 秒重试。"""
+        """按配置尝试打开串口；与是否推送数据无关，失败由主循环每 2 秒重试。
+        已打开状态下每次循环探测句柄活性，保证关闭推送开关时拔出 ESP 也能及时发现。"""
         if self.fd is not None:
+            if os.name == "nt" and _PYSERIAL:
+                try:
+                    _ = self.fd.in_waiting     # 设备拔出时 pyserial ClearCommError 抛 SerialException
+                except OSError as e:
+                    self.close()
+                    STATE["serial_error"] = str(e)
+                    return False
             return True
         if time.monotonic() < self.retry_at:
             return False
         self.retry_at = time.monotonic() + 2
         try:
             self._open()
-        except OSError as e:
+        except (OSError, ValueError) as e:
+            self.fd = None
             STATE["serial_open"] = False
             STATE["serial_error"] = str(e)
             return False
@@ -2565,6 +2668,8 @@ def push_loop():
                 STATE["push"]["last_error"] = f"蓝牙: {e}"
 
         if sent_any:
+            if FAIL_LOG["n"] > 0:
+                log(f"推送恢复成功（此前连续失败 {FAIL_LOG['n']} 次）")
             STATE["tx_total"] += 1
             STATE["tx_last_time"] = now
             STATE["tx_last_line"] = line.decode(errors="replace").strip()
@@ -2577,7 +2682,9 @@ def push_loop():
                                       ("ble", STATE["ble_push"])) if f]
             if enabled:
                 FAIL_LOG["n"] += 1
-                log(f"推送失败（{'/'.join(enabled)}，累计{FAIL_LOG['n']}次）")
+                # 断线期间限频记日志：首次 + 每 30 次汇总一次，避免拔线后每秒刷爆日志环与磁盘
+                if FAIL_LOG["n"] == 1 or FAIL_LOG["n"] % 30 == 0:
+                    log(f"推送失败（{'/'.join(enabled)}，累计{FAIL_LOG['n']}次）")
 
         STATE["ble_connected"] = bool(BLE_SENDER is not None and BLE_SENDER.is_connected())
         if BLE_SENDER is not None:
@@ -2593,19 +2700,38 @@ def push_loop():
         time.sleep(PUSH_INTERVAL)
 
 def main():
+    global _WINDOW_ACTIVATOR
+    if getattr(sys, "frozen", False):
+        # PC 版先落盘 UTF-8 日志（>8MB 滚动备份一次），保证端口占用/启动失败也能写进日志
+        try:
+            log_path = os.path.join(os.path.dirname(sys.executable), "fnfo-pc.log")
+            try:
+                if os.path.getsize(log_path) > 8 * 1024 * 1024:
+                    bak_path = os.path.join(os.path.dirname(sys.executable), "fnfo-pc.prev.log")
+                    if os.path.exists(bak_path):
+                        os.remove(bak_path)
+                    os.replace(log_path, bak_path)
+            except OSError:
+                pass
+            sys.stdout = sys.stderr = open(log_path, "a", encoding="utf-8", buffering=1)
+        except Exception:
+            pass
+        # Windows 单实例：点 X 只是收起到托盘（进程未退出），重复双击应唤醒原窗口而不是再起一套推送/HTTP 服务
+        if not _acquire_single_instance_mutex():
+            _activate_existing_instance()
+            return
     log(f"Fnfo 推送服务已启动  串口通道={'开' if SERIAL_PUSH_ON else '关'}  "
         f"BLE通道={'开' if BLE_PUSH_ON else '关'}  串口={SERIAL}  "
         f"周期={PUSH_INTERVAL}s  主题={THEME}")
-    start_status_server()
+    server = start_status_server()
     if getattr(sys, "frozen", False):
+        if server is None:
+            # 端口被其他程序占用时绝不打开指向别人服务的窗口，也不起后台推送
+            log("状态页端口不可用，本次启动退出")
+            return
         # PC 版（PyInstaller exe）：日志落盘 → 后台线程推送 → pywebview 原生窗口内嵌状态页；
         # Windows 下点关闭（X）收起到系统托盘（最小化仍到任务栏），后台推送持续运行，托盘菜单「退出 Fnfo」才结束进程。
         # 窗口或托盘起不来时退化为原有关闭即退出 / 纯后台服务（浏览器访问状态页端口）。
-        try:
-            sys.stdout = sys.stderr = open(
-                os.path.join(os.path.dirname(sys.executable), "fnfo-pc.log"), "a", buffering=1)
-        except Exception:
-            pass
         threading.Thread(target=push_loop, daemon=True).start()
         try:
             import webview
@@ -2625,6 +2751,16 @@ def main():
                 except Exception as tray_exc:
                     tray_controller = None
                     log(f"系统托盘初始化异常（{tray_exc}），保持窗口原生行为")
+
+            def _show_existing_window():
+                try:
+                    if tray_controller is not None:
+                        tray_controller.show_window()
+                    else:
+                        window.show()
+                except Exception as exc:
+                    log(f"恢复窗口异常：{exc}")
+            _WINDOW_ACTIVATOR = _show_existing_window
             try:
                 webview.start()
             finally:
