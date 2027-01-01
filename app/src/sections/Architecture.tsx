@@ -29,7 +29,7 @@ const STEPS = [
   {
     icon: MonitorDot,
     title: '0.96″ 彩屏',
-    desc: 'ST7735S 160×80 彩色 TFT，SPI 驱动，IP 大字 + 负载卡片',
+    desc: 'ST7735S 160×80 彩色 TFT，SPI 驱动；BLK 接 GPIO3 支持 PWM 背光调光',
     tag: '抬眼即见',
   },
 ]

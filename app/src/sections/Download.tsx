@@ -26,7 +26,7 @@ const ARTIFACTS = [
     name: 'ESP32 固件（BIN）',
     version: `v${FW_VERSION}`,
     tag: 'bin-v' + FW_VERSION,
-    desc: 'fnfo20 主固件：串口 + 蓝牙双通道，烧录即用；含 merged BIN 与 SHA256。',
+    desc: 'fnfo20 主固件：串口 + 蓝牙双通道，支持 GPIO3 PWM 背光调光；含 merged BIN 与 SHA256。',
     href: RELEASES_URL,
     primary: true,
   },

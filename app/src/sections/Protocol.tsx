@@ -67,8 +67,9 @@ export default function Protocol() {
                 串口诊断命令（每行一条 JSON，115200）
               </p>
               <pre className="mt-2 overflow-x-auto font-mono-num text-xs leading-relaxed text-[#7ee787]">
-{`{"cmd":"status"} → 固件版本 / 通道状态 / heap
-{"cmd":"screenshot"} → 回传真机 160×80 屏幕像素`}
+{`{"cmd":"status"} → 固件版本 / 通道状态 / heap / 背光
+{"cmd":"screenshot"} → 回传真机 160×80 屏幕像素
+{"cmd":"backlight","on":true,"level":80} → 背光开关与亮度`}
               </pre>
             </div>
           </div>

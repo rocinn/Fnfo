@@ -435,7 +435,7 @@ runner 自带，无需自建）。
 
 | 文件 | 用途 |
 | --- | --- |
-| `firmware/fnfo20/` | **Fnfo 2.3 主固件（当前 2.3.15）**：8 款数据页布局（uiType=card / default / bars / dash / eva / d1 / d2 / tiga）+ 机器人等待动画 + 串口/蓝牙双通道优先级（串口>蓝牙，3 秒接管）+ raw protocomm Security 1 BLE 推送（fnfo-push 端点，唯一广播名 FNFO_+MAC 末 4 位）+ 蓝牙连接/断开事件指示 + 串口 status 诊断命令（见 6.1）。其中 `ui_eva01_reference.h`、`ui_d1_tv.h` / `ui_d2_tv.h` 与 `ui_tiga.h` 分别是 E、D1/D2 与 F 主题屏的正式规范源 |
+| `firmware/fnfo20/` | **Fnfo 2.3 主固件（当前 2.3.17）**：8 款数据页布局（uiType=card / default / bars / dash / eva / d1 / d2 / tiga）+ 机器人等待动画 + 串口/蓝牙双通道优先级（串口>蓝牙，3 秒接管）+ raw protocomm Security 1 BLE 推送（fnfo-push 端点，唯一广播名 FNFO_+MAC 末 4 位）+ 蓝牙连接/断开事件指示 + GPIO3 PWM 背光开关与调光（见 6.1）+ 串口 status 诊断命令（见 6.1）。其中 `ui_eva01_reference.h`、`ui_d1_tv.h` / `ui_d2_tv.h` 与 `ui_tiga.h` 分别是 E、D1/D2 与 F 主题屏的正式规范源 |
 | `firmware/robot_card/` | 1.x 兼容纯串口固件：机器人等待动画 + 数据页（0.96 寸彩屏 160×80）。uiType=card 分区卡片 / default 经典三段（这两页保留 1.x「已运行」页脚）/ bars 进度条卡片 / dash 深色仪表盘 / eva E 唯一参考屏 / d1 / d2 小电视屏 / tiga F 光之色带屏（均固定参考配色，头文件镜像分别由 `eva_preview`、`d_tv_preview`、`tiga_preview` 的 `generate_screen_assets.py` 同步），字段缺失或非法值按卡片处理。**1.x 纯串口固件，继续维护保证串口兼容** |
 | `case/` | 3D 打印外壳三件套：OpenSCAD 源码 + STL + 预览图 + 配色预览页（见第 7 节） |
 | `docs/` | 历史设计文档存档（2026-10 C3 Super Mini 点亮方案；2.0 蓝牙配网+WiFi 设计已随功能移除删除） |

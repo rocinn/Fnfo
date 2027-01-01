@@ -7,6 +7,7 @@ import {
   ShieldCheck,
   Languages,
   Printer,
+  Lightbulb,
 } from 'lucide-react'
 import { useReveal } from '@/hooks/useReveal'
 
@@ -51,6 +52,11 @@ const FEATURES = [
     title: '3D 打印外壳',
     desc: 'OpenSCAD 参数化三件套（盖子 / 底板 / 前面板），STL 直接打印，附 360° 配色预览。装配螺丝：屏幕 M2×3 沉头（头径 4）×4、外壳 M2×8 自攻 ×6。',
   },
+  {
+    icon: Lightbulb,
+    title: '背光开关与 PWM 调光',
+    desc: '屏幕 BLK 改接开发板丝印 3（GPIO3），即可在状态页「串口设置 → 屏幕背光」真正开关背光并拖动滑块调亮度（需固件 2.3.17+）。',
+  },
 ]
 
 export default function Features() {
@@ -66,7 +72,7 @@ export default function Features() {
           从数据采集、加密传输到固件解析、外壳装配，每个环节都已在仓库里做成可复现的方案。
         </p>
 
-        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((f) => (
             <li
               key={f.title}

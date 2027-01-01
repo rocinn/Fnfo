@@ -8,7 +8,7 @@ export const MAIN_DOC_URL =
 /** fpk 与 exe 统一版本 */
 export const APP_VERSION = '2.4.9'
 /** 固件独立版本 */
-export const FW_VERSION = '2.3.15'
+export const FW_VERSION = '2.3.17'
 /** 外壳 STL 独立版本（推送 stl-v<版本> 标签自动打包 STL + 3MF 发布 Release） */
 export const STL_VERSION = '1.6.0'
 /** 外壳 STL 当前版本 Release（含 STL + 3MF ZIP 下载） */

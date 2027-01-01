@@ -106,9 +106,10 @@ Pro Mini 同为 ESP32-C3 芯片（ESP32-C3FN4，4 MB Flash），**固件直接�
 | RES | GPIO10 | 右侧 GPIO10 |
 | DC | GPIO4 | 左侧 GPIO4 |
 | CS | GPIO5 | 右侧 GPIO5 |
-| BLK | 3V3（背光常亮） | 左侧 3.3 |
+| BLK | GPIO3（PWM 调光/真开关，固件 2.3.17+ 默认） | 左侧 GPIO3（丝印 3，左侧第 5 针，紧挨 DC/GPIO4 下方） |
 
 > 注：GPIO8 兼板载蓝色 LED、GPIO9 兼 BOOT 按键，与原板一致。首次上电接线请核对 Type-C 侧电源脚（5V / G / 3V3）方向。
+> 背光说明：Pro Mini 沿用 `fnfo20` 固件，自固件 **2.3.17** 起默认 `TFT_BL_PIN = 3`（GPIO3 5kHz PWM），在状态页「串口设置 → 屏幕背光」可用开关真正通断背光并拖动滑块调亮度（需配套支持 `/api/backlight` 的推送程序）。若 BLK 仍接左侧 `3.3`（3V3 电源直供），软件无法调 LED 电流，仅能把固件 `TFT_BL_PIN` 改为 `-1` 重烧后用面板开关熄/亮屏；改接时请**先拔 USB 断电**再挪线，别插到 `3.3` 或 `4`。
 
 ## 5. 修改与重新导出
 

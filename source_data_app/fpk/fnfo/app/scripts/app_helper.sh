@@ -21,6 +21,7 @@ find_python() {
 update_conf() {
     local serial="" ui_type="" theme="" serial_push="" ble_push="" ble_adapter="" ble_addr=""
     local ui_colors="${UI_COLORS:-}"
+    local backlight="${BACKLIGHT:-1}" backlight_level="${BACKLIGHT_LEVEL:-100}"
     if [ -f "${TRIM_PKGETC}/bridge.conf" ]; then
         . "${TRIM_PKGETC}/bridge.conf"
         serial="${SERIAL_DEV:-}"
@@ -31,6 +32,8 @@ update_conf() {
         ble_adapter="${BLE_ADAPTER:-}"
         ble_addr="${BLE_DEVICE_ADDR:-}"
         ui_colors="${UI_COLORS:-}"
+        backlight="${BACKLIGHT:-1}"
+        backlight_level="${BACKLIGHT_LEVEL:-100}"
     fi
     if [ -n "${wizard_serial_custom:-}" ]; then
         serial="${wizard_serial_custom}"
@@ -47,12 +50,18 @@ update_conf() {
     [ "$serial_push" = 1 ] || [ "$serial_push" = 0 ] || serial_push=1
     [ "$ble_push" = 1 ] || [ "$ble_push" = 0 ] || ble_push=0
     : "${ble_adapter:=hci0}"
+    [ "$backlight" = 1 ] || [ "$backlight" = 0 ] || backlight=1
+    case "${backlight_level}" in
+        ''|*[!0-9]*) backlight_level=100 ;;
+        *) [ "${backlight_level}" -ge 0 ] && [ "${backlight_level}" -le 100 ] || backlight_level=100 ;;
+    esac
     mkdir -p "${TRIM_PKGETC}"
     # %q 为 Bash 安全转义：含空格/美元符号/命令替换的值写入后，下次 source 仍还原为
     # 原字符串，不会被 shell 二次解释；umask 077 + tmp 原子替换保证权限 600 不放宽
-    printf 'SERIAL_DEV=%q\nUI_TYPE=%q\nTHEME=%q\nSERIAL_PUSH=%q\nBLE_PUSH=%q\nBLE_ADAPTER=%q\nBLE_DEVICE_ADDR=%q\nUI_COLORS=%q\n' \
+    printf 'SERIAL_DEV=%q\nUI_TYPE=%q\nTHEME=%q\nSERIAL_PUSH=%q\nBLE_PUSH=%q\nBLE_ADAPTER=%q\nBLE_DEVICE_ADDR=%q\nUI_COLORS=%q\nBACKLIGHT=%q\nBACKLIGHT_LEVEL=%q\n' \
       "${serial}" "${ui_type}" "${theme}" \
       "${serial_push}" "${ble_push}" "${ble_adapter}" "${ble_addr}" "${ui_colors}" \
+      "${backlight}" "${backlight_level}" \
       > "${TRIM_PKGETC}/bridge.conf.tmp" &&
       mv -f "${TRIM_PKGETC}/bridge.conf.tmp" "${TRIM_PKGETC}/bridge.conf"
 }

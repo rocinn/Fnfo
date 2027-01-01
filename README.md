@@ -56,6 +56,7 @@ Fnfo/
 | 调试屏幕（无 NAS 模拟数据源） | `source_data_app/bridge/fnos_sim.py`（支持 `uiType` 参数或 `cycle` 轮播 8 款布局） |
 | 本机预览像素级屏幕仿真 | `cd app && npm install && npm run dev`（或 `npm run build && npm run preview`），8 款布局平铺同屏可点选 |
 | 查看真机屏幕实际像素 | 调用状态页 `POST /api/screenshot`（2.3.1+ 固件，经 USB 串口回读），或 `python esp32_screen/esp32c3_mini_0.96tft/tools/screen_capture.py COM4 out.png`（未开推送占用串口时） |
+| 背光开关与调亮度 | 屏幕 `BLK` 接开发板丝印 `3`（GPIO3，默认 `TFT_BL_PIN=3`），在状态页「串口设置 → 屏幕背光」用开关和 5%–100% 滑块调节（需固件 2.3.17+，接口 `POST /api/backlight`）；`BLK` 接 3V3 直供时软件调不了亮度（宏改 `-1` 仅控面板熄/亮屏）。接线图与排障见 [esp32c3_mini_0.96tft/README.md](esp32_screen/esp32c3_mini_0.96tft/README.md) |
 | 打印外壳（A/B/C/D1/D2/E/F 七版 STL，当前 stl-v1.6.0） | [MakerWorld 一键打印](https://makerworld.com.cn/zh/models/3513398)（在线平台配置以 MakerWorld 页面为准；新收录或改版型号请先取仓库 STL）或仓库 `esp32_screen/esp32c3_mini_0.96tft/case/variants/*/stl/`（D 版 `D1_tv`/`D2_tv`，E 版 `E_eva`，F 光之色带目录 `F_tiga`；D1/D2 双色、E/F 多色的 AMS 分件分别在各自 `ams_parts/`，现成 Bambu 多色 3MF 工程在 `D1_tv/3mf/`、`D2_tv/3mf/`、`E_eva/3mf/`、`F_tiga/3mf/`），版本说明见 [case/RELEASES.md](esp32_screen/esp32c3_mini_0.96tft/case/RELEASES.md)。D1/D2 的设计工作台保留在根目录 `d_tv_preview/`（含配色/结构预研与已落地为固件界面 6/7 的 D1/D2 主题屏同源预览）；E、F 的 HTML 设计工作台分别保留在根目录 `eva_preview/`（E 纯配色四色工作台，含已落地为固件界面 5 的唯一参考布局预览）与 `tiga_preview/`（F 外壳配色与已落地为固件界面 8 的光之色带主题屏同源设计工作台）。装配螺丝：屏幕 **M2×3 沉头（头径 4）×4**、外壳 **M2×8 自攻 ×6** |
 
 ## 发布与构建（GitHub Actions）

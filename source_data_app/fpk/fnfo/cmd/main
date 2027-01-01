@@ -71,6 +71,7 @@ start_process() {
         SERIAL_PUSH="${SERIAL_PUSH:-1}" BLE_PUSH="${BLE_PUSH:-0}" \
         BLE_ADAPTER="${BLE_ADAPTER}" BLE_DEVICE_ADDR="${BLE_DEVICE_ADDR}" \
         UI_COLORS="${UI_COLORS:-}" \
+        BACKLIGHT="${BACKLIGHT:-1}" BACKLIGHT_LEVEL="${BACKLIGHT_LEVEL:-100}" \
         DBUS_SYSTEM_BUS_ADDRESS="${DBUS_SYSTEM_BUS_ADDRESS:-unix:path=/var/run/dbus/system_bus_socket}" \
         BRIDGE_CONF="${CONF_FILE}" BRIDGE_VERSION="${APPVER:-unknown}" \
         nohup "${py}" -u "${TRIM_APPDEST}/bridge.py" >> "${RUN_LOG}" 2>&1 &
