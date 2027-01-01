@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
-import { SPECS, SPECS_ORDER, A_MATS, A_FILES, REFERENCES, VERIFY_SUMMARY, SHARED_SLICE } from './model-data.js';
+import { SPECS, SPECS_ORDER, A_MATS, A_FILES, A_SLICE, REFERENCES, VERIFY_SUMMARY, SHARED_SLICE, MC_3MF } from './model-data.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -21,12 +21,12 @@ const UI_OPTIONS = [
 const A_SCHEME = { name: '现款熊猫白', base: '#ECE9E2', shell: '#ECE9E2', cover: '#ECE9E2', plate: '#26262A', accent: '#4F8CFF', uiType: 'card' };
 
 const state = {
-  variant: 'R1_shanlan', // 'baseline_A' 或 R1..R4 key
+  variant: 'R1_shanlan', // 'baseline_A' 或 R1..R3 key
   schemeIdx: 0,
   customColors: {},
   uiType: 'dash',
   simLive: true,
-  angle: 28,          // 当前展示俯仰后倾角（R4 可调 18~38；固定款为各自 alpha）
+  angle: 28,          // 当前展示后倾角（固定款为各自 alpha）
   explodeTarget: 0,
   explode: 0,
   xray: false,
@@ -142,15 +142,15 @@ function makeWindowQuadGeo(z = 0.4) {
   return geo;
 }
 
-// ESP32 开发板简化模型（PCB 底面中心为原点）
+// ESP32-C3 Super Mini 开发板简化模型（按实测板身 18×22.6 + Type-C 凸出 0.9 = 总长 23.5mm；PCB 底面中心为原点）
 function makeEsp32Board() {
   const g = new THREE.Group();
-  const pcb = boxMesh(18, 24, 1.6, '#1E5BA6', 0.5, 0.1);
+  const pcb = boxMesh(18, 22.6, 1.6, '#1E5BA6', 0.5, 0.1);
   pcb.position.set(0, 0, 0.8);
   g.add(pcb);
-  // Type-C 金属壳（朝 -Y 后端，略微外伸 1.5mm）
-  const usbc = boxMesh(8.9, 7.5, 3.1, '#C4CBD4', 0.3, 0.65);
-  usbc.position.set(0, -10.5, 1.6 + 1.55);
+  // Type-C 母座金属壳（朝 -Y 后端，尾部凸出板边 0.9mm：局部后端 -12.2，总长 23.5mm）
+  const usbc = boxMesh(8.9, 7.0, 3.2, '#C4CBD4', 0.3, 0.65);
+  usbc.position.set(0, -8.7, 2.0); // 贴底布局：中心局部 z=2.0 -> 世界 Z 中心 4.4，与下移后后壁开口对齐
   g.add(usbc);
   // 两排针座 + 银色针
   for (const sx of [-1, 1]) {
@@ -375,9 +375,9 @@ function makeContactShadow(w, d, cy) {
 }
 
 function buildAssembly(kind) {
-  // kind = 'A' 或 R1..R4 key
+  // kind = 'A' 或 R1..R3 key
   const root = new THREE.Group();
-  const asm = { kind, root, parts: {}, partInners: {}, mats: {}, hwGroups: [], wiresGroup: null, hingeGroup: null, cableGroup: null };
+  const asm = { kind, root, parts: {}, partInners: {}, mats: {}, hwGroups: [], wiresGroup: null, cableGroup: null };
 
   const isA = kind === 'A';
   const sp = isA ? null : SPECS[kind];
@@ -440,113 +440,50 @@ function buildAssembly(kind) {
     const explodeMap = {
       base: [0, 0, 0],
       shell: [0, -8, 90],
-      body: [0, 0, 26],
       plate: [0, 10, 42],
       ring: [0, 44, 96],
       bar: [0, 50, 78],
       seal: [0, 38, 30],
       dot: [0, 56, 62],
-      knob_r: [24, 0, 30],
-      knob_l: [-24, 0, 30],
     };
 
-    if (sp.key === 'R4_weicang') {
-      // base 在 root，机身组挂 hingeGroup
-      asm.parts.base = new THREE.Group();
-      const bInner = new THREE.Group();
-      setStaticM(bInner, sp.printMats.base);
-      const bMesh = new THREE.Mesh(geos[kind].base, matBase);
-      bMesh.castShadow = bMesh.receiveShadow = true;
-      bMesh.userData.role = 'base';
-      bInner.add(bMesh);
-      asm.parts.base.add(bInner);
-      asm.parts.base.userData.explode = new THREE.Vector3(0, 0, 0);
-      root.add(asm.parts.base);
-      asm.partInners.base = bInner;
+    for (const pk of partKeys) {
+      const partG = new THREE.Group();
+      const inner = new THREE.Group();
+      setStaticM(inner, sp.printMats[pk]);
+      const role = pk === 'base' ? 'base' : pk;
+      const mesh = new THREE.Mesh(geos[kind][pk], asm.mats[role] || matShell);
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.userData.role = role;
+      inner.add(mesh);
+      partG.add(inner);
+      const ex = explodeMap[pk] || [0, 0, 0];
+      partG.userData.explode = new THREE.Vector3(...ex);
+      root.add(partG);
+      asm.parts[pk] = partG;
+      asm.partInners[pk] = inner;
 
-      const hinge = new THREE.Group();
-      hinge.position.set(0, sp.hinge.y, sp.hinge.z);
-      root.add(hinge);
-      asm.hingeGroup = hinge;
-      asm.hingeParentForWires = hinge;
-
-      for (const pk of ['body', 'plate', 'knob_r', 'knob_l']) {
-        const partG = new THREE.Group();
-        const inner = new THREE.Group();
-        setStaticM(inner, sp.hingeChildMats[pk]);
-        const role = pk === 'body' ? 'shell' : (pk.startsWith('knob') ? 'knob' : 'plate');
-        const meshKey = pk;
-        const mesh = new THREE.Mesh(geos[kind][meshKey], asm.mats[role]);
-        mesh.castShadow = mesh.receiveShadow = true;
-        mesh.userData.role = role;
-        inner.add(mesh);
-        partG.add(inner);
-        partG.userData.explode = new THREE.Vector3(...(explodeMap[pk] || [0, 0, 0]));
-        hinge.add(partG);
-        asm.parts[pk] = partG;
-        asm.partInners[pk] = inner;
-
-        if (pk === 'plate') {
-          const sl = new THREE.Group();
-          setStaticM(sl, sp.plateLocalFromPrint);
-          const mod = makeScreenModule(screenQuadMat, matDarkBack);
-          sl.add(mod);
-          inner.add(sl);
-          asm.screenLocal = sl;
-          asm.hwGroups.push(mod.userData.hwGroup);
-          asm.screenPcbs = asm.screenPcbs || []; asm.screenPcbs.push(mod.userData.pcbMat);
-        }
-        if (pk === 'body') {
-          const pcb = makeEsp32Board();
-          setStaticM(pcb, sp.pcbMatInCarrier);
-          inner.add(pcb);
-          asm.hwGroups.push(pcb);
-          asm.pcbInBody = pcb;
-        }
+      if (pk === 'plate') {
+        const sl = new THREE.Group();
+        setStaticM(sl, sp.plateLocalFromPrint);
+        const mod = makeScreenModule(screenQuadMat, matDarkBack);
+        sl.add(mod);
+        inner.add(sl);
+        asm.screenLocal = sl;
+        asm.hwGroups.push(mod.userData.hwGroup);
+        asm.screenPcbs = asm.screenPcbs || []; asm.screenPcbs.push(mod.userData.pcbMat);
       }
-    } else {
-      // R1~R3 非铰链结构
-      asm.hingeParentForWires = root;
-      for (const pk of partKeys) {
-        const partG = new THREE.Group();
-        const inner = new THREE.Group();
-        setStaticM(inner, sp.printMats[pk]);
-        const role = pk === 'body' ? 'shell' : (pk === 'base' ? 'base' : pk);
-        const mesh = new THREE.Mesh(geos[kind][pk], asm.mats[role] || matShell);
-        mesh.castShadow = mesh.receiveShadow = true;
-        mesh.userData.role = role;
-        inner.add(mesh);
-        partG.add(inner);
-        const ex = explodeMap[pk] || [0, 0, 0];
-        partG.userData.explode = new THREE.Vector3(...ex);
-        root.add(partG);
-        asm.parts[pk] = partG;
-        asm.partInners[pk] = inner;
-
-        if (pk === 'plate') {
-          const sl = new THREE.Group();
-          setStaticM(sl, sp.plateLocalFromPrint);
-          const mod = makeScreenModule(screenQuadMat, matDarkBack);
-          sl.add(mod);
-          inner.add(sl);
-          asm.screenLocal = sl;
-          asm.hwGroups.push(mod.userData.hwGroup);
-          asm.screenPcbs = asm.screenPcbs || []; asm.screenPcbs.push(mod.userData.pcbMat);
-        }
-        if (pk === 'base') {
-          const pcb = makeEsp32Board();
-          setStaticM(pcb, sp.pcbMatInCarrier);
-          inner.add(pcb);
-          asm.hwGroups.push(pcb);
-        }
+      if (pk === 'base') {
+        const pcb = makeEsp32Board();
+        setStaticM(pcb, sp.pcbMatInCarrier);
+        inner.add(pcb);
+        asm.hwGroups.push(pcb);
       }
     }
 
-    // DuPont 走线（在 hingeGroup 局部系或 root 局部系内）
     const wires = buildDupontWires(kind, sp);
     asm.wiresGroup = wires;
-    if (sp.key === 'R4_weicang') asm.hingeGroup.add(wires);
-    else root.add(wires);
+    root.add(wires);
   }
 
   // USB-C 线与插头（独立挂在 root 下，按端口位置与角度更新几何）
@@ -609,12 +546,11 @@ function buildPrintBed(key) {
       const w = bb.max.x - bb.min.x, d = bb.max.y - bb.min.y;
       const scheme = sp.schemes[0];
       const hex = item.pk === 'base' ? scheme.base
-        : (item.pk === 'shell' || item.pk === 'body') ? (scheme.shell || scheme.body)
+        : item.pk === 'shell' ? scheme.shell
         : item.pk === 'ring' ? scheme.ring
         : item.pk === 'bar' ? (scheme.bar || scheme.ring)
         : item.pk === 'dot' ? scheme.dot
         : item.pk === 'seal' ? (scheme.seal || '#C84335')
-        : item.pk.startsWith('knob') ? (scheme.knob || '#D8D2C4')
         : (scheme.plate || '#26282A');
       const mat = new THREE.MeshStandardMaterial({ color: hex || '#ECE9E2', roughness: 0.6, metalness: 0.02, envMapIntensity: 0.25 });
       const mesh = new THREE.Mesh(item.geo, mat);
@@ -636,11 +572,6 @@ const WIRE_COLORS = ['#D93B30', '#F28C28', '#E6C229', '#35A85A', '#2B7DE9', '#8E
 
 function buildDupontWires(kind, sp) {
   const g = new THREE.Group();
-  // 计算点：统一先算在名义世界坐标，再转换到容器局部坐标（R4 容器为 hingeGroup，平移 -h）
-  const hy = sp.key === 'R4_weicang' ? sp.hinge.y : 0;
-  const hz = sp.key === 'R4_weicang' ? sp.hinge.z : 0;
-  const off = new THREE.Vector3(0, -hy, -hz);
-
   const pfz = sp.pfz, pcy = sp.pcb_cy;
   // 屏幕排针引脚在 place_panel 局部 (x=13.2+i*17.6/7, y=win_cy+9.7, z=5.0)
   const ppMat = new THREE.Matrix4().set(...sp.platePlaceMat);
@@ -658,7 +589,7 @@ function buildDupontWires(kind, sp) {
     mid2.x = mid2.x * 0.6 + cx * 0.4 + fan;
     mid1.y += 2.0; mid1.z += 4.5;
     mid2.y += 1.0; mid2.z += 1.5;
-    const pts = [sWorld, mid1, mid2, eWorld].map(p => p.clone().add(off));
+    const pts = [sWorld, mid1, mid2, eWorld];
     const curve = new THREE.CatmullRomCurve3(pts);
     const geo = new THREE.TubeGeometry(curve, 28, 0.43, 7, false);
     const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: WIRE_COLORS[i], roughness: 0.5, metalness: 0.02 }));
@@ -704,9 +635,9 @@ function applyColors() {
       const scheme = SPECS[asm.kind].schemes[asm === activeAsm() ? state.schemeIdx : 0];
       const cc = asm === activeAsm() ? c : scheme;
       m.base.color.set(cc.base);
-      m.shell.color.set(cc.body || cc.shell || cc.base);
+      m.shell.color.set(cc.shell || cc.base);
       if (cc.platePanelSameAsShell) {
-        m.plate.color.set(cc.body || cc.shell);
+        m.plate.color.set(cc.shell);
         m.plate.roughness = 0.55;
       } else {
         m.plate.color.set(cc.plate || '#22252A');
@@ -749,19 +680,12 @@ function applyColors() {
   drawChannel(chA, ui, '#4F8CFF');
 }
 
-// ---------- 可见性、爆炸、R4 角度、线缆 ----------
+// ---------- 可见性、爆炸与线缆 ----------
 function currentAlphaAndCenter() {
   // 返回主模型在当前角度下的屏幕后倾角 alpha 与屏幕窗口中心 (y_wc, z_wc)（root 局部）
   if (state.variant === 'baseline_A') return { alpha: 0, yc: 23.6, zc: 22 };
   const sp = SPECS[state.variant];
-  const a = state.variant === 'R4_weicang' ? state.angle : sp.alpha;
-  if (state.variant !== 'R4_weicang') return { alpha: a, yc: sp.y_wc, zc: sp.z_wc };
-  // 绕铰链 (yh, zh) 从 alpha0 旋转到 angle：rotate([angle-alpha0,0,0]) 对 (dy,dz)
-  const d = (state.angle - sp.alpha0) * DEG;
-  const dy = sp.y_wc - sp.hinge.y, dz = sp.z_wc - sp.hinge.z;
-  const ry = dy * Math.cos(d) - dz * Math.sin(d);
-  const rz = dy * Math.sin(d) + dz * Math.cos(d);
-  return { alpha: a, yc: sp.hinge.y + ry, zc: sp.hinge.z + rz };
+  return { alpha: sp.alpha, yc: sp.y_wc, zc: sp.z_wc };
 }
 
 function updateAssemblies(dt) {
@@ -824,20 +748,16 @@ function updateAssemblyTransforms(asm, ex, isSelected) {
     const v = g.userData.explode || new THREE.Vector3();
     g.position.set(v.x * ex, v.y * ex, v.z * ex);
   }
-  if (asm.hingeGroup) {
-    const sp = SPECS[asm.kind];
-    const ang = isSelected ? state.angle : sp.alpha0;
-    asm.hingeGroup.rotation.x = (ang - sp.alpha0) * DEG;
-  }
   // 内部硬件与走线可见性
   const showHw = (isSelected && (state.showHardware || state.xray)) || ex > 0.03 || (!isSelected && asm.root.visible && state.showHardware);
   for (const hw of asm.hwGroups) hw.visible = showHw;
   if (asm.wiresGroup) {
     asm.wiresGroup.visible = ((isSelected && (state.showWires || state.xray)) || (!isSelected && state.showWires)) && ex < 0.03;
   }
-  if (asm.contactShadow) asm.contactShadow.visible = !(isSelected && state.onlyPart);
-  if (isSelected && state.onlyPart) {
-    for (const [pk, g] of Object.entries(asm.parts)) g.visible = pk === state.onlyPart;
+  if (asm.contactShadow) asm.contactShadow.visible = !(isSelected && (state.onlyPart || state.onlyParts));
+  if (isSelected && (state.onlyPart || state.onlyParts)) {
+    const keep = state.onlyParts ? state.onlyParts : [state.onlyPart];
+    for (const [pk, g] of Object.entries(asm.parts)) g.visible = keep.includes(pk);
     for (const hw of asm.hwGroups) hw.visible = false;
     if (asm.wiresGroup) asm.wiresGroup.visible = false;
     asm.cableGroup.visible = false;
@@ -859,16 +779,7 @@ function updateUsbCable(asm, isSelected) {
     localStart = new THREE.Vector3(0, -24.2, 4.2);
   } else {
     const sp = SPECS[asm.kind];
-    if (asm.kind === 'R4_weicang') {
-      // 端口在 body 后壁（root/hinge 局部），通过 hingeGroup 旋转得到当前 root 局部坐标
-      const hy = sp.hinge.y, hz = sp.hinge.z;
-      const p0 = new THREE.Vector3(0, -25.5 - hy, 14.8 - hz); // hingeGroup 局部（Y=-25.5, Z≈pfz_body+3.2=15.6 附近）
-      p0.set(0, -25.5 - hy, 15.6 - hz);
-      p0.applyAxisAngle(new THREE.Vector3(1, 0, 0), asm.hingeGroup.rotation.x);
-      localStart = new THREE.Vector3(0, hy, hz).add(p0);
-    } else {
-      localStart = new THREE.Vector3(0, sp.Y_rear_base - 0.5, 5.6);
-    }
+    localStart = new THREE.Vector3(0, sp.Y_rear_base - 0.5, 4.4);
   }
 
   // 端口局部坐标 -> 世界坐标（用于让线末端垂到桌面 Z=0）
@@ -892,8 +803,8 @@ function updateUsbCable(asm, isSelected) {
     const ch = asm.cableGroup.children.pop();
     if (ch.geometry) ch.geometry.dispose();
   }
-  // 插头金属与胶套
-  const shell = new THREE.Mesh(new THREE.BoxGeometry(8.6, 10.0, 3.0), plugMetalMat);
+  // 插头金属（按实测截面 8.8×2.9）与胶套
+  const shell = new THREE.Mesh(new THREE.BoxGeometry(8.8, 8.0, 2.9), plugMetalMat);
   shell.position.copy(localStart).add(new THREE.Vector3(0, 2.0, 0)); // Y 从 localStart-3 到 localStart+7（后端触板插座）
   const boot = new THREE.Mesh(new THREE.BoxGeometry(10.4, 9.0, 6.0), cableMat);
   boot.position.copy(localStart).add(new THREE.Vector3(0, -7.5, -0.3)); // Y 从 localStart-12 到 localStart-3，紧贴金属壳尾
@@ -945,16 +856,13 @@ function rebuildAnnotations() {
     } else if (sp.key === 'R3_tingsong') {
       add('2', 'R11 大圆角宽边相框（留白框景）', sel.screenLocal, [42.5, 34.5, fp], [0, 0, -1]);
       add('3', '朱砂方印 seal.stl（0.8mm 平片；不打则留方框暗款）', sel.screenLocal, [32.0, 6.2, fp], [0, 0, -1]);
-    } else if (sp.key === 'R4_weicang') {
-      add('2', '手拧旋钮 knob.stl（打 2 个同款件，内卡 M3 螺丝头）', sel.partInners.knob_r, [0, 0, 4.9], [0, 0, 1]);
-      add('3', `侧轴阻尼铰链（当前 ${fmtAngle(state.angle)}°，18–38° 可调）`, sel.partInners.body, [23.2, -17.0, sp.hinge.z - sp.Z_tray_bottom], [1, 0, 0]);
     } else {
       add('2', '圆润楔形斜壳（内藏左右斜向导槽）', sel.partInners.shell, [25.2, -10, 22], [1, 0, 0]);
-      add('3', '底座前唇 7 道斜格栅进风（前进后出风道）', sel.partInners.base, [4.0, sp.Y_rear_base + sp.D_base + 0.2, 5.0], [0, 1, 0]);
+      add('3', '底座前唇 7 道竖直浅槽装饰（深 1.2mm；散热走底孔与后壁槽）', sel.partInners.base, [4.0, sp.Y_rear_base + sp.D_base + 0.2, 5.0], [0, 1, 0]);
     }
     add('4', '底部隐藏 4×M2×8 自攻深井锁付（正面无孔）', sel.partInners.base, [sp.W_base / 2 + 0.2, 6, 5], [1, 0, 0]);
-    add('5', 'Pro Mini 18×24 板坑直装；Super Mini 加 1.4mm 补片', sel.partInners[sp.pcbCarrier || 'base'], [sp.W_base / 2 + 0.2, -6, sp.key === 'R4_weicang' ? 1.4 : 5.5], [1, 0, 0]);
-    add('6', 'Type-C 后部隐藏出线（45° 拱顶免支撑口）', sel.partInners[sp.pcbCarrier || 'base'], [0, (sp.pcbCarrier === 'body' ? -25 : sp.Y_rear_base) - 0.2, 5.6], [0, -1, 0]);
+    add('5', 'Super Mini 紧配板坑（18.4×22.8，22.6 板身直装卡住免补片）', sel.partInners.base, [sp.W_base / 2 + 0.2, -6, 5.5], [1, 0, 0]);
+    add('6', 'Type-C 后口 10.8×4.8（贴底下移：底边 Z=2.0 低于坑底，走廊仅 2.5mm）', sel.partInners.base, [0, sp.Y_rear_base - 0.2, 4.4], [0, -1, 0]);
   }
 
   list.forEach((it) => {
@@ -1061,7 +969,7 @@ function setCameraView(view, instant = false) {
     scene.updateMatrixWorld(true);
     const box = new THREE.Box3();
     const collect = (asm) => {
-      for (const g of Object.values(asm.parts)) box.expandByObject(g, true);
+      for (const g of Object.values(asm.parts)) if (g.visible) box.expandByObject(g, true);
     };
     if (state.printBedKey) { for (let i = 2; i < printBedGroup.children.length; i++) box.expandByObject(printBedGroup.children[i], true); }
     else if (state.variant === 'baseline_A') collect(asmA);
@@ -1207,7 +1115,6 @@ function renderVariantBar() {
     { key: 'R1_shanlan', label: 'R1', name: '山岚' },
     { key: 'R2_fangtang', label: 'R2', name: '方糖' },
     { key: 'R3_tingsong', label: 'R3', name: '听松' },
-    { key: 'R4_weicang', label: 'R4', name: '微舱' },
     { key: 'baseline_A', label: '现款 A', name: '垂直对照' },
   ];
   for (const it of items) {
@@ -1231,15 +1138,13 @@ function selectVariant(key, instant = false) {
 
   if (key === 'baseline_A') {
     state.uiType = 'card';
-    $('#angleBar').hidden = true;
   } else {
     const sp = SPECS[key];
     const sc = sp.schemes[0];
     state.uiType = sc.uiType || 'dash';
     state.angle = sp.alpha;
-    $('#angleBar').hidden = key !== 'R4_weicang';
-    if (key === 'R4_weicang') $('#rngAngleBar').value = String(state.angle);
   }
+  $('#angleBar').hidden = true;
   syncAngleControls();
   renderVariantBar();
   renderControlPanel();
@@ -1250,43 +1155,15 @@ function selectVariant(key, instant = false) {
 }
 
 function syncAngleControls() {
-  const isR4 = state.variant === 'R4_weicang';
   const isA = state.variant === 'baseline_A';
-  $('#angleBarVal').textContent = `${fmtAngle(state.angle)}°`;
-  $('#rngAngleBar').value = String(state.angle);
+  const a = isA ? 0 : SPECS[state.variant].alpha;
+  $('#angleBarVal').textContent = `${fmtAngle(a)}°`;
+  $('#angleBar').hidden = true;
   const body = $('#angleControlBody');
-  if (isR4) {
-    body.innerHTML = `
-      <div class="angle-slider-row">
-        <input type="range" id="rngAnglePanel" min="18" max="38" step="0.5" value="${state.angle}" />
-        <b id="valAnglePanel">${fmtAngle(state.angle)}°</b>
-      </div>
-      <div class="angle-quick">
-        ${[18, 22, 28, 34, 38].map(a => `<button data-qa="${a}">${a}°</button>`).join('')}
-      </div>`;
-    const inp = $('#rngAnglePanel');
-    inp.oninput = () => {
-      state.angle = Number(inp.value);
-      $('#valAnglePanel').textContent = `${fmtAngle(state.angle)}°`;
-      $('#rngAngleBar').value = String(state.angle);
-      $('#angleBarVal').textContent = `${fmtAngle(state.angle)}°`;
-      updateHud(); updateErgonomicsUI();
-      // 更新 R4 标注里角度文案
-      rebuildAnnotations();
-    };
-    $$('.angle-quick button', body).forEach(b => {
-      b.onclick = () => {
-        state.angle = Number(b.dataset.qa);
-        syncAngleControls();
-        updateHud(); updateErgonomicsUI();
-        rebuildAnnotations();
-      };
-    });
-  } else if (isA) {
-    body.innerHTML = `<div class="angle-fixed">现款 A 屏幕垂直（后倾角 0°，与桌面 90°）。切到 R1~R4 查看后倾方案。</div>`;
+  if (isA) {
+    body.innerHTML = `<div class="angle-fixed">现款 A 屏幕垂直（后倾角 0°，与桌面 90°）。切到 R1~R3 查看后倾方案。</div>`;
   } else {
-    const a = SPECS[state.variant].alpha;
-    body.innerHTML = `<div class="angle-fixed">固定后倾角 <b>${a}°</b>（屏幕面与桌面夹角 ${90 - a}°），倾角已固化在 STL 几何中。想体验手调角度可切到 R4「微舱」（18°–38° 可调）。</div>`;
+    body.innerHTML = `<div class="angle-fixed">固定后倾角 <b>${a}°</b>（屏幕面与桌面夹角 ${90 - a}°），倾角已固化在 STL 几何中。</div>`;
   }
 }
 
@@ -1304,7 +1181,7 @@ function renderControlPanel() {
   schemes.forEach((s, i) => {
     const b = document.createElement('button');
     b.className = 'scheme-card' + (state.schemeIdx === i && !Object.keys(state.customColors).length ? ' active' : '');
-    const dots = [s.base, s.body || s.shell, s.plate, s.ring, s.dot, s.knob].filter(Boolean).slice(0, 5);
+    const dots = [s.base, s.shell, s.plate, s.ring, s.dot, s.seal].filter(Boolean).slice(0, 5);
     b.innerHTML = `<div class="scheme-dots">${dots.map(d => `<i style="background:${d}"></i>`).join('')}</div><span class="scheme-name">${s.name}</span>`;
     b.title = s.note || s.name;
     b.onclick = () => {
@@ -1332,7 +1209,6 @@ function renderControlPanel() {
   const fields = isA ? [['base', '底座'], ['shell', '上盖'], ['plate', '面板']]
     : state.variant === 'R2_fangtang' ? [['base', '底座'], ['shell', '壳体'], ['ring', '框圈'], ['bar', '横条'], ['dot', '圆点']]
     : state.variant === 'R3_tingsong' ? [['base', '底座'], ['shell', '框身'], ['seal', '方印'], ['plate', '内唇']]
-    : state.variant === 'R4_weicang' ? [['base', '底座'], ['body', '机身'], ['knob', '旋钮']]
     : [['base', '底座'], ['shell', '壳体'], ['plate', '面板']];
   const effCols = { ...schemes[state.schemeIdx], ...state.customColors };
   for (const [k, label] of fields) {
@@ -1359,7 +1235,7 @@ function renderControlPanel() {
       'A 底座为 22.6mm 板坑（Super Mini）；Pro Mini 用专用 24mm 板坑',
       '屏幕孔位、右台阶、排针背坑是本轮预研完整继承的技术基准',
     ].map(t => `<li>${t}</li>`).join('');
-    $('#printNote').textContent = '现款 A 三件均已实物试打验证；本轮 R1~R4 为全新外观预研，尚未试打。';
+    $('#printNote').textContent = '现款 A 三件均已实物试打验证；本轮 R1~R3 为全新外观预研，尚未试打。';
     $('#metricTable').innerHTML = `
       <table>
         <tr><td>屏幕后倾角 / 与桌面夹角</td><td>0° / 90°</td></tr>
@@ -1423,28 +1299,38 @@ function updateFooterNote() {
     const sp = SPECS[state.variant];
     if (sp.key === 'R2_fangtang') $('#variantFootNote').textContent = '① 斜面视窗　② 撞色框圈　③ 红点与细横条嵌件　④ 隐藏锁付底座　⑤ 板坑兼容说明　⑥ 后部 Type-C';
     else if (sp.key === 'R3_tingsong') $('#variantFootNote').textContent = '① 小画芯视窗　② R11 宽边相框　③ 朱砂方印嵌件　④ 隐藏锁付底座　⑤ 板坑兼容说明　⑥ 后部 Type-C';
-    else if (sp.key === 'R4_weicang') $('#variantFootNote').textContent = '① 斜面视窗　② 手拧旋钮　③ 阻尼铰链侧轴　④ 薄底盘　⑤ 舱内主板板坑　⑥ 舱体后部 Type-C';
-    else $('#variantFootNote').textContent = '① 内嵌大面板视窗　② 圆润斜壳（侧导槽）　③ 前唇斜格栅进风　④ 隐藏锁付底座　⑤ 板坑兼容说明　⑥ 后部 Type-C';
+    else $('#variantFootNote').textContent = '① 内嵌大面板视窗　② 圆润斜壳（侧导槽）　③ 前唇竖直浅槽　④ 隐藏锁付底座　⑤ 板坑说明　⑥ 后部 Type-C';
   }
 }
 
 function buildCompareTable() {
-  const cols = ['R1_shanlan', 'R2_fangtang', 'R3_tingsong', 'R4_weicang'];
+  const cols = ['R1_shanlan', 'R2_fangtang', 'R3_tingsong'];
   const heads = ['对比项', '现款 A（基准）', ...cols.map(k => `${SPECS[k].code} ${SPECS[k].name}`)];
+  const mOf = (k) => SPECS[k].verify.metrics;
+  const stabOf = (k) => {
+    const st = mOf(k).stability;
+    const first = st[Object.keys(st)[0]];
+    return `${Number(first.tip_min_deg).toFixed(1)}°`;
+  };
+  const sliceOf = (k) => {
+    const pl = SPECS[k] && SPECS[k].slice && SPECS[k].slice.plate;
+    return pl ? `${pl.grams_main}g / ${pl.model_printing_time}` : '—';
+  };
   const rowDefs = [
-    ['设计来源意象', '基础方盒', '小米家庭屏 Mini 圆润楔形', '制糖工厂硬糖 + 闪极暖白细槽', '中式留白装裱相框', '侧轴阻尼铰链 + 对称手拧钮'],
-    ['屏幕后倾角', '0°（垂直）', '25°', '28°', '30°', '18°–38° 手拧无级可调（标称 28°）'],
-    ['与桌面夹角', '90°', '65°', '62°', '60°', '72°–52° 连续可调'],
-    ['屏幕中心离地', '22.0 mm', `${SPECS.R1_shanlan.z_wc.toFixed(1)} mm`, `${SPECS.R2_fangtang.z_wc.toFixed(1)} mm`, `${SPECS.R3_tingsong.z_wc.toFixed(1)} mm`, '约 31–35 mm（随角度变化）'],
-    ['近看 30cm 入射角*', '53.7°', '28.1°（降 48%）', '25.1°（降 53%）', '23.2°（降 57%）', '28° 时 25.5°；拧到 36° 仅约 17°'],
-    ['正面外露合壳螺丝', '4 颗（⌀3.5 沉孔）', '0 颗', '0 颗', '0 颗', '0 颗'],
-    ['合壳 / 锁付方式', '6×M2×8（4 正面+2 底面）', '底面 4×M2×8 深井藏头', '同左（底面 4×M2×8 藏头）', '同左（底面 4×M2×8 藏头）', '两侧 M3×16 + 手拧旋钮阻尼夹紧'],
-    ['屏幕固定方式', '锁在前面板背面', '侧导槽 + 底座底槽限位', '侧导槽 + 底座底槽限位', '侧导槽 + 底座底槽限位', '舱内侧导槽 + 舱底槽限位'],
-    ['屏幕安装孔位', '基准（实测）', '与 A 布尔差集 0.000', '与 A 布尔差集 0.000', '与 A 布尔差集 0.000', '与 A 布尔差集 0.000'],
-    ['主板兼容', 'Super Mini（Pro Mini 换底）', 'Pro Mini 直装 / Super Mini 加补片', '同左', '同左', 'Pro Mini 直装（舱内）/ 补片兼容'],
-    ['散热风道', '左右侧壁 3 窗', '底座斜格栅进风→后壁竖槽排热', '侧翼 3 细竖槽 + 后壁槽 + 底散热', '后壁圆孔 + 底部板坑散热', '后壁竖槽 + 托盘底部散热'],
-    ['防倾倒最小角', '46.1°', '55.5°', '56.0°', '54.5°', '47.7°（28°）/ 43.5°（38°）'],
-    ['外包络 mm', '40 × 48 × 42', '54 × 54 × 51.5', '54 × 53 × 50.4', '56 × 49 × 48.5', '64.4（含旋钮）× 51 × 53.4'],
+    ['设计来源意象', '基础方盒', '小米家庭屏 Mini 圆润楔形', '制糖工厂硬糖 + 闪极暖白细槽', '中式留白装裱相框'],
+    ['屏幕后倾角', '0°（垂直）', '25°', '28°', '30°'],
+    ['与桌面夹角', '90°', '65°', '62°', '60°'],
+    ['屏幕中心离地', '22.0 mm', `${SPECS.R1_shanlan.z_wc.toFixed(1)} mm`, `${SPECS.R2_fangtang.z_wc.toFixed(1)} mm`, `${SPECS.R3_tingsong.z_wc.toFixed(1)} mm`],
+    ['近看 30cm 入射角*', '53.7°', '28.1°（降 48%）', '25.1°（降 53%）', '23.2°（降 57%）'],
+    ['正面外露合壳螺丝', '4 颗（⌀3.5 沉孔）', '0 颗', '0 颗', '0 颗'],
+    ['合壳 / 锁付方式', '6×M2×8（4 正面+2 底面）', '底面 4×M2×8 深井藏头', '同左（底面 4×M2×8 藏头）', '同左（底面 4×M2×8 藏头）'],
+    ['屏幕固定方式', '锁在前面板背面', '侧导槽 + 底座底槽限位', '侧导槽 + 底座底槽限位', '侧导槽 + 底座底槽限位'],
+    ['屏幕安装孔位', '基准（实测）', '与 A 布尔差集 0.000', '与 A 布尔差集 0.000', '与 A 布尔差集 0.000'],
+    ['主板兼容', 'Super Mini（Pro Mini 换底）', 'Super Mini 紧配直装（22.8 坑）', '同左', '同左'],
+    ['散热风道', '左右侧壁 3 窗', '底座斜格栅进风→后壁竖槽排热', '侧翼 3 细竖槽 + 后壁槽 + 底散热', '后壁圆孔 + 底部板坑散热'],
+    ['防倾倒最小角', `${VERIFY_SUMMARY.baseline_A.tip_min_deg}°`, stabOf('R1_shanlan'), stabOf('R2_fangtang'), stabOf('R3_tingsong')],
+    ['外包络 mm', '40 × 48 × 42', mOf('R1_shanlan').overall_bbox_mm.join(' × '), mOf('R2_fangtang').overall_bbox_mm.join(' × '), mOf('R3_tingsong').overall_bbox_mm.join(' × ')],
+    ['Bambu 整盘实切（PLA / 模型时长）', A_SLICE ? `${A_SLICE.grams_main}g / ${A_SLICE.model_printing_time}` : '—', sliceOf('R1_shanlan'), sliceOf('R2_fangtang'), sliceOf('R3_tingsong')],
   ];
   let html = `<thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>`;
   for (const r of rowDefs) {
@@ -1488,9 +1374,44 @@ function buildDownloadCards() {
       const sub = ps ? `${ps.qty_per_set > 1 ? '×' + ps.qty_per_set + ' ' : ''}${ps.grams_main}g/件 · ${ps.model_printing_time}` : fn;
       return `<a class="dl-link" href="./stl/${sp.dirName}/${fn}" download><span>${label}<br><small style="color:var(--muted);font-size:11px">${sub}</small></span><code>${fn}</code></a>`;
     }).join('');
-    card.innerHTML = `<h3>${sp.code} ${sp.name} · 预研 STL</h3><p>已摆好贴床打印姿态；屏幕内托板四款界面一致。${key === 'R4_weicang' ? '<br><b>knob.stl 请打印 2 个</b>；另需 M3×16 外六角螺丝×2 + M3 螺母×2。' : ''}</p><div class="dl-links">${links}<a class="dl-link" href="./stl/shared/supermini_spacer_1p4mm.stl" download><span>Super Mini 1.4mm 补片（共用）</span><code>spacer</code></a></div>`;
+    card.innerHTML = `<h3>${sp.code} ${sp.name} · 预研 STL</h3><p>已摆好贴床打印姿态；Super Mini（22.6 板身）紧配坑直装，无需补片。</p><div class="dl-links">${links}</div>`;
     grid.appendChild(card);
   }
+}
+
+function build3mfDownloadCards() {
+  const grid = $('#dl3mfGrid');
+  if (!grid) return;
+  // 数据全部来自 model-data.js 的 MC_3MF（由 multicolor_3mf_report.json 同步生成），避免手抄克数过期
+  const metaMap = {
+    R1_shanlan: { title: 'R1 山岚 · 米家暖白' },
+    R2_fangtang: { title: 'R2 方糖 · 硬糖橄榄' },
+    R3_tingsong: { title: 'R3 听松 · 宣纸白瓷' },
+  };
+  const cards = [];
+  for (const [key, m] of Object.entries(MC_3MF || {})) {
+    const cols = m.slots.map(s => s.hex);
+    const fmtM = (min) => `${Math.round(min)}min`;
+    cards.push({
+      file: m.plates.file, title: `${metaMap[key] ? metaMap[key].title : m.title_cn} · 按色分盘版（推荐）`,
+      mode: `${m.plates.plate_count} 盘单色 · ${m.slots.length} 耗材槽`, cols,
+      info: `0 换料 · 0 冲刷废料 · 净料 ${m.plates.summary.total_model_grams}g · 总估时约 ${fmtM(m.plates.summary.sum_total_estimated_min)}`,
+    });
+    cards.push({
+      file: m.single_plate.file, title: `${metaMap[key] ? metaMap[key].title : m.title_cn} · 同盘多色版`,
+      mode: `1 盘多色 · ${m.slots.length} 耗材槽`, cols,
+      info: `${m.single_plate.summary.total_filament_changes} 次换料 · 含冲刷总料 ${m.single_plate.summary.total_incl_flush_grams}g · 总估时约 ${fmtM(m.single_plate.summary.sum_total_estimated_min)}`,
+    });
+  }
+  grid.innerHTML = cards.map((c, i) => {
+    const dots = c.cols.map(h => `<i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${h};border:1px solid rgba(0,0,0,.15);margin-right:4px;"></i>`).join('');
+    const rec = c.title.includes('推荐');
+    return `<div class="dl-card" style="${rec ? 'border-color:#6E7B5B;' : ''}">
+      <h3 style="font-size:14px;">${c.title}</h3>
+      <p>${c.mode}　${dots}<br>${c.info}<br><small style="color:var(--muted)">Bambu CLI 切片验证：0 警告 · 0 支撑 · 仅预研未试打</small></p>
+      <div class="dl-links"><a class="dl-link" href="./3mf/${c.file}" download><span>下载分色 3MF 工程</span><code>3MF</code></a></div>
+    </div>`;
+  }).join('');
 }
 
 function buildVerifyTable() {
@@ -1648,6 +1569,7 @@ window.ErgoAPI = {
     state.bgOverride = opts.bg || null;
     state.transparentBg = !!opts.transparentBg;
     state.onlyPart = opts.onlyPart || null;
+    state.onlyParts = Array.isArray(opts.onlyParts) ? opts.onlyParts : null;
     state.printBedKey = opts.printBed || null;
     if (opts.eyeL !== undefined) state.eyeL = Number(opts.eyeL);
     if (opts.eyeH !== undefined) state.eyeH = Number(opts.eyeH);
@@ -1722,6 +1644,7 @@ window.ErgoAPI = {
 async function main() {
   buildCompareTable();
   buildRefCards();
+  build3mfDownloadCards();
   buildDownloadCards();
   buildVerifyTable();
   bindEvents();

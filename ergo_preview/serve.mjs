@@ -25,6 +25,7 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.stl': 'model/stl',
+  '.3mf': 'application/vnd.ms-package.3dmanufacturing',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',

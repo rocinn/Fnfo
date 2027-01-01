@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""导出人体工学斜屏预研（R1~R4）全部 STL 与校验用装配态 STL（仅预研，不写正式 case/variants）。
+"""导出人体工学斜屏预研（R1~R3）全部 STL 与校验用装配态 STL（仅预研，不写正式 case/variants）。
 
 用法：
     python ergo_preview/concept/build_ergo.py
@@ -42,12 +42,6 @@ VARIANTS = {
         "world_parts": ["base", "shell", "plate", "seal"],
         "extra": [],
     },
-    "R4_weicang": {
-        "scad": "r4_weicang.scad",
-        "print_parts": ["base", "body", "plate", "knob"],
-        "world_parts": ["base", "body", "plate", "knob_r", "knob_l"],
-        "extra": ["angle_sweep"],
-    },
 }
 
 
@@ -80,14 +74,9 @@ def main() -> int:
             jobs.append((scad, STL_ROOT / key / f"{pp}.stl", {"part": pp}, f"{key}:{pp}"))
         wdir = WORK_WORLD / key
         for wp in spec["world_parts"]:
-            part_expr = f"{wp}_world" if key != "R4_weicang" or wp != "base" else "base_world"
+            part_expr = f"{wp}_world"
             jobs.append((scad, wdir / f"{wp}_world.stl", {"part": part_expr}, f"{key}:world:{wp}"))
         jobs.append((scad, wdir / "plate_local.stl", {"part": "plate_local"}, f"{key}:plate_local"))
-        if key == "R4_weicang":
-            # 额外导出 18°~38° 行程检查姿态下的 body/plate 世界坐标网格
-            for ang in [18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38]:
-                jobs.append((scad, WORK_WORLD / key / f"body_a{ang}.stl",
-                             {"part": "body_at_angle", "angle_view": ang}, f"R4:body@{ang}"))
 
     print(f"共 {len(jobs)} 个 OpenSCAD 导出任务，8 核并发 6 线程...")
     t0 = time.time()

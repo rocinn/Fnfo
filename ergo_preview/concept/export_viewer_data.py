@@ -2,7 +2,7 @@
 """生成 3D 预览工作台数据 model-data.js 与同源像素仿真 screen-sim.js。
 
 - screen-sim.js 由 esbuild 从 app/src/lib/tftSim.ts 打包（与官网/固件同源 U8g2 字库像素绘制）
-- model-data.js 导出 SPECS（含全部 4×4 行主序矩阵、配色方案、参考来源）、A 对照模型矩阵、VERIFY 摘要
+- model-data.js 导出 SPECS（含全部 4×4 行主序矩阵、配色方案、参考来源）、A 对照模型矩阵、VERIFY 摘要（R1~R3 三款预研）
 """
 from __future__ import annotations
 
@@ -60,29 +60,21 @@ SCHEMES = {
         {"name": "原木暖沙", "note": "浅原木暖沙色相框 + 胡桃咖底座，适合木质桌面与书房",
          "base": "#5B483B", "shell": "#DCC5A4", "plate": "#2C251F", "seal": "#B0281D", "accent": "#E8A33D", "uiType": "card"},
     ],
-    "R4_weicang": [
-        {"name": "暖白钛灰舱", "note": "暖白主机舱 + 钛灰底座与旋钮，像一台微缩桌面仪器",
-         "base": "#7B828C", "body": "#F2F0EA", "shell": "#F2F0EA", "plate": "#202328", "knob": "#D8D2C4", "accent": "#4F8CFF", "uiType": "dash"},
-        {"name": "奶油甜橙钮", "note": "奶油白舱体配暖沙底座与甜橙小手拧钮，复古又俏皮",
-         "base": "#C9B79B", "body": "#F4EFE4", "shell": "#F4EFE4", "plate": "#26282E", "knob": "#E8893A", "accent": "#FF9F2E", "uiType": "card"},
-        {"name": "石墨专业灰", "note": "深灰舱体与炭黑底座配银灰旋钮，配深色桌搭设备最协调",
-         "base": "#2E3238", "body": "#4A505A", "shell": "#4A505A", "plate": "#17191D", "knob": "#AEB6C2", "accent": "#37C8EC", "uiType": "dash"},
-    ],
 }
 
 NOTES = {
     "R1_shanlan": {
         "subtitle": "米家风圆润楔形 · 大面板内嵌",
         "refs": "小米智能家庭屏 Mini",
-        "summary": "把 40×45×42 的竖直方盒子改成后倾 25° 的圆润楔形：白壳里嵌一整块深色圆角面板，屏幕像从黑玻璃里浮出来。底座前唇藏 7 道斜格栅进风，后壁 5 条竖槽排热。",
+        "summary": "把 40×45×42 的竖直方盒子改成后倾 25° 的圆润楔形：白壳里嵌一整块深色圆角面板，屏幕像从黑玻璃里浮出来。底座前唇改为 7 道竖直浅装饰槽（深 1.2mm），主板散热走底部散热孔与后壁竖槽。",
         "features": [
             "25° 后倾（与桌面 65°），屏心离地约 30.1mm（现款 A 为 22mm）",
             "正面 0 螺丝：取消 A 前面板 4 颗 ⌀3.5 大沉孔，底部 4×M2×8 深井藏头锁付",
             "屏托板正面直接作为深色大面板，前唇与导槽压住边缘，无双重框线",
-            "底座前唇斜格栅进风 → 腔内上升 → 后壁竖槽排热，前进后出自然对流",
-            "侧壁无散热孔，外观干净；顶面微向后下倾的小斜面（65° 自立面）",
+            "前唇 7 道竖直浅装饰槽（深 1.2mm 盲槽纯造型）；板坑底透气窗中间留 1 根居中筋（2.5mm）左右两格通孔；后壁 Type-C 开口贴底下移（底 Z=2.0 低于坑底）",
+            "Super Mini 实测板身 22.6mm 紧配坑（长 22.8 宽 18.4）直装稍卡紧免补片；后壁 Type-C 小圆角口 10.8×4.8 贴底下移（底 Z=2.0 低于坑底，走廊仅 2.5mm）",
         ],
-        "print_note": "三件主体 + 屏幕内托板（四款通用同一屏幕孔位界面）。全部平底/背面贴床免支撑；框体导槽顶为 25° 缓角，内槽无需支撑。",
+        "print_note": "三件主体 + 屏幕内托板（三款通用同一屏幕孔位界面）。全部平底/背面贴床免支撑；框体导槽顶为缓角，内槽无需支撑。",
     },
     "R2_fangtang": {
         "subtitle": "制糖工厂×闪极暖白 · 硬糖复古",
@@ -102,26 +94,13 @@ NOTES = {
         "refs": "中式宽框装裱留白 · 宋瓷天青 · 猫王式温润圆角",
         "summary": "把 0.96 寸小屏当作一枚微缩画芯，用 R11 大圆角宽边画框裱起来：外框再套一圈内凹装裱卡纸台阶（mat step），27.6×16.6 小视窗藏在内层，下巴右下一枚细方章底款，立在鹅卵石托盘上。",
         "features": [
-            "30° 后倾（与桌面 60°），四款固定角里最斜，适合放在键盘前沿最近距离读屏",
+            "30° 后倾（与桌面 60°），三款固定角里最斜，适合放在键盘前沿最近距离读屏",
             "三层框景：R11 大圆角外框 → 0.7mm 深内凹装裱卡纸圈 → 小画芯视窗，正面 0 字标 0 螺丝",
             "下巴右下一枚可换色朱砂方印 seal.stl（0.8mm 平片嵌入齐平）；不打嵌件时壳面自留 4.2mm 小方框暗款，一样雅致",
             "鹅卵石托盘底座（R12）带底面脚垫槽，重心低；后壁 5 个 ⌀2.2 圆孔隐蔽散热",
             "视窗比内屏窗口略大一圈，形成细内影缝，有效像素 0 遮挡",
         ],
         "print_note": "base / shell / plate 三件主体（屏幕界面与 A 同源）+ 可选 seal.stl 方印平片。全部免支撑；单色玩家只打三件主体即带小方框暗款。",
-    },
-    "R4_weicang": {
-        "subtitle": "双旋钮阻尼轴 · 远近都正对眼",
-        "refs": "桌面中控屏俯仰结构 · 复古收音机对称侧旋钮意象",
-        "summary": "固定倾角只能照顾一个距离，R4 直接把仰角做成可手调的：屏幕与 ESP32 都装在斜面主机舱里绕后下横轴转动，18°–38° 之间单手拧侧面小手拧钮即可调阻尼。",
-        "features": [
-            "18°–38° 无极俯仰：近放键盘前拧到 34°–38°，放显示器旁拧到 20°–24°，随时让屏幕法线正对视线",
-            "ESP32 主板与屏幕同舱转动：内部 8 根杜邦线两端相对位置永远不变、不弯折疲劳，只有外部 USB-C 线微弯",
-            "左右对称手拧旋钮 knob.stl（只需打 2 个同款件）：内六角卡槽卡住 M3 外六角螺丝头，单手拧旋钮即调松紧，无需扳手",
-            "阻尼来自机身侧墩端面与底座立耳端面的面摩擦；旋钮与底座耳留 0.3mm 间隙不磨底座",
-            "底座薄底盘 2.6mm 避让 18° 下摆回转区，底面带 35×20 配重凹槽（可放硬币/螺母增稳）",
-        ],
-        "print_note": "打印 base×1、body×1、plate×1、knob×2（共 5 件打印件，knob 同一 STL 打两次）。五金另需 M3×16 外六角头螺丝×2 + M3 六角螺母×2（约几毛钱）。STL 按 28° 名义角导出。",
     },
 }
 
@@ -131,7 +110,7 @@ REFERENCES = [
         "brand": "小米（北京）",
         "tags": ["圆润楔形", "暖白磨砂", "大黑面板", "下巴斜格栅"],
         "what": "全新的楔形设计配合白色机身、小巧百搭；通体白色磨砂机身 + 正面大圆角黑色面板，屏幕斜靠后便于桌面近看；底部硅胶脚垫与前下沿斜格栅开孔，USB-C 供电。",
-        "use": "R1「山岚」直接取楔形后倾比例、白框内嵌大黑面板与底座前唇斜格栅风道意象；R3/R4 的圆角边框与温润外壳也参考了这一克制语言。",
+        "use": "R1「山岚」取楔形后倾比例、白框内嵌大黑面板与底座前唇竖直细线的秩序意象（经评审前唇改为 1.2mm 浅竖槽纯装饰，不做无实际风道的假格栅）；R3 的圆角边框与温润外壳也参考了这一克制语言。",
         "links": [
             ("小米有品商品页", "https://www.xiaomiyoupin.com/detail?gid=171034"),
             ("IT之家发布（尺寸 113×78×54 / 楔形描述见报道）", "https://www.ithome.com/0/807/956.htm"),
@@ -141,9 +120,9 @@ REFERENCES = [
     {
         "title": "制糖工厂 CANDYSIGN 硬糖系列",
         "brand": "制糖工厂（广州爱范儿旗下）",
-        "tags": ["博朗秩序", "橄榄绿+米白", "一颗红点", "可变倾角"],
+        "tags": ["博朗秩序", "橄榄绿+米白", "一颗红点", "倾角优先级"],
         "what": "硬糖 35W 采用博朗设计风格、橄榄绿+米白配色、圆形点状/线条元素与一颗红呼吸灯；品牌主张「LESS, BUT BETTER」，支架配件强调「可变倾角，让设备与视线保持恰到好处的距离」，WatChic 手表座采用 80° 倾角与复古白配色。",
-        "use": "R2「方糖」取米白+橄榄绿+朱红点配色关系、独立圆角框圈与下巴细线/圆点的克制构成；R4 的可调倾角理念呼应其「让设备与视线保持恰当距离」。",
+        "use": "R2「方糖」取米白+橄榄绿+朱红点配色关系、独立圆角框圈与下巴细线/圆点的克制构成；倾角优先级呼应其「让设备与视线保持恰当距离」，R2 固定 28° 是近中距甜点。",
         "links": [
             ("制糖工厂官网（博朗设计/可变倾角）", "https://thecandysign.com/"),
             ("硬糖 35W 拆解外观（EDN：橄榄绿+米白+红点）", "https://www.ednchina.com/technews/18130.html"),
@@ -179,13 +158,37 @@ REFERENCES = [
         "brand": "国内创客开源社区",
         "tags": ["分件免支撑", "标准螺丝", "大圆角防割手", "可维护拆装"],
         "what": "立创开源社区大量 ESP32 桌面摆件/小电视/Dock 项目采用分件打印、标准 M2/M2.5 自攻或螺母铜柱、大圆角防割手、接口避位与天线净空等结构经验。",
-        "use": "共同结构平台坚持「分件大平面贴床免支撑、屏幕孔位沿用实测件、底部藏螺丝易拆维护、Type-C 走线拱顶免桥接塌陷」。",
+        "use": "共同结构平台坚持「分件大平面贴床免支撑、屏幕孔位沿用实测件、底部藏螺丝易拆维护、Super Mini 紧配坑直装、Type-C 圆角小孔短后壁免支撑」。",
         "links": [
             ("立创开源广场", "https://oshwhub.com/explore"),
             ("HachimoDock（热熔螺母与分件打印参考）", "https://oshwhub.com/eda_gqvzlprk/project_cnbmkbjc"),
         ],
     },
 ]
+
+
+def _load_mc_3mf():
+    """读取分色 3MF 验证报告并整理成网页下载卡直接可用的结构（确保卡片数字与交付文件同步）。"""
+    p = OUT_DIR / "3mf" / "multicolor_3mf_report.json"
+    if not p.exists():
+        return {}
+    j = json.loads(p.read_text(encoding="utf-8"))
+    out = {}
+    for k, v in j.get("schemes", {}).items():
+        out[k] = {
+            "title_cn": v["title_cn"],
+            "slots": v["plates"]["slots"],
+            "plates": {
+                "file": v["plates"]["file"],
+                "plate_count": v["plates"]["plate_count"],
+                "summary": v["plates"]["summary"],
+            },
+            "single_plate": {
+                "file": v["single_plate"]["file"],
+                "summary": v["single_plate"]["summary"],
+            },
+        }
+    return out
 
 
 def build_screen_sim() -> None:
@@ -233,19 +236,13 @@ def main() -> int:
         item["printMats"] = {k: round_mat(v) for k, v in sp["print_mats"].items()}
         item["platePlaceMat"] = round_mat(mat_place_panel(sp["alpha"], sp["y_wc"], sp["z_wc"]))
         item["plateLocalFromPrint"] = round_mat(plate_local_from_print())
-        # 主板 PCB 模型矩阵：放在 print_mats 对应的承载件局部系（base 或 body）
+        # 主板 PCB 模型矩阵：放在底座板坑（base）局部系
         pfz, pcy = sp["pfz"], sp["pcb_cy"]
-        carrier_key = "body" if key == "R4_weicang" else "base"
+        carrier_key = "base"
         carrier_mat = np.array(sp["print_mats"][carrier_key])
         pcb_world = mat_T(0, pcy, pfz)
         item["pcbCarrier"] = carrier_key
         item["pcbMatInCarrier"] = round_mat(np.linalg.inv(carrier_mat) @ pcb_world)
-        if key == "R4_weicang":
-            yh, zh = sp["hinge"]["y"], sp["hinge"]["z"]
-            # partGroup 在 hingeGroup 内（hingeGroup 局部坐标 = 世界坐标 - 铰链轴平移）
-            item["hingeChildMats"] = {
-                k: round_mat(mat_T(0, -yh, -zh) @ np.array(v)) for k, v in sp["print_mats"].items()
-            }
         item["schemes"] = SCHEMES[key]
         item["notes"] = NOTES[key]
         item["verify"] = vreport["variants"][key]
@@ -270,15 +267,17 @@ def main() -> int:
 
     payload = {
         "SPECS": out_specs,
-        "SPECS_ORDER": ["R1_shanlan", "R2_fangtang", "R3_tingsong", "R4_weicang"],
+        "SPECS_ORDER": ["R1_shanlan", "R2_fangtang", "R3_tingsong"],
         "A_MATS": a_mats,
         "A_FILES": {
             "base": "./stl/baseline_A/esp32c3_base.stl",
             "cover": "./stl/baseline_A/esp32c3_cover.stl",
             "shim": "./stl/baseline_A/display_shim.stl",
         },
+        "A_SLICE": (sreport.get("variants", {}).get("baseline_A") if sreport else None),
         "REFERENCES": REFERENCES,
         "SHARED_SLICE": (sreport.get("shared", {}).get("supermini_spacer_1p4mm") if sreport else None),
+        "MC_3MF": _load_mc_3mf(),
         "VERIFY_SUMMARY": {
             "pass": vreport["pass"], "check_count": vreport["check_count"],
             "baseline_A": vreport["baseline_A"],

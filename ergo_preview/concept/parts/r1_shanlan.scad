@@ -1,11 +1,11 @@
 // R1「山岚」圆润楔形 — 人体工学斜屏外壳预研（仅预研，未实物试打）
-// 设计参考：小米智能家庭屏 Mini（楔形后倾 + 暖白哑光 + 圆角黑视窗 + 下巴斜格栅风道意象）
+// 设计参考：小米智能家庭屏 Mini（楔形后倾 + 暖白哑光 + 圆角黑视窗意象）
 // 结构创新（相对 A~F）：
 //   - 屏幕后倾 25°（与桌面 65°），屏幕中心抬高至约 30mm（现款 22mm），近看不再低头俯视垂直屏
 //   - 正面 0 外露螺丝：取消 A 前面板 4 颗 ⌀3.5 沉孔，改由底座底面 4 颗 M2×8 自攻藏头深井锁付
 //   - 屏幕内托板 100% 继承 A 屏幕孔位/背坑/右台阶，靠左右斜向导槽 + 底座底部定位槽固定
-//   - ESP32-C3 Pro Mini 18×24 板坑直装；Super Mini 加 1.4mm 补片；Type-C 后部 45° 拱顶隐藏出线
-//   - 底座前唇斜格栅进气 + 后壁竖槽排热，形成前进后出自然对流风道
+//   - ESP32-C3 Super Mini 18×22.6 实测板身紧配直装（坑 18.4×22.8 免补片）；Type-C 后部 10.8×4.8 圆角小孔短悬桥出线
+//   - 前唇 7 道竖直浅装饰槽（深 1.2mm 纯造型）；散热走底部板坑通孔进风 + 后壁竖槽排热（底进后出）
 
 include <ergo_common.scad>
 
@@ -32,10 +32,11 @@ win_cy_pos = 21.0;     // 可见面板 Y 区间 [2.4, 39.6]，屏窗 py=22 略�
 win_r = 3.2;
 win_ch = 0.5;
 
-W_base = 54.0;
-Y_rear_base = -27.0;
-D_base = 54.0;         // Y ∈ [-27, +27]
-r_base = 9.0;
+W_base = 53.0;
+Y_rear_base = -25.7;
+D_base = 48.717;       // Y ∈ [-25.7, +23.017]：前沿/左右裙边仍 1.5mm；为缩短 Type-C 悬桥后沿内收 0.8mm（后裙边 0.7mm）
+r_base = 7.5;          // 后角半径 R7.5 平滑顺延
+r_base_front = 3.8;    // 前角按上盖前角曲率顺延（~2.3 + 1.5）
 
 boss_x = 23.0;
 boss_yr = -15.0;
@@ -44,21 +45,20 @@ boss_yf = 14.0;
 // ---- 底座 ----
 module r1_base_world() {
     difference() {
-        plinth_blank(W_base, Y_rear_base, D_base, H_b, r_base, ch = 0.5);
+        plinth_blank(W_base, Y_rear_base, D_base, H_b, r_base, ch = 0.5, r_front = r_base_front);
         base_common_cut(W_base, Y_rear_base, D_base, H_b, boss_x, boss_yr, boss_yf, "R1");
         plate_socket_cut(alpha, Y_wc, Z_wc);
 
-        // 前唇 7 道斜向细格栅进气槽（斜 20°，宽 1.5 × 长 5.0，顶部低于壳底 1.2mm，不破坏合壳贴面）
-        // 槽沿 Y 从内侧腔体下层贯通到前壁外表面
+        // 前唇 7 道竖直浅装饰槽：改纯竖直（去 20° 斜置），浅切 1.2mm 盲槽（原斜坑深约 7.5mm 且不通腔体无散热效果）
+        // 槽宽 1.5mm、总高约 4.7mm、中心 Z=5.0；只切前唇表皮 1.2mm，不碰屏板定位槽与内腔
         for (x = [-10.8, -7.2, -3.6, 0, 3.6, 7.2, 10.8])
             translate([x, Y_rear_base + D_base + 0.5, 5.0])
-                rotate([0, 20, 0])          // 正视 X-Z 平面内斜 20°
-                    rotate([90, 0, 0])      // 局部 y -> 世界 Z，挤出沿 -Y 向腔内
-                        linear_extrude(8.0)
-                            hull() {
-                                translate([0, -1.8, 0]) circle(r = 0.75, $fn = 24);
-                                translate([0, 1.8, 0]) circle(r = 0.75, $fn = 24);
-                            }
+                rotate([90, 0, 0])      // (u,v,w)->(u,-w,v)：局部 v 沿世界 +Z 竖直，w 沿 -Y 切入前壁
+                    linear_extrude(1.2 + 0.5)
+                        hull() {
+                            translate([0, -1.6]) circle(r = 0.75, $fn = 24);
+                            translate([0,  1.6]) circle(r = 0.75, $fn = 24);
+                        }
     }
 }
 
@@ -75,7 +75,8 @@ module r1_shell_world() {
             side_wall_in_x = 1.6,
             boss_x = boss_x, boss_yr = boss_yr, boss_yf = boss_yf,
             pilot_depth = 9.5,
-            rear_vents = true
+            rear_vents = true,
+            inner_sign_mark = "R1"
         );
         // 正面视窗上方一道极细阴影腰线（0.5mm 深 × 1.0mm 宽，微浮雕阴影，不加字不加标）
         // 保持克制：R1 正脸仅保留纯净圆角视窗，此处不额外开槽。

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fnfo 人体工学斜屏外壳预研（R1~R4）几何、装配、运动行程与人体工学自检。
+"""Fnfo 人体工学斜屏外壳预研（R1~R3）几何、装配、运动行程与人体工学自检。
 
 依赖：numpy + manifold3d（网格精确布尔/流形库）。
   - 若本机全局已装 manifold3d 直接 import；否则尝试仓库工作区 `working_files/pydeps`；
@@ -11,11 +11,13 @@
   2. print STL 经 design_spec.print_mats 变换后与装配态 world STL 包围盒一致（证明预览摆放=实物）
   3. 屏幕安装区与 A 原版 display_shim.stl 在功能包围盒内正/反布尔差集体积均为 0（1:1 同源证明）
   4. 装配态所有零件两两精确布尔交集体积 < 0.05 mm³
-  5. 视光通道 / 屏幕 PCB 背区 / 排针+杜邦弯线区 / ESP32 PCB / 排针座 / USB-C 插头包络零干涉
-  6. R1~R3 外壳（及 R2 框圈/圆点）沿导槽方向滑入全行程抽样零碰撞；R4 18°~38° 每 2° 全件扫掠零碰撞
+  5. 视光通道 / 屏幕 PCB 背区 / 排针+杜邦弯线区 / Super Mini PCB(18×22.6) / 排针座 / Type-C 凸尾(23.5) / 实测插头(8.8×2.9)与护套包络零干涉
+  5b. 板坑净长射线实测 22.800±0.05mm（X=±7.5 肩墙处）与后壁走廊纵深 3.200±0.05mm
+  6. R1~R3 外壳（及 R2 框圈/横条/圆点、R3 方印）沿导槽方向滑入全行程抽样零碰撞
   7. 螺丝柱壁厚 BVH 射线实测（外周最小实体韧带 ≥0.8mm，轴心为空孔）
   8. 有效显示区 23.6×12.6 网格射线测试：正视 100% 无遮挡、±20° 斜视角无遮挡，报告最大零遮挡视角
   9. 重心、估算质量与防倾倒角（与现款 A 对比）、坐姿 430mm 眼高视线入射角对比表
+  10. 底座内部（内顶面平台）与斜壳盖子内部（后壁内侧面）型号+作者内刻凹槽存在、刻深下方衬底未刻穿
 
 结果写入 working_files/ergo_check/verify_report.json；全部通过退出码 0。
 """
@@ -47,7 +49,7 @@ except ImportError:
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from design_spec import (  # noqa: E402
     WIN_CY, PLATE_T, build_variants_spec, cosd, sind,
-    mat_place_panel, mat_T, mat_Rx, hinge_rot_matrix,
+    mat_place_panel, mat_T, mat_Rx,
 )
 
 STL_ROOT = REPO / "ergo_preview" / "stl"
@@ -263,19 +265,87 @@ def main() -> int:
         alpha, y_wc, z_wc = sp["alpha"], sp["y_wc"], sp["z_wc"]
         pfz, pcy = sp["pfz"], sp["pcb_cy"]
         y_rear_outer = sp["Y_rear_base"]
+        y_pk_lo = sp["y_pk_lo"]  # 板坑后端内壁 Y（ESP 板坑平面位置不动；后壁走廊已缩短为 2.5mm）
         pp = mat_place_panel(alpha, y_wc, z_wc)
         kos = {
             "win_tunnel": box_m((32.45 - 7.55, 13.6, 3.2), (7.55, WIN_CY - 6.8, 0.05), pp),
             "screen_pcb_back": box_m((30.8, 23.4, 2.2), (6.6, WIN_CY - 11.3, 3.35), pp),
             "header_bend": box_m((19.6, 6.5, 10.5), (12.2, WIN_CY + 7.2, 3.35), pp),
-            "pcb_board": box_m((18.0, 24.0, 1.55), (-9.0, pcy - 12.0, pfz + 0.05)),
-            "pcb_headers": box_m((17.6, 23.0, 8.85), (-8.8, pcy - 11.5, pfz + 1.65)),
-            "typec_plug": box_m((8.4, (pcy - 11.4) - (y_rear_outer - 3.0), 2.8), (-4.2, y_rear_outer - 3.0, pfz + 1.8)),
+            # Super Mini 实测板身 18×22.6 与排针包络（坑 18.4×22.8 内单边 0.2mm 间隙）
+            "pcb_board": box_m((18.0, 22.6, 1.55), (-9.0, pcy - 11.3, pfz + 0.05)),
+            "pcb_headers": box_m((17.6, 19.8, 8.85), (-8.8, pcy - 9.9, pfz + 1.65)),
+            # Super Mini 连 Type-C 凸尾（贴底布局，Z 2.5~5.9）伸入后壁让位孔不顶壁
+            "board_typec_tail": box_m((9.2, 1.35, 3.4), (-4.6, y_pk_lo - 1.25, 2.5)),
+            # 实测插头金属截面 8.8×2.9 对齐贴底下移后开口中心 Z=4.4（Z 2.95~5.85）直插全程无干涉
+            "typec_plug": box_m((8.8, (y_pk_lo - 0.6) - (y_rear_outer - 3.0), 2.9), (-4.4, y_rear_outer - 3.0, 4.4 - 1.45)),
+            # 插头前端薄护套包络 9.8×3.8（中心 Z=4.4 -> Z 2.5~6.3）无干涉
+            "typec_plug_head": box_m((9.8, (y_pk_lo - 0.4) - (y_rear_outer - 3.0), 3.8), (-4.9, y_rear_outer - 3.0, 4.4 - 1.9)),
         }
-        shell_like = ["base", "body" if key == "R4_weicang" else "shell"]
+        # 板坑实测净长（避开中央 Type-C 口，在 X=±7.5 肩墙处沿 -Y 打射线量板坑前后内壁间距）
+        y_front_b = sp["Y_rear_base"] + sp["D_base"]
+        trb_k = wt["base"]
+        e1k = trb_k[:, 1] - trb_k[:, 0]
+        e2k = trb_k[:, 2] - trb_k[:, 0]
+
+        def ray_y_ts(x0, z0):
+            o = np.array([x0, y_front_b + 2.0, z0])
+            d = np.array([0.0, -1.0, 0.0])
+            pv = np.cross(d, e2k)
+            det = np.einsum("ij,ij->i", e1k, pv)
+            m = np.abs(det) > 1e-10
+            inv = np.where(m, 1.0 / np.where(m, det, 1.0), 0.0)
+            tv = o - trb_k[:, 0]
+            u = np.einsum("ij,ij->i", tv, pv) * inv
+            qv = np.cross(tv, e1k)
+            v = (d * qv).sum(1) * inv
+            t = (e2k * qv).sum(1) * inv
+            hit = m & (t > 1e-4) & (u >= -1e-7) & (v >= -1e-7) & (u + v <= 1 + 1e-7)
+            ts = np.sort(t[hit])
+            keep = []
+            for x in ts:
+                if not keep or x - keep[-1] > 1e-4:
+                    keep.append(float(x))
+            return [y_front_b + 2.0 - t for t in keep]  # 转回世界 Y 降序序列
+
+        for sx in (7.5, -7.5):
+            ys = ray_y_ts(sx, pfz + 1.2)
+            # 预期前外壁(Y_front_b) -> 板坑前内壁 -> 板坑后内壁 -> 底座后外壁(Y_rear_base)
+            assert len(ys) >= 4, f"{key} X={sx} 处板坑 Y 射线交点不足 {ys}"
+            pk_len_meas = ys[1] - ys[2]
+            rear_wall_meas = ys[2] - ys[3]
+            vres["metrics"][f"pocket_len_at_x{sx}"] = fmt(pk_len_meas, 3)
+            vres["metrics"][f"rear_corridor_at_x{sx}"] = fmt(rear_wall_meas, 3)
+            check(abs(pk_len_meas - 22.8) < 0.05, f"{key} X={sx} 板坑净长实测 {pk_len_meas:.3f} 非 22.8mm")
+            check(abs(rear_wall_meas - 2.5) < 0.05, f"{key} X={sx} 后壁走廊纵深 {rear_wall_meas:.3f} 非 2.5mm")
+
+        # Type-C 开口底边低于坑底的探针实证：Z 2.15~2.50 处横贯走廊探针盒零干涉（证明底边 ≤2.0 低于坑底 2.4 且无坎）
+        y_mid_c = (y_rear_outer + y_pk_lo) / 2
+        low_band_box = box_m((2.0, (y_pk_lo - y_rear_outer) + 0.2, 0.35), (-1.0, y_rear_outer - 0.1, 2.15))
+        low_band_inter = inter_vol(low_band_box, wm["base"])
+        inner_corr_l = (y_pk_lo - y_rear_outer) - 0.3
+        floor_below_inter = inter_vol(box_m((2.0, inner_corr_l, 1.3), (-1.0, y_rear_outer + 0.15, 0.55)), wm["base"])
+        vres["metrics"]["typec_opening_bottom_z"] = 2.0
+        check(low_band_inter < 1e-3, f"{key} Type-C 开口底边未低于坑底（Z2.15~2.5 有阻挡）vol={low_band_inter:.4f}")
+        check(floor_below_inter > 0.999 * (2.0 * inner_corr_l * 1.3),
+              f"{key} Type-C 开口下方底板被打穿 vol={floor_below_inter:.3f}")
+
+        # 裙边实测：左右与前三边仍为 1.50mm 等宽；后沿为缩短悬桥内收 0.8mm 后裙边 0.70mm（板坑不动前提下的必然几何）
+        bb_b_p = bbox_of_m(wm["base"])
+        bb_s_p = bbox_of_m(wm["shell"])
+        t_left = float(bb_s_p[0][0] - bb_b_p[0][0])
+        t_right = float(bb_b_p[1][0] - bb_s_p[1][0])
+        t_rear = float(bb_s_p[0][1] - bb_b_p[0][1])
+        t_front = float(bb_b_p[1][1] - bb_s_p[1][1])
+        skirt_vals = [t_left, t_right, t_rear, t_front]
+        vres["metrics"]["skirt_overhang_4sides_mm"] = [fmt(v, 3) for v in skirt_vals]
+        t_rear_exp = sp.get("skirt_t_rear", 0.7)
+        check(abs(t_left - 1.5) < 0.01 and abs(t_right - 1.5) < 0.01 and abs(t_front - 1.5) < 0.01 and abs(t_rear - t_rear_exp) < 0.01 and t_rear >= 0,
+              f"{key} 裙边宽度异常: {[round(v, 3) for v in skirt_vals]}")
+
+        shell_like = ["base", "shell"]
         ko_report = {}
         for kn, km in kos.items():
-            targets = wks if kn == "win_tunnel" else list(dict.fromkeys(shell_like + [k for k in wks if k.startswith("knob")]))
+            targets = wks if kn == "win_tunnel" else list(dict.fromkeys(shell_like))
             max_v = 0.0
             worst = ""
             for tk in targets:
@@ -288,89 +358,109 @@ def main() -> int:
             check(max_v < 0.05, f"{key} 包络 {kn} 干涉 {ko_report}")
         vres["checks"]["keepout_nonzero_details"] = ko_report
 
-        # 运动轨迹 / 行程扫掠
+        # 运动轨迹 / 行程扫掠（沿导槽滑入）
         motion_max = 0.0
-        if key != "R4_weicang":
-            u_up = np.array([0.0, -sind(alpha), cosd(alpha)])
-            for s in [3, 6, 10, 15, 22, 30, 42]:
-                t_vec = (u_up * s).tolist()
-                sh_t = wm["shell"].translate(t_vec)
-                motion_max = max(motion_max, inter_vol(sh_t, wm["plate"]), inter_vol(sh_t, wm["base"]))
-                if key in ("R2_fangtang", "R3_tingsong"):
-                    for ex in [k for k in ("ring", "bar", "dot", "seal") if k in wm]:
-                        motion_max = max(motion_max, inter_vol(wm[ex].translate(t_vec), wm["plate"]))
-        else:
-            base_m = wm["base"]
-            for ang in range(18, 39, 2):
-                Hm = hinge_rot_matrix(ang, sp["alpha0"], sp["hinge"]["y"], sp["hinge"]["z"])[:3, :]
-                bm_a = wm["body"].transform(Hm.tolist())
-                motion_max = max(motion_max, inter_vol(bm_a, base_m))
-                # 同时核验导出 body_a{ang}.stl 与解析变换一致
-                exp_m = load_m(WORLD_ROOT / key / f"body_a{ang}.stl")[0]
-                eb1, eb2 = bbox_of_m(bm_a), bbox_of_m(exp_m)
-                check(float(np.max(np.abs(eb1 - eb2))) < 0.05, f"R4 body@{ang} 解析变换与 SCAD 导出不一致")
-                for wk in ("plate", "knob_r", "knob_l"):
-                    motion_max = max(motion_max, inter_vol(wm[wk].transform(Hm.tolist()), base_m))
-                pcb_env = box_m((18.4, 24.4, 11.0), (-9.2, pcy - 12.2, pfz + 0.02))
-                motion_max = max(motion_max, inter_vol(pcb_env.transform(Hm.tolist()), base_m))
+        u_up = np.array([0.0, -sind(alpha), cosd(alpha)])
+        for s in [3, 6, 10, 15, 22, 30, 42]:
+            t_vec = (u_up * s).tolist()
+            sh_t = wm["shell"].translate(t_vec)
+            motion_max = max(motion_max, inter_vol(sh_t, wm["plate"]), inter_vol(sh_t, wm["base"]))
+            for ex in [k for k in ("ring", "bar", "dot", "seal") if k in wm]:
+                motion_max = max(motion_max, inter_vol(wm[ex].translate(t_vec), wm["plate"]))
         vres["metrics"]["motion_max_intersection_mm3"] = fmt(motion_max, 5)
         check(motion_max < 0.05, f"{key} 运动轨迹/行程存在碰撞 max={motion_max:.4f} mm³")
 
         # 螺丝柱侧壁韧带与孔顶盖厚（独立 numpy 射线实测；两个咬合深度高度采样）
-        body_key = "body" if key == "R4_weicang" else "shell"
-        if key != "R4_weicang":
-            lig_min = 999.0
-            cap_min = 999.0
-            trb = wt[body_key]
-            e1b = trb[:, 1] - trb[:, 0]
-            e2b = trb[:, 2] - trb[:, 0]
+        body_key = "shell"
+        lig_min = 999.0
+        cap_min = 999.0
+        trb = wt[body_key]
+        e1b = trb[:, 1] - trb[:, 0]
+        e2b = trb[:, 2] - trb[:, 0]
 
-            def ts_list(o, d):
-                pv = np.cross(d, e2b)
-                det = np.einsum("ij,ij->i", e1b, pv)
-                m = np.abs(det) > 1e-10
-                inv = np.where(m, 1.0 / np.where(m, det, 1.0), 0.0)
-                tv = o - trb[:, 0]
-                u = np.einsum("ij,ij->i", tv, pv) * inv
-                qv = np.cross(tv, e1b)
-                v = (d * qv).sum(1) * inv
-                t = (e2b * qv).sum(1) * inv
-                hit = m & (t > 1e-4) & (u >= -1e-7) & (v >= -1e-7) & (u + v <= 1 + 1e-7)
-                ts = np.sort(t[hit])
-                if len(ts) == 0:
-                    return []
-                keep = [float(ts[0])]
-                for x in ts[1:]:
-                    if x - keep[-1] > 1e-4:
-                        keep.append(float(x))
-                return keep
+        def ts_list(o, d):
+            pv = np.cross(d, e2b)
+            det = np.einsum("ij,ij->i", e1b, pv)
+            m = np.abs(det) > 1e-10
+            inv = np.where(m, 1.0 / np.where(m, det, 1.0), 0.0)
+            tv = o - trb[:, 0]
+            u = np.einsum("ij,ij->i", tv, pv) * inv
+            qv = np.cross(tv, e1b)
+            v = (d * qv).sum(1) * inv
+            t = (e2b * qv).sum(1) * inv
+            hit = m & (t > 1e-4) & (u >= -1e-7) & (v >= -1e-7) & (u + v <= 1 + 1e-7)
+            ts = np.sort(t[hit])
+            if len(ts) == 0:
+                return []
+            keep = [float(ts[0])]
+            for x in ts[1:]:
+                if x - keep[-1] > 1e-4:
+                    keep.append(float(x))
+            return keep
 
-            for bx in (-sp["boss_x"], sp["boss_x"]):
-                for by in (sp["boss_yr"], sp["boss_yf"]):
-                    # 轴心全程为空孔
-                    for zz in (sp["H_b"] + 1.0, sp["H_b"] + 5.0, sp["H_b"] + 8.0):
-                        axis_ball = m3d.Manifold.sphere(0.35, 24).translate([bx, by, zz])
-                        check(inter_vol(axis_ball, wm[body_key]) < 1e-4, f"{key} 螺丝孔轴心 ({bx},{by},{zz}) 未形成空孔")
-                    # 两个高度的 24 方向侧壁韧带
-                    for zp in (sp["H_b"] + 3.0, sp["H_b"] + 6.5):
-                        for k in range(24):
-                            th = k * 2 * math.pi / 24
-                            d = np.array([math.cos(th), math.sin(th), 0.0])
-                            u = ts_list(np.array([bx, by, zp]), d)
-                            if len(u) >= 2 and abs(u[0] - 1.0) < 0.05:
-                                lig_min = min(lig_min, u[1] - u[0])
-                            else:
-                                lig_min = 0.0
-                    # 孔顶盖厚：从孔内 (H_b+1) 向上打射线，第 1 交点为孔顶内面、第 2 交点为实体顶面
-                    uz = ts_list(np.array([bx, by, sp["H_b"] + 1.0]), np.array([0.0, 0.0, 1.0]))
-                    if len(uz) >= 2 and abs(uz[0] - 8.5) < 0.3:  # z 从 H_b+1 到孔底上沿 H_b+9.5 距离约 8.5
-                        cap_min = min(cap_min, uz[1] - uz[0])
-                    else:
-                        cap_min = 0.0
-            vres["metrics"]["boss_min_ligament_mm"] = fmt(lig_min)
-            vres["metrics"]["boss_min_roof_cap_mm"] = fmt(cap_min)
-            check(lig_min >= 0.8, f"{key} 螺丝柱最小侧壁韧带 {lig_min:.3f}mm < 0.8mm")
-            check(cap_min >= 1.5, f"{key} 螺丝柱孔顶盖厚 {cap_min:.3f}mm < 1.5mm")
+        for bx in (-sp["boss_x"], sp["boss_x"]):
+            for by in (sp["boss_yr"], sp["boss_yf"]):
+                # 轴心全程为空孔
+                for zz in (sp["H_b"] + 1.0, sp["H_b"] + 5.0, sp["H_b"] + 8.0):
+                    axis_ball = m3d.Manifold.sphere(0.35, 24).translate([bx, by, zz])
+                    check(inter_vol(axis_ball, wm[body_key]) < 1e-4, f"{key} 螺丝孔轴心 ({bx},{by},{zz}) 未形成空孔")
+                # 两个高度的 24 方向侧壁韧带
+                for zp in (sp["H_b"] + 3.0, sp["H_b"] + 6.5):
+                    for k in range(24):
+                        th = k * 2 * math.pi / 24
+                        d = np.array([math.cos(th), math.sin(th), 0.0])
+                        u = ts_list(np.array([bx, by, zp]), d)
+                        if len(u) >= 2 and abs(u[0] - 1.0) < 0.05:
+                            lig_min = min(lig_min, u[1] - u[0])
+                        else:
+                            lig_min = 0.0
+                # 孔顶盖厚：从孔内 (H_b+1) 向上打射线，第 1 交点为孔顶内面、第 2 交点为实体顶面
+                uz = ts_list(np.array([bx, by, sp["H_b"] + 1.0]), np.array([0.0, 0.0, 1.0]))
+                if len(uz) >= 2 and abs(uz[0] - 8.5) < 0.3:  # z 从 H_b+1 到孔底上沿 H_b+9.5 距离约 8.5
+                    cap_min = min(cap_min, uz[1] - uz[0])
+                else:
+                    cap_min = 0.0
+        vres["metrics"]["boss_min_ligament_mm"] = fmt(lig_min)
+        vres["metrics"]["boss_min_roof_cap_mm"] = fmt(cap_min)
+        check(lig_min >= 0.8, f"{key} 螺丝柱最小侧壁韧带 {lig_min:.3f}mm < 0.8mm")
+        check(cap_min >= 1.5, f"{key} 螺丝柱孔顶盖厚 {cap_min:.3f}mm < 1.5mm")
+
+        # 内部型号+作者内刻正向验证：内后壁/内顶面刻字带层有字符凹槽（非满实），刻深下方仍有完整实体衬底（未刻穿）
+        H_b_v = sp["H_b"]
+        y_in_rear = sp["Y_rear_shell"] + 2.2
+        py_i = sp["py_top"] - 2.4
+        pz_rt = (y_wc - y_in_rear - sind(alpha) * (py_i - WIN_CY)) / cosd(alpha)
+        z_in_rt = z_wc + cosd(alpha) * (py_i - WIN_CY) - sind(alpha) * pz_rt
+        z0_v = H_b_v + 7.5
+        vent_top = z0_v + (6.1 if key == "R3_tingsong" else 9.0)
+        z_mid = (vent_top + z_in_rt) / 2
+        vres["metrics"]["inner_sign_shell_z"] = [fmt(vent_top + 1.6), fmt(z_in_rt - 1.6)]
+
+        def frac_solid(man, size, origin):
+            pb = box_m(size, origin)
+            v = inter_vol(man, pb)
+            return v / float(np.prod(size))
+
+        # 盖子内后壁内刻层（距内表面 0.08~0.50mm，刻深 0.6mm）：字符凹坑存在；刻深下方 0.75~1.0mm 衬底完整
+        sh_top_frac = frac_solid(wm["shell"], (18.0, 0.42, 3.2), (-9.0, y_in_rear - 0.50, z_mid - 1.6))
+        sh_back_frac = frac_solid(wm["shell"], (18.0, 0.25, 3.2), (-9.0, y_in_rear - 1.00, z_mid - 1.6))
+        vres["metrics"]["inner_sign_shell_layer_solid_frac"] = [fmt(sh_top_frac, 3), fmt(sh_back_frac, 3)]
+        check(0.12 < sh_top_frac < 0.93, f"{key} 盖子内部内刻未在内后壁形成字符凹槽 frac={sh_top_frac:.3f}")
+        check(sh_back_frac > 0.99, f"{key} 盖子内部内刻过深伤及后壁背衬 frac={sh_back_frac:.3f}")
+
+        # 底座内顶面内刻层（距 Z=H_b 顶面 0.08~0.50mm）：字符凹坑存在；下方 0.75~1.0mm 处实体完整
+        bs_top_frac = frac_solid(wm["base"], (3.8, 26.0, 0.42), (13.8 - 1.9, -3.2 - 13.0, H_b_v - 0.50))
+        bs_back_frac = frac_solid(wm["base"], (3.8, 26.0, 0.25), (13.8 - 1.9, -3.2 - 13.0, H_b_v - 1.00))
+        vres["metrics"]["inner_sign_base_layer_solid_frac"] = [fmt(bs_top_frac, 3), fmt(bs_back_frac, 3)]
+        check(0.12 < bs_top_frac < 0.93, f"{key} 底座内部内刻未在内顶面形成字符凹槽 frac={bs_top_frac:.3f}")
+        check(bs_back_frac > 0.99, f"{key} 底座内部内刻过深伤及底板实体 frac={bs_back_frac:.3f}")
+
+        # 板坑底透气窗验证：1 根居中筋（杠）分隔左右两格透气口 -> 左右孔中心均上下贯通，正中筋体完整实心
+        vl_void = inter_vol(box_m((2.0, 8.0, pfz + 0.1), (-3.875 - 1.0, pcy - 4.0, -0.05)), wm["base"]) / (2.0 * 8.0 * (pfz + 0.1))
+        vr_void = inter_vol(box_m((2.0, 8.0, pfz + 0.1), (3.875 - 1.0, pcy - 4.0, -0.05)), wm["base"]) / (2.0 * 8.0 * (pfz + 0.1))
+        rib_solid_frac = frac_solid(wm["base"], (1.6, 8.0, 1.8), (-0.8, pcy - 4.0, 0.2))
+        check(vl_void < 0.01 and vr_void < 0.01, f"{key} 透气窗左右两格孔未贯通 vl={vl_void:.4f} vr={vr_void:.4f}")
+        check(rib_solid_frac > 0.99, f"{key} 透气窗正中 1 根筋缺失或被切穿 frac={rib_solid_frac:.4f}")
 
         # 视窗像素无遮挡（numpy 独立射线法 + 交叉核对 manifold3d ray_cast）
         m_pp = mat_place_panel(alpha, y_wc, z_wc)
@@ -434,26 +524,17 @@ def main() -> int:
 
         def cg_at(ang):
             mc = []
-            hy, hz = (sp["hinge"]["y"], sp["hinge"]["z"]) if key == "R4_weicang" else (0.0, 0.0)
-            Hm = hinge_rot_matrix(ang, sp.get("alpha0", alpha), hy, hz) if key == "R4_weicang" else np.eye(4)
             # 用 numpy tris 四面体体积矩精确求质心
             for wk, m in wm.items():
                 tr = wt[wk]
-                if key == "R4_weicang" and wk != "base":
-                    Rm, tm = Hm[:3, :3], Hm[:3, 3]
-                    tr = tr @ Rm.T + tm
                 a, b, c = tr[:, 0], tr[:, 1], tr[:, 2]
                 v6 = np.einsum("ij,ij->i", a, np.cross(b, c))
                 vol = v6.sum() / 6.0
                 cen = ((a + b + c) * (v6 / 24.0)[:, None]).sum(0) / max(vol, 1e-9)
                 mc.append((abs(vol) * 1e-3 * 1.15, cen))
             scr_w = (mat_place_panel(alpha, y_wc, z_wc) @ np.array([22.0, WIN_CY, 2.5, 1.0]))[:3]
-            if key == "R4_weicang":
-                scr_w = (Hm @ np.append(scr_w, 1.0))[:3]
             mc.append((14.0, scr_w))
             pcb_w = np.array([0.0, pcy, pfz + 0.8, 1.0])
-            if key == "R4_weicang":
-                pcb_w = (Hm @ pcb_w)[:3]
             mc.append((4.0, pcb_w[:3]))
             mc.append((3.0, np.array([0.0, 0.0, 8.0])))
             mt = sum(x[0] for x in mc)
@@ -463,7 +544,7 @@ def main() -> int:
         w_half = sp["W_base"] / 2.0
         yfb = sp["Y_rear_base"] + sp["D_base"]
         stab = {}
-        for ang in ([alpha] if key != "R4_weicang" else [18.0, 28.0, 38.0]):
+        for ang in [alpha]:
             cg, mt = cg_at(ang)
             d_l, d_r = cg[0] + w_half, w_half - cg[0]
             d_re, d_fr = cg[1] - sp["Y_rear_base"], yfb - cg[1]
@@ -493,9 +574,8 @@ def main() -> int:
               f"正视遮挡率 {1 - vis['front']:.2%}，±20° 无遮挡率 {vis['yaw_±20']}/{vis['pitch_±20']}，"
               f"最大零遮挡偏航 ±{max_yaw}° / 俯仰 ±{max_pitch}°，"
               f"包络 {vres['metrics']['overall_bbox_mm']} mm", flush=True)
-        if key != "R4_weicang":
-            print(f"  螺丝柱侧壁最小 {vres['metrics'].get('boss_min_ligament_mm')} mm、孔顶盖厚 {vres['metrics'].get('boss_min_roof_cap_mm')} mm；"
-                  f"重心 {stab[list(stab.keys())[0]]['cg_mm']}，防倾倒最小角 {stab[list(stab.keys())[0]]['tip_min_deg']}°", flush=True)
+        print(f"  螺丝柱侧壁最小 {vres['metrics'].get('boss_min_ligament_mm')} mm、孔顶盖厚 {vres['metrics'].get('boss_min_roof_cap_mm')} mm；"
+              f"重心 {stab[list(stab.keys())[0]]['cg_mm']}，防倾倒最小角 {stab[list(stab.keys())[0]]['tip_min_deg']}°", flush=True)
 
     # 现款 A 基准重心/防倾倒（A 底面 X 0..40，Y 0..48）
     m_a_shim = mat_T(0, 48, 0) @ mat_Rx(90)

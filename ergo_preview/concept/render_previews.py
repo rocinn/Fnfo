@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""生成人体工学斜屏预研的高清预览图板（R1~R4 外观、配色、人体工学对比、结构与打印装配）。
+"""生成人体工学斜屏预研的高清预览图板（R1~R3 外观、配色、人体工学对比、结构与打印装配）。
 
 自包含流程：
   1. 内置 Python HTTP 服务（根目录 ergo_preview/，不暴露仓库其他目录）
   2. 启动无头 Chrome（SwiftShader WebGL），CDP 驱动 ergo_preview/index.html 中的 ErgoAPI 输出 3D 渲染原图
      （部分标注引线使用 ErgoAPI.projectPoints 返回的真实 3D 投影坐标）
   3. matplotlib 绘制等比例侧视视线几何图与入射角柱状图
-  4. PIL 排版输出 7 张成品 PNG 到 ergo_preview/renders/（原始渲染缓存于 working_files/ergo_render_raw/）
+  4. PIL 排版输出 6 张成品 PNG 到 ergo_preview/renders/（原始渲染缓存于 working_files/ergo_render_raw/）
 
 依赖：Pillow、matplotlib、numpy、websockets，以及本机 Chrome（环境变量 CHROME 可指定路径）。
 用法：python ergo_preview/concept/render_previews.py
@@ -161,11 +161,11 @@ def build_jobs() -> tuple[list[dict], dict]:
         full = {"width": w, "height": h, "anno": False, "transparentBg": True, **opts}
         jobs.append({"name": name, "opts": full, "points": points or {}})
 
-    ui_by = {"R1_shanlan": "dash", "R2_fangtang": "bars", "R3_tingsong": "default", "R4_weicang": "dash"}
+    ui_by = {"R1_shanlan": "dash", "R2_fangtang": "bars", "R3_tingsong": "default"}
 
-    # 总览 5 张 hero（透明底）
+    # 总览 4 张 hero（透明底）
     add("hero_A", {"variant": "baseline_A", "view": "iso", "uiType": "card"}, 900, 820)
-    for k in ["R1_shanlan", "R2_fangtang", "R3_tingsong", "R4_weicang"]:
+    for k in ["R1_shanlan", "R2_fangtang", "R3_tingsong"]:
         add(f"hero_{k}", {"variant": k, "view": "iso", "uiType": ui_by[k]}, 900, 820)
 
     # 人眼视角对比（两张不同距离）
@@ -182,7 +182,7 @@ def build_jobs() -> tuple[list[dict], dict]:
     add("R1_side", {"variant": "R1_shanlan", "view": "side", "uiType": "dash"}, 780, 700)
     add("R1_back", {"variant": "R1_shanlan", "view": "back", "wires": True, "uiType": "dash"}, 780, 700)
     add("R1_explode", {"variant": "R1_shanlan", "view": "iso", "explode": 0.85, "hardware": True, "uiType": "dash"}, 880, 940)
-    add("R1_grille", {"variant": "R1_shanlan", "view": "front", "camPos": [30, 88, 24], "camTgt": [2, 24, 7], "fov": 25, "uiType": "dash"}, 780, 700)
+    add("R1_grille", {"variant": "R1_shanlan", "view": "front", "camPos": [10, 84, 13], "camTgt": [0, 23.0, 5.0], "fov": 24, "uiType": "dash"}, 780, 700)
 
     # R2 详情小图
     add("R2_front", {"variant": "R2_fangtang", "view": "front", "uiType": "bars"}, 780, 700)
@@ -201,35 +201,26 @@ def build_jobs() -> tuple[list[dict], dict]:
                     "camPos": [tgt3[0] + 14, tgt3[1] + 56, tgt3[2] + 28], "camTgt": tgt3, "fov": 25}, 780, 700)
     add("R3_explode", {"variant": "R3_tingsong", "view": "iso", "explode": 0.85, "uiType": "default"}, 880, 940)
 
-    # R4 详情小图 + 三档角度
-    add("R4_front", {"variant": "R4_weicang", "view": "front", "uiType": "dash"}, 780, 700)
-    add("R4_knob", {"variant": "R4_weicang", "view": "iso", "camPos": [96, 6, 38], "camTgt": [27.5, -17.0, 17.4], "fov": 26}, 780, 700)
-    add("R4_explode", {"variant": "R4_weicang", "view": "iso", "explode": 0.85, "hardware": True, "uiType": "dash"}, 880, 940)
-    add("R4_wires", {"variant": "R4_weicang", "view": "iso", "xray": True, "wires": True, "hardware": True,
-                     "camPos": [-94, -108, 104], "camTgt": [0, -2, 26], "fov": 28, "transparentBg": False, "uiType": "dash"}, 900, 760)
-    for a in (18, 28, 38):
-        add(f"R4_ang{a}", {"variant": "R4_weicang", "view": "side", "angle": a, "uiType": "dash"}, 760, 680)
-
     # 配色方案整组 iso 图
-    scheme_counts = {"R1_shanlan": 4, "R2_fangtang": 4, "R3_tingsong": 3, "R4_weicang": 3}
+    scheme_counts = {"R1_shanlan": 4, "R2_fangtang": 4, "R3_tingsong": 3}
     for k, n in scheme_counts.items():
         for si in range(n):
             add(f"{k}_s{si}", {"variant": k, "view": "iso", "schemeIdx": si, "uiType": ui_by[k]}, 760, 700)
 
-    # 结构图：内托板单件背面（新 vs A 原内侧面板）+ 四款打印摆盘
+    # 结构图：内托板单件背面（新 vs A 原内侧面板）+ 三款打印摆盘
     add("plate_new_only", {"variant": "R1_shanlan", "onlyPart": "plate", "view": "iso",
                            "camPos": [30, -50, 44], "camTgt": [0, 12, 24], "fov": 26}, 1000, 860)
     add("plate_A_only", {"variant": "baseline_A", "onlyPart": "shim", "view": "iso",
                          "camPos": [46, -42, 52], "camTgt": [0, 20, 22], "fov": 26}, 1000, 860)
     add("R1_wires_xray", {"variant": "R1_shanlan", "view": "iso", "xray": True, "wires": True, "hardware": True,
                           "camPos": [-96, -104, 108], "camTgt": [0, 0, 25], "fov": 28, "transparentBg": False}, 980, 860)
-    for k in ["R1_shanlan", "R2_fangtang", "R3_tingsong", "R4_weicang"]:
+    for k in ["R1_shanlan", "R2_fangtang", "R3_tingsong"]:
         add(f"bed_{k}", {"printBed": k, "view": "iso", "transparentBg": True}, 900, 680)
 
     # 要投影引线锚点的图：额外记录其 3D 世界点
     # R1 主图/爆炸图世界点按 root 在原点（未爆炸点直接给近似贴合点，引线指到部位附近即可）
     add("R1_callout_iso", {"variant": "R1_shanlan", "view": "iso", "uiType": "dash"}, 1100, 980, points={
-        "win": [-6, 6, 34], "grille": [4, 27.35, 4.8], "base_side": [-22, 18, 4.0],
+        "win": [-6, 6, 34], "grille": [4.0, 23.12, 5.0], "base_side": [-26.6, 12, 4.0],
     })
 
     return jobs, anchors
@@ -433,7 +424,7 @@ def make_ergo_diagrams() -> tuple[Path, Path]:
     fig.savefig(p1, dpi=110, facecolor="white")
     plt.close(fig)
 
-    # 图 B：5 个距离档位入射夹角分组柱状图（注意 L_mm 是毫米，刻度换算为 cm）
+    # 图 B：5 个距离档位入射夹角分组柱状图（L_mm 为毫米，刻度换算为 cm）
     dists_mm = [r["L_mm"] for r in VERIFY["variants"]["R1_shanlan"]["metrics"]["ergo_view_table_Heye430"]]
     series = [
         ("现款 A（0°）", [r["inc_A_deg"] for r in VERIFY["variants"]["R1_shanlan"]["metrics"]["ergo_view_table_Heye430"]], "#8a8f99"),

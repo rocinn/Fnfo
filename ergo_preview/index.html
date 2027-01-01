@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Fnfo 人体工学斜屏外壳预研 · R1 山岚 / R2 方糖 / R3 听松 / R4 微舱</title>
+  <title>Fnfo 人体工学斜屏外壳预研 · R1 山岚 / R2 方糖 / R3 听松</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F2F0EA'/%3E%3Cpath d='M14 44 L22 20 L50 20 L44 44 Z' fill='%2322262A'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
@@ -24,7 +24,7 @@
         <a href="#studio">3D 工作台</a>
         <a href="#compare">方案对比</a>
         <a href="#references">国内参考</a>
-        <a href="#downloads">预研 STL</a>
+        <a href="#downloads">STL / 3MF</a>
         <a href="#verify">几何自检</a>
       </nav>
       <div class="top-badges">
@@ -39,10 +39,10 @@
     <section class="intro-strip">
       <div>
         <h1>屏幕斜靠后，小屏也要抬眼看人</h1>
-        <p>现款 A~F 都是 40×45×42 mm 方盒子 + 90° 垂直屏，近放桌面要低头俯视一块小屏。这里用 <b>R1–R4</b> 四个全新外观方向重做外壳：屏幕统一向后靠，正面取消外露螺丝，内部完整继承 A 版实测过的屏幕孔位与主板装配技术。</p>
+        <p>现款 A~F 都是 40×45×42 mm 方盒子 + 90° 垂直屏，近放桌面要低头俯视一块小屏。这里用 <b>R1–R3</b> 三个全新外观方向重做外壳：屏幕统一向后靠，正面取消外露螺丝，内部完整继承 A 版实测过的屏幕孔位与主板装配技术。</p>
       </div>
       <div class="intro-kpis">
-        <div class="kpi"><b>25°–30°</b><span>固定后倾角 / R4 18–38° 可调</span></div>
+        <div class="kpi"><b>25°–30°</b><span>三款固定后倾角可选</span></div>
         <div class="kpi"><b>0 颗</b><span>正面外露合壳螺丝</span></div>
         <div class="kpi"><b>100%</b><span>屏幕安装区与 A 同源差集为 0</span></div>
       </div>
@@ -109,7 +109,7 @@
           <div class="custom-colors" id="customColors"></div>
 
           <div id="angleSection">
-            <div class="field-label">后倾角控制</div>
+            <div class="field-label">屏幕后倾角</div>
             <div id="angleControlBody"></div>
           </div>
 
@@ -149,8 +149,8 @@
 
     <section id="compare" class="section-block">
       <div class="section-head">
-        <h2>四款新外观 + 现款 A 横向对比</h2>
-        <p>全部四款共享「底部隐藏锁付 / 侧导槽抽插屏板 / A 同源屏幕孔位 / Pro Mini 直装 + 补片兼容 Super Mini」技术底座，外观气质各不相同。</p>
+        <h2>三款新外观 + 现款 A 横向对比</h2>
+        <p>全部三款共享「底部隐藏锁付 / 侧导槽抽插屏板 / A 同源屏幕孔位 / Super Mini 22.8 紧配板坑直装」技术底座，外观气质各不相同。</p>
       </div>
       <div class="table-scroll"><table class="cmp-table" id="cmpTable"></table></div>
     </section>
@@ -165,10 +165,13 @@
 
     <section id="downloads" class="section-block">
       <div class="section-head">
-        <h2>预研 STL 下载（均已按免支撑贴床姿态导出）</h2>
-        <p>导入 Bambu Studio / PrusaSlicer 后<b>直接打印、无需再翻面、无需开支撑</b>。标注「仅预研」：本分支不修改正式 <code>esp32c3_mini_0.96tft/case/</code> 任何文件，也未生成 3MF/发布包。</p>
+        <h2>预研 3MF 工程与 STL 下载</h2>
+        <p>新增 <b>已分好色的 Bambu 3MF 工程</b>（原生未切片项目文件，Bambu Studio「打开项目」选「加载项目配置」即可，每份均经 CLI 完整切片验证 0 警告 0 支撑）。推荐选<b>按色分盘版</b>：每盘单色、0 换料、0 冲刷废料；也有同盘多色版供选择。正式 A–F 外壳目录与发布流水线仍未改动。</p>
       </div>
+      <div class="dl-grid" id="dl3mfGrid" style="margin-bottom:14px;"></div>
+      <div style="margin:18px 0 10px;font-weight:700;font-size:15px;color:var(--ink);">单色 / 自由搭配 STL（均已按免支撑贴床姿态导出，导入切片器直接打印）</div>
       <div class="dl-grid" id="dlGrid"></div>
+      <p style="font-size:12px;color:var(--muted);margin:10px 0 0;">详细槽位表、其他配色换色方法与实测报告见 <a href="./3mf/README_分色3MF说明.md" target="_blank" rel="noopener">3mf/README_分色3MF说明.md</a> 与 <a href="./3mf/multicolor_3mf_report.json" target="_blank" rel="noopener">验证 JSON</a>。</p>
     </section>
 
     <section id="verify" class="section-block">
@@ -180,7 +183,7 @@
     </section>
 
     <footer class="footer">
-      <p>Fnfo 外壳人体工学预研分支 <code>feature/case-ergo-research</code> · 预研代号 R1–R4 不占用正式 A–F 型号 · 未实物试打，首打前建议先打内托板/壳体验证间隙。</p>
+      <p>Fnfo 外壳人体工学预研分支 <code>feature/case-ergo-research</code> · 预研代号 R1–R3 不占用正式 A–F 型号 · 未实物试打，首打前建议先打内托板/壳体验证间隙。</p>
     </footer>
   </main>
 

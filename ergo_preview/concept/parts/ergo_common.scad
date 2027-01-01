@@ -10,11 +10,12 @@ plate_l = 40;
 plate_w = 42;
 plate_t = 3.2;
 
-// ---- 主板坑（Pro Mini 实测 18×24 板身直接放；Super Mini 用 1.4mm 补片） ----
-pcb_pocket_l = 18.4;
-pcb_pocket_w = 24.0;
-pcb_pocket_cy = -8.5; // 板坑 Y 范围 [-20.5, +3.5]，Type-C 在 -20.5（后端）一侧
-pcb_floor_z = 2.4;    // 坑底地板厚 2.4 mm（底面 3 条散热通孔打穿）
+// ---- 主板坑（按 ESP32-C3 Super Mini 实测 18×22.6 板身紧配直装：坑长 22.8 稍卡住板子，无需补片） ----
+pcb_pocket_l = 18.4;       // X 向板坑宽（板宽 18 + 单边 0.2）
+pcb_pocket_w = 22.8;       // Y 向板身坑长（Super Mini 板身实测 22.6 + 0.2 余量；FDM 偏紧/偏松按 ±0.1 步进微调）
+pcb_rear_corridor = 2.5;   // 板坑后端内壁到底座后外表面的纵深（后壁厚/悬桥长度）：再缩短至 2.5mm，板坑位置不动
+pcb_floor_z = 2.4;         // 坑底地板厚 2.4 mm（透气窗留 1 根居中筋、左右两格通孔）
+// 1.4mm 补片为早期 24.0 坑兼容 Pro Mini 的留档设计；当前 22.8 坑为 Super Mini 直装，请勿放入补片
 
 // ---- 通用二维圆角矩形（中心在原点） ----
 module rrect2(w, h, r) {
@@ -156,52 +157,76 @@ module screen_plate_world(alpha, y_wc, z_wc, mark = "R1") {
     place_panel(alpha, y_wc, z_wc) screen_plate_in_local(mark);
 }
 
-// ---- 带底边 0.5 倒角的圆角底座坯（X 居中，Y 从 Y_rear 到 Y_rear+D） ----
-module plinth_blank(W, Y_rear, D, H, r, ch = 0.5) {
+// 前后角不同半径的对称圆角矩形（中心在原点）：hull 四个角圆，左右/上下外公切线严格竖直/水平
+module rrect2_var_r(w, d, r_rear, r_front) {
     $fn = 64;
-    if (ch <= 0.001) {
-        translate([0, Y_rear + D / 2, 0]) linear_extrude(H) rrect2(W, D, r);
-    } else {
-        hull() {
-            translate([0, Y_rear + D / 2, 0]) linear_extrude(0.01) rrect2(W - 2 * ch, D - 2 * ch, max(r - ch, 0.4));
-            translate([0, Y_rear + D / 2, ch]) linear_extrude(H - ch) rrect2(W, D, r);
+    hull() {
+        for (sx = [-1, 1]) {
+            translate([sx * (w / 2 - r_rear), -d / 2 + r_rear]) circle(r = r_rear);
+            translate([sx * (w / 2 - r_front), d / 2 - r_front]) circle(r = r_front);
         }
     }
 }
 
-// 底座公共减法特征：板坑、散热孔、Type-C 45° 拱顶开口、底部 4 颗 M2 藏头深井、脚垫槽、底面内刻
-// pocket_floor_z_abs：板坑底所在的绝对 Z（底座用默认 2.4；R4 主机舱 tray 用其自身坑底高度）
+// ---- 带底边小倒角的圆角底座坯（X 居中，Y 从 Y_rear 到 Y_rear+D；r 为后角半径，r_front 为前角半径） ----
+module plinth_blank(W, Y_rear, D, H, r, ch = 0.5, r_front = -1) {
+    $fn = 64;
+    rf = r_front > 0 ? r_front : r;
+    yc = Y_rear + D / 2;
+    if (ch <= 0.001) {
+        translate([0, yc, 0]) linear_extrude(H) rrect2_var_r(W, D, r, rf);
+    } else {
+        hull() {
+            translate([0, yc, 0]) linear_extrude(0.01) rrect2_var_r(W - 2 * ch, D - 2 * ch, max(r - ch, 0.4), max(rf - ch, 0.4));
+            translate([0, yc, ch]) linear_extrude(H - ch) rrect2_var_r(W, D, r, rf);
+        }
+    }
+}
+
+// 底座公共减法特征：板坑、散热孔、Type-C 圆角矩形开口、底部 4 颗 M2 藏头深井、脚垫槽、底面内刻
+// pocket_floor_z_abs：板坑底所在的绝对 Z（默认使用底座坑底 pcb_floor_z）
 module base_common_cut(W_base, Y_rear_base, D_base, H_b, boss_x = 23.0, boss_yr = -19.0, boss_yf = 14.0, mark = "R1",
                        do_pocket = true, do_vents = true, do_typec = true, do_lock = true, do_feet = true, do_sign = true,
+                       do_inner_sign = true,
                        pocket_floor_z_abs = -999, pocket_cy_abs = -999) {
     Y_front_base = Y_rear_base + D_base;
     pfz = pocket_floor_z_abs < -100 ? pcb_floor_z : pocket_floor_z_abs;
-    pcy = pocket_cy_abs < -100 ? pcb_pocket_cy : pocket_cy_abs;
-    pocket_top_z = pocket_floor_z_abs < -100 ? H_b : (pfz + 8.0); // R4 机箱内板坑向上开口到机腔
+    y_pk_lo = Y_rear_base + pcb_rear_corridor;      // 板坑后端内壁 Y（后壁两侧实体肩挡住板身后端）
+    y_pk_hi = y_pk_lo + pcb_pocket_w;               // 板坑前端内壁 Y（前后净距 22.8 紧配卡板）
+    pcy = pocket_cy_abs < -100 ? (y_pk_lo + pcb_pocket_w / 2) : pocket_cy_abs;
+    pocket_top_z = pocket_floor_z_abs < -100 ? H_b : (pfz + 8.0); // 指定自定义坑底时向上贯通腔体
 
     if (do_pocket)
-        translate([-pcb_pocket_l / 2, pcy - pcb_pocket_w / 2, pfz])
+        translate([-pcb_pocket_l / 2, pocket_cy_abs < -100 ? y_pk_lo : (pcy - pcb_pocket_w / 2), pfz])
             cube([pcb_pocket_l, pcb_pocket_w, (pocket_top_z - pfz) + 0.2]);
 
     if (do_vents) {
-        vent_w = 2.5; vent_l = 14; vent_n = 3;
-        vent_pitch = (pcb_pocket_l - vent_n * vent_w) / (vent_n + 1);
-        for (i = [0:vent_n - 1])
-            translate([-pcb_pocket_l / 2 + vent_pitch + i * (vent_w + vent_pitch),
-                       pcy - vent_l / 2, -0.2])
-                cube([vent_w, vent_l, pfz + 0.4]);
+        // 按评审更正「不是 1 个透气，而是 1 个杠」：透气窗内的分隔筋由 2 根改为 1 根居中筋（杠）
+        // 透气窗总宽 13.0mm × 长 14.0mm（沿板坑中心 pcy 居中），中间留 2.5mm 宽筋（X ∈ [-1.25, +1.25]），
+        // 左右各开 5.25 × 14.0mm 两格通透孔（透气面积 147 mm²，优于原 3 槽 105 mm²；中筋连接前后地板）
+        vent_l = 14.0;
+        vent_rib_w = 2.5;
+        vent_w_total = 13.0;
+        for (sx = [-1, 1]) {
+            x_outer = sx * (vent_w_total / 2);
+            x_inner = sx * (vent_rib_w / 2);
+            translate([min(x_outer, x_inner), pcy - vent_l / 2, -0.2])
+                cube([abs(x_outer - x_inner), vent_l, pfz + 0.4]);
+        }
     }
 
     if (do_typec) {
-        y_tc_hi = pcy - pcb_pocket_w / 2 + 0.1;
-        y_tc_lo = Y_rear_base - 1.0;
-        // Type-C 开口 Z 范围随坑底高度平移（底座坑底 2.4 -> 开口 Z 2.0..8.2）
+        y_tc_hi = y_pk_lo + 0.15;     // 贯入板坑后端内壁 0.15mm，保证无残膜且 Type-C 凸尾伸入让位
+        y_tc_lo = Y_rear_base - 1.0;  // 贯穿后壁到外侧
+        // Type-C 圆角矩形开口：宽 10.8 × 高 4.8 × R1.5（配实测 8.8×2.9 插头），整体下移至中心 Z=4.4+dz_tc
+        // （范围 Z 2.0~6.8 + dz_tc）：底边 2.0mm 略低于板坑底 2.4mm（低 0.4mm）让贴底 Type-C 平插无坎，
+        // 下方仍留 2.0mm 实体底板；走廊纵深仅 2.5mm 悬桥更短；顶梁厚 R1/R2 3.2mm、R3 2.2mm，7.8mm 短桥接免支撑。
         dz_tc = pfz - pcb_floor_z;
-        translate([0, y_tc_hi, 0])
+        $fn = 72;
+        translate([0, y_tc_hi, 4.4 + dz_tc])
             rotate([90, 0, 0])
                 linear_extrude(y_tc_hi - y_tc_lo)
-                    polygon([[-7.0, 2.0 + dz_tc], [7.0, 2.0 + dz_tc], [7.0, 4.6 + dz_tc],
-                             [3.4, 8.2 + dz_tc], [-3.4, 8.2 + dz_tc], [-7.0, 4.6 + dz_tc]]);
+                    rrect2(10.8, 4.8, 1.5);
     }
 
     if (do_lock)
@@ -218,6 +243,17 @@ module base_common_cut(W_base, Y_rear_base, D_base, H_b, boss_x = 23.0, boss_yr 
         translate([0, Y_rear_base + 3.6, -0.01])
             linear_extrude(0.41)
                 mirror([1, 0, 0]) text(str("rocinn ", mark), size = 2.6, halign = "center", valign = "center");
+
+    // 底座内部型号+作者内刻：内腔侧翼内顶面平台（Z = H_b，主板坑外侧 9.2mm 宽走廊中心 X=+13.8），
+    // 自内顶面向下粗体刻入 0.6mm（0.2mm 层高正好 3 层，顶面凹字减材打印零悬垂），装配后藏于壳内。
+    // 避开板坑(|X|<9.2)、底部螺丝深井(|X|>20.8)、Type-C 通道(|X|<7)与前侧屏板定位槽(Y>14.7)。
+    if (do_inner_sign) {
+        $fn = 40;
+        translate([13.8, -3.2, H_b - 0.6])
+            rotate([0, 0, 90])
+                linear_extrude(0.6 + 0.02)
+                    text(str(mark, "  rocinn"), size = 4.2, font = "Liberation Sans:style=Bold", halign = "center", valign = "center");
+    }
 }
 
 // screen_plate 底部嵌入 base 顶面的定位槽（前内壁与外壳前唇内面 pz=-0.12 齐平，无薄壁）
@@ -238,8 +274,8 @@ module supermini_spacer_print() {
 }
 
 module supermini_spacer_in_base() {
-    // rotate([-90,0,0]) 把 (u,v,w) -> (u,w,-v)：w∈[0,1.4]->+Y，v∈[-6.2,0]->Z∈[0,6.2]
-    y_hi = pcb_pocket_cy + pcb_pocket_w / 2 - 0.05; // 3.45
+    // 历史留档（旧 24.0 板坑兼容 Pro Mini 时的 +Y 端补片）；当前 22.8 紧配坑 Super Mini 直装无需调用
+    y_hi = 3.5 - 0.05;
     translate([0, y_hi - 1.4, pcb_floor_z])
         rotate([-90, 0, 0])
             supermini_spacer_print();
@@ -267,7 +303,9 @@ module wedge_shell_core(
     seal = false,
     mat_step_w = 0, mat_step_h = 0, mat_step_r = 0, mat_step_d = 0,
     side_vent_y = 0, side_vent_z = 0, side_vent_on = false,
-    front_mark_text = ""
+    front_mark_text = "",
+    inner_sign_mark = "",
+    do_inner_sign = true
 ) {
     $fn = 56;
     py_bot = -10;
@@ -409,6 +447,25 @@ module wedge_shell_core(
         }
     }
 
+    // 斜壳（盖子）内部型号+作者内刻：刻在后壁内侧面（Y = Y_rear + rear_t）散热孔上方净带中心，
+    // 粗体向内壁厚度内凹入 0.6mm（壁厚 2.2mm 余约 1.6mm），不向腔内凸出、不穿壁、外表面不变。
+    module inner_rear_sign_cut() {
+        if (do_inner_sign && inner_sign_mark != "") {
+            y_in_rear = Y_rear + rear_t;
+            py_i = py_top - top_t;
+            pz_rear_top = (y_wc - y_in_rear - sin(alpha) * (py_i - win_cy)) / cos(alpha);
+            z_in_rear_top = z_wc + cos(alpha) * (py_i - win_cy) - sin(alpha) * pz_rear_top;
+            z0_v = rear_vent_z0 > -100 ? rear_vent_z0 : (z_shell_bot + 7.5);
+            vent_top_z = z0_v + (rear_vent_style == "round" ? 6.1 : 9.0);
+            z_mid = (vent_top_z + z_in_rear_top) / 2;
+            $fn = 40;
+            translate([0, y_in_rear + 0.01, z_mid])
+                mirror([1, 0, 0]) rotate([90, 0, 0])
+                    linear_extrude(0.6 + 0.02)
+                        text(str(inner_sign_mark, "  rocinn"), size = 4.2, font = "Liberation Sans:style=Bold", halign = "center", valign = "center");
+        }
+    }
+
     difference() {
         union() {
             difference() {
@@ -422,6 +479,7 @@ module wedge_shell_core(
         side_vents_cut();
         boss_pilot_cut();
         rear_vent_cut();
+        inner_rear_sign_cut();
     }
 }
 

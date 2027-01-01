@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PIL 排版模块：把 3D 原图与 matplotlib 图表组合成 7 张中文工业设计方案图板。"""
+"""PIL 排版模块：把 3D 原图与 matplotlib 图表组合成 6 张中文工业设计方案图板（R1~R3）。"""
 from __future__ import annotations
 
 import math
@@ -18,12 +18,6 @@ def calc_inc(alpha_deg: float, z_wc: float, L: float = 300.0, eye_h: float = 430
     return theta, inc_new, inc_a, imp
 
 
-def r4_center_at(ang: float, alpha0: float, y_wc: float, z_wc: float, yh: float, zh: float):
-    d = math.radians(ang - alpha0)
-    dy, dz = y_wc - yh, z_wc - zh
-    ry = dy * math.cos(d) - dz * math.sin(d)
-    rz = dy * math.sin(d) + dz * math.cos(d)
-    return yh + ry, zh + rz
 
 # ---------- 基础绘制工具 ----------
 
@@ -283,78 +277,84 @@ def build_board_overview(ns, paths, out_path):
     W, H = 2400, 1655
     cv = Image.new("RGBA", (W, H), P + (255,))
     d = ImageDraw.Draw(cv)
-    header(cv, "Fnfo 人体工学斜屏外壳预研 · 四款新外观总览",
-           "把屏幕从垂直改为向后斜靠，正面取消外露螺丝；内部屏幕安装界面与 A 实测件 100% 同源。R1–R4 为预研代号，不占用正式型号。",
+    header(cv, "Fnfo 人体工学斜屏外壳预研 · 三款新外观总览",
+           "把屏幕从垂直改为向后斜靠，正面取消外露螺丝；内部屏幕安装界面与 A 实测件 100% 同源。R1–R3 为预研代号，不占用正式型号。",
            [(f"{VE['check_count']} 项几何断言通过", ns["GREEN_SOFT"], GRN), ("正面 0 外露螺丝", ns["ACCENT_SOFT"], ACC), ("仅预研 · 未试打", ns["AMBER_SOFT"], (138, 90, 0))],
            F, P, ACC, INK, MUT, W)
 
     specs_b = ns["SPECS_BUILD"]()
-    specs_b = ns["SPECS_BUILD"]()
-    yc4_28, zc4_28 = r4_center_at(28, 28.0, specs_b["R4_weicang"]["y_wc"], specs_b["R4_weicang"]["z_wc"], specs_b["R4_weicang"]["hinge"]["y"], specs_b["R4_weicang"]["hinge"]["z"])
-    zc4_18 = r4_center_at(18, 28.0, specs_b["R4_weicang"]["y_wc"], specs_b["R4_weicang"]["z_wc"], specs_b["R4_weicang"]["hinge"]["y"], specs_b["R4_weicang"]["hinge"]["z"])[1]
-    zc4_38 = r4_center_at(38, 28.0, specs_b["R4_weicang"]["y_wc"], specs_b["R4_weicang"]["z_wc"], specs_b["R4_weicang"]["hinge"]["y"], specs_b["R4_weicang"]["hinge"]["z"])[1]
-    def rcard(k, title, sub, ang_lbl, scr_lbl, ref, extra):
+
+    def sl_str(k):
+        s_ = SL["variants"].get(k)
+        if not s_:
+            return "未切片"
+        return f"{s_['grams_main']}g / {s_['model_printing_time']}"
+
+    def rcard(k, title, sub, ref):
         z = specs_b[k]["z_wc"]; a = specs_b[k]["alpha"]
         _, inc_n, _, imp = calc_inc(a, z)
         return (title, sub, paths[f"hero_{k}"], ACC,
-                [("屏幕后倾", ang_lbl), ("屏心离地", scr_lbl), ("正面螺丝", "0 颗"), ("近看 30cm 入射角", f"{inc_n:.1f}°（少 {imp:.0f}%）" if extra else f"{inc_n:.1f}°")], ref, SL["variants"][k])
+                [("屏幕后倾", f"{a:.0f}°（与桌面 {90 - a:.0f}°）"),
+                 ("屏心离地", f"{z:.1f} mm（A 22mm）"),
+                 ("正面螺丝", "0 颗（底面藏头）"),
+                 ("近看 30cm 入射角", f"{inc_n:.1f}°（少 {imp:.0f}%）"),
+                 ("整盘实切", sl_str(k))], ref, True)
+
     cards = [
-        ("现款 A", "现行垂直方盒基准", paths["hero_A"], (120, 122, 128),
-         [("屏幕后倾", "0°（垂直 90°）"), ("屏心离地", "22.0 mm"), ("正面螺丝", "4 颗外露沉孔"), ("近看 30cm 入射角", f"{calc_inc(0, 22.0)[2]:.1f}°")],
-         "40×45×42 方盒 + 平板前面板", SL["variants"].get("baseline_A")),
-        rcard("R1_shanlan", "R1 山岚", "圆润楔形 · 内嵌大面板", "25°（与桌面 65°）", f"{specs_b['R1_shanlan']['z_wc']:.1f} mm", "灵感：小米智能家庭屏 Mini", True),
-        rcard("R2_fangtang", "R2 方糖", "硬糖复古 · 撞色平片嵌件", "28°（与桌面 62°）", f"{specs_b['R2_fangtang']['z_wc']:.1f} mm", "灵感：制糖工厂硬糖 + 闪极暖白细槽", True),
-        rcard("R3_tingsong", "R3 听松", "留白相框 · 宋瓷与方印", "30°（与桌面 60°）", f"{specs_b['R3_tingsong']['z_wc']:.1f} mm", "灵感：中式装裱留白与宋瓷天青", True),
-        ("R4 微舱", "阻尼俯仰 · 双旋钮手调", paths["hero_R4_weicang"], ACC,
-         [("屏幕后倾", "18°–38° 无级可调"), ("屏心离地", f"{zc4_18:.1f}–{zc4_38:.1f} mm"), ("正面螺丝", "0 颗（侧轴旋钮）"), ("近看 30cm 入射角", f"{calc_inc(28, zc4_28)[1]:.1f}° @28°（可调更低）")],
-         "灵感：桌面俯仰屏与对称旋钮", SL["variants"]["R4_weicang"]),
+        ("现款 A", "现行垂直方盒基准（对照）", paths["hero_A"], (120, 122, 128),
+         [("屏幕后倾", "0°（垂直 90°）"),
+          ("屏心离地", "22.0 mm"),
+          ("正面螺丝", "4 颗外露沉孔"),
+          ("近看 30cm 入射角", f"{calc_inc(0, 22.0)[2]:.1f}°"),
+          ("整盘实切", sl_str("baseline_A"))],
+         "40×45×42 方盒 + 平板前面板", False),
+        rcard("R1_shanlan", "R1 山岚", "圆润楔形 · 内嵌大面板", "灵感：小米智能家庭屏 Mini"),
+        rcard("R2_fangtang", "R2 方糖", "硬糖复古 · 撞色平片嵌件", "灵感：制糖工厂硬糖 + 闪极暖白细槽"),
+        rcard("R3_tingsong", "R3 听松", "留白相框 · 宋瓷与方印", "灵感：中式装裱留白与宋瓷天青"),
     ]
-    x0, cw, gap = 41, 446, 22
-    for i, (title, sub, img, col, rows, ref, sl) in enumerate(cards):
+    x0, cw, gap = 40, 565, 20
+    for i, (title, sub, img, col, rows, ref, is_new) in enumerate(cards):
         x = x0 + i * (cw + gap)
         y0, y1 = 162, 950
         card(cv, [x, y0, x + cw, y1])
-        d.text((x + 20, y0 + 20), title, font=F(30, True), fill=col if i == 0 else INK)
-        fit_one_line(d, sub, x + 20, y0 + 62, cw - 40, 18, fill=MUT, bold=True, F=F)
-        place_on_mat(cv, img, (x + 16, y0 + 98, x + cw - 16, y0 + 510), bg=(233, 230, 223), radius=14, pad=8)
+        d.text((x + 22, y0 + 20), title, font=F(32, True), fill=col if i == 0 else INK)
+        fit_one_line(d, sub, x + 22, y0 + 66, cw - 44, 20, fill=MUT, bold=True, F=F)
+        place_on_mat(cv, img, (x + 18, y0 + 106, x + cw - 18, y0 + 528), bg=(233, 230, 223), radius=14, pad=8)
 
-        # 4 行参数
-        yy = y0 + 528
+        yy = y0 + 546
         for lab, val in rows:
-            d.text((x + 22, yy), lab, font=F(16), fill=MUT)
-            vc = GRN if (i >= 1 and ("入射" in lab)) else INK
-            fit_one_line(d, val, x + cw - 22, yy, cw - 175, 17, fill=vc, bold=True, F=F, anchor="ra")
-            yy += 34
+            d.text((x + 24, yy), lab, font=F(17), fill=MUT)
+            vc = GRN if (is_new and ("入射" in lab)) else INK
+            fit_one_line(d, val, x + cw - 24, yy, cw - 205, 18, fill=vc, bold=True, F=F, anchor="ra")
+            yy += 33
         # 底部灵感条
-        d.rounded_rectangle([x + 16, y1 - 66, x + cw - 16, y1 - 16], radius=9, fill=(246, 244, 238))
-        fit_one_line(d, ref, x + 26, y1 - 56, cw - 52, 15, fill=(85, 80, 70), bold=False, F=F)
+        d.rounded_rectangle([x + 18, y1 - 58, x + cw - 18, y1 - 16], radius=9, fill=(246, 244, 238))
+        fit_one_line(d, ref, x + 28, y1 - 49, cw - 56, 16, fill=(85, 80, 70), bold=False, F=F)
 
     # 底部横向对比表卡片
     card(cv, [40, 970, W - 40, 1568])
     d.text((66, 992), "核心人体工学与 Bambu 实切打印对比", font=F(25, True), fill=INK)
     d.text((66, 1032), "* 入射角 = 视线与屏幕法线的夹角（坐姿眼高距桌面 430mm、L=300mm）；实切为 P1S 0.4 / PLA / 0.2mm 层高 / 3 层壁 / 关支撑 CLI 实测。", font=F(16), fill=MUT)
 
-    def sl_str(k):
-        s = SL["variants"].get(k)
-        if not s:
-            return "未切片"
-        return f"{s['grams_main']}g / {s['model_printing_time']}"
     z1, z2, z3 = specs_b["R1_shanlan"]["z_wc"], specs_b["R2_fangtang"]["z_wc"], specs_b["R3_tingsong"]["z_wc"]
     i1, i2, i3 = calc_inc(25, z1), calc_inc(28, z2), calc_inc(30, z3)
-    i4 = calc_inc(28, zc4_28)
     iA = calc_inc(0, 22.0)
 
+    def tip_of(k):
+        st = VE["variants"][k]["metrics"]["stability"]
+        return f"{st[list(st.keys())[0]]['tip_min_deg']}°"
+
     tbl = [
-        ["指标", "现款 A（对照）", "R1 山岚", "R2 方糖", "R3 听松", "R4 微舱"],
-        ["后倾角 / 桌面夹角", "0° / 90°", "25° / 65°", "28° / 62°", "30° / 60°", "18°–38° / 72°–52° 可调"],
-        ["屏幕中心离地", "22.0 mm", f"{z1:.1f} mm", f"{z2:.1f} mm", f"{z3:.1f} mm", f"{zc4_18:.1f}–{zc4_38:.1f} mm（随角度）"],
-        ["正面合壳螺丝", "4 颗外露沉孔", "0 颗", "0 颗", "0 颗", "0 颗"],
-        ["近看 30cm 入射角*", f"{iA[2]:.1f}°", (f"{i1[1]:.1f}°（少 {i1[3]:.0f}%）", None, True), (f"{i2[1]:.1f}°（少 {i2[3]:.0f}%）", None, True), (f"{i3[1]:.1f}°（少 {i3[3]:.0f}%）", None, True), (f"{i4[1]:.1f}°@28°（拧大角更低）", None, True)],
-        ["防倾倒最小角", f"{VE['baseline_A']['tip_min_deg']}°", f"{VE['variants']['R1_shanlan']['metrics']['stability']['25']['tip_min_deg']}°", f"{VE['variants']['R2_fangtang']['metrics']['stability']['28']['tip_min_deg']}°", f"{VE['variants']['R3_tingsong']['metrics']['stability']['30']['tip_min_deg']}°", f"{VE['variants']['R4_weicang']['metrics']['stability']['28']['tip_min_deg']}°@28°（{VE['variants']['R4_weicang']['metrics']['stability']['38']['tip_min_deg']}°@38°）"],
-        ["整盘实切耗材/模型时长", sl_str("baseline_A"), sl_str("R1_shanlan"), sl_str("R2_fangtang"), sl_str("R3_tingsong"), sl_str("R4_weicang")],
-        ["性格与适合人群", "基础结构基准", "干净百搭、米家白桌搭首选", "复古配色控、无 AMS 也能分色", "书房/木质桌、喜欢东方留白", "远近位置常变、想手调仰角"],
+        ["指标", "现款 A（对照）", "R1 山岚", "R2 方糖", "R3 听松"],
+        ["后倾角 / 桌面夹角", "0° / 90°", "25° / 65°", "28° / 62°", "30° / 60°"],
+        ["屏幕中心离地", "22.0 mm", f"{z1:.1f} mm", f"{z2:.1f} mm", f"{z3:.1f} mm"],
+        ["正面合壳螺丝", "4 颗外露沉孔", "0 颗", "0 颗", "0 颗"],
+        ["近看 30cm 入射角*", f"{iA[2]:.1f}°", (f"{i1[1]:.1f}°（少 {i1[3]:.0f}%）", None, True), (f"{i2[1]:.1f}°（少 {i2[3]:.0f}%）", None, True), (f"{i3[1]:.1f}°（少 {i3[3]:.0f}%）", None, True)],
+        ["防倾倒最小角", f"{VE['baseline_A']['tip_min_deg']}°", tip_of("R1_shanlan"), tip_of("R2_fangtang"), tip_of("R3_tingsong")],
+        ["整盘实切耗材/模型时长", sl_str("baseline_A"), sl_str("R1_shanlan"), sl_str("R2_fangtang"), sl_str("R3_tingsong")],
+        ["性格与适合人群", "基础结构基准", "干净百搭、米家白桌搭首选", "复古配色控、无 AMS 也能分色", "书房/木质桌、喜欢东方留白"],
     ]
-    draw_table_fit(cv, (64, 1056, W - 64, 1548), [2.05, 1.65, 1.8, 1.8, 1.8, 1.85], tbl, F, max_font=22, min_font=15)
+    draw_table_fit(cv, (64, 1056, W - 64, 1548), [2.05, 1.75, 2.05, 2.05, 2.05], tbl, F, max_font=22, min_font=15)
     footer(cv, F, INK, MUT, W, 1608, VE, SL)
     cv.convert("RGB").save(out_path, quality=95)
 
@@ -407,7 +407,7 @@ def build_board_ergo(ns, paths, out_path, diag_geo, diag_bars):
     # 底部两张图表卡片
     for x, title, img, note in [
         (40, "侧视几何：后倾 α 让屏幕法线抬头迎向眼睛", diag_geo, "屏幕后倾后，法线从水平（0°）抬到 +25°，与坐姿向上的视线重合度大幅提高。"),
-        (1120, "不同摆放距离的入射夹角对比（数值越低越正对屏幕）", diag_bars, "固定角选 25°~30° 是近中距甜点区；摆放距离经常变时选 R4 直接手调。"),
+        (1120, "不同摆放距离的入射夹角对比（数值越低越正对屏幕）", diag_bars, "固定角按主要摆放距离选：近放偏多选 R3（30°），远近均衡选 R1 / R2（25° / 28°）。"),
     ]:
         y0, y1 = 984, 1695
         w = 1040
@@ -420,23 +420,23 @@ def build_board_ergo(ns, paths, out_path, diag_geo, diag_bars):
     cv.convert("RGB").save(out_path, quality=95)
 
 
-# ---------- 通用详情板（R1 / R2 / R3 / R4） ----------
+# ---------- 通用详情板（R1 / R2 / R3） ----------
 
 DETAIL_META = {
     "R1_shanlan": {
         "title": "R1 · 山岚", "sub": "圆润楔形 · 内嵌大面板｜灵感：小米智能家庭屏 Mini（楔形后倾 + 暖白百搭 + 黑面圆角面板）",
-        "scheme_label": "默认主图配色：米家暖白（暖白机身 + 深黑大面板 + 底座前唇斜格栅）",
+        "scheme_label": "默认主图配色：米家暖白（暖白机身 + 深黑大面板 + 底座前唇竖直浅槽）",
         "views": [
             ("R1_side", "正侧面 · 25° 楔形轮廓", "顶部向后靠 25°，侧壁干净无孔、层次柔和"),
             ("R1_back", "背面与出线 · 隐藏后排出线", "后壁 5 条竖散热槽，Type-C 线从后下方引出"),
             ("R1_explode", "分层爆炸 · 三件套结构", "底托 + 内托板（载屏）+ 楔形斜壳，底部 4 螺丝锁付"),
-            ("R1_grille", "前唇斜格栅进风特写", "7 道斜格栅藏在底座前唇，不抢屏幕面视觉"),
+            ("R1_grille", "前唇竖直浅槽特写", "7 道竖直浅槽深 1.2mm 纯装饰；散热走底孔与后壁竖槽"),
         ],
         "slice_keys": ["base", "shell", "plate"],
         "spec4": [
             ("零件与打印件数", "3 件打印件：base、shell、plate（内托板与 R2/R3 同源）"),
             ("Bambu 整盘实切", "整盘免支撑、0 警告；预估时长来自 CLI 模型打印时间"),
-            ("主板与螺丝", "Pro Mini 18×24 直装；Super Mini 加 1.4mm 补片；M2×8×4 + 屏 M2×3×4"),
+            ("主板与螺丝", "Super Mini 22.6 紧配直装（22.8×18.4 坑免补片）；M2×8×4 + 屏 M2×3×4"),
             ("打印要点", "全部 STL 已摆好贴床姿态，导入切片器直接打印，切勿自动旋转朝向"),
         ],
         "style_tag": "关键词：极简、温润、百搭、像米家小家电",
@@ -454,7 +454,7 @@ DETAIL_META = {
         "spec4": [
             ("零件与打印件数", "3 件主体 + ring、bar、dot 三个 0.8mm 平片（可同色一卷料打）"),
             ("Bambu 整盘实切", "6 件一整盘打完免支撑，嵌件 0.8mm 正好 4 层（0.2 层高）"),
-            ("主板与螺丝", "Pro Mini 18×24 直装 / 补片兼容 Super Mini；M2×8×4 + 屏 M2×3×4"),
+            ("主板与螺丝", "Super Mini 22.6 紧配直装（22.8×18.4 坑免补片）；M2×8×4 + 屏 M2×3×4"),
             ("打印要点", "嵌件平放打印边缘锐利，不受斜面层纹影响；嵌入盲槽后点一点胶即牢"),
         ],
         "style_tag": "关键词：复古、博朗秩序、暖米白、小方糖桌搭",
@@ -464,36 +464,18 @@ DETAIL_META = {
         "scheme_label": "默认主图配色：宣纸白瓷（暖瓷白 R11 宽框 + 装裱内框 + 朱砂方印 + 浅砂托盘）",
         "views": [
             ("R3_front", "正面正视 · 三层框景", "R11 外框 → 内凹装裱圈 → 小画芯，方印收在右下"),
-            ("R3_side", "正侧面 · 30° 近看相框", "30° 是四款固定角里最斜的，适合放在键盘正前方近看"),
+            ("R3_side", "正侧面 · 30° 近看相框", "30° 是三款固定角里最斜的，适合放在键盘正前方近看"),
             ("R3_seal", "朱砂方印微距特写", "seal.stl 0.8mm 平片嵌入盲槽齐平；不打则留方框暗款"),
             ("R3_explode", "爆炸图 · 画框与内芯分离", "相框斜壳、屏幕内托板、方印嵌件与托盘底座分层"),
         ],
         "slice_keys": ["base", "shell", "plate", "seal"],
         "spec4": [
             ("零件与打印件数", "3 件主体 + 可选 seal.stl（单色玩家只打 3 件主体也有方框暗款）"),
-            ("Bambu 整盘实切", "四款中最轻最省料的一套，整盘免支撑 0 警告"),
-            ("主板与螺丝", "Pro Mini 18×24 直装 / 补片兼容 Super Mini；M2×8×4 + 屏 M2×3×4"),
+            ("Bambu 整盘实切", "三款中最轻最省料的一套，整盘免支撑 0 警告"),
+            ("主板与螺丝", "Super Mini 22.6 紧配直装（22.8×18.4 坑免补片）；M2×8×4 + 屏 M2×3×4"),
             ("打印要点", "想更像瓷器可选哑光暖白 PLA；天青款建议低饱和青瓷色 PLA + 朱砂红方印"),
         ],
         "style_tag": "关键词：留白、宋瓷、宣纸白、书房文雅摆件",
-    },
-    "R4_weicang": {
-        "title": "R4 · 微舱", "sub": "双旋钮阻尼俯仰舱 · 远近都能正对眼｜灵感：桌面中控屏俯仰结构 + 复古仪器对称侧旋钮",
-        "scheme_label": "默认主图配色：暖白钛灰舱（暖白主机舱 + 钛灰底座与旋钮，内部主板随舱转动）",
-        "views": [
-            ("R4_front", "正面正视 · 干净斜面舱", "前脸只有圆角斜面视窗，0 螺丝 0 装饰"),
-            ("R4_knob", "手拧旋钮与侧轴特写", "knob.stl 内六角卡 M3 外六角螺丝头，带防滑筋与定位点"),
-            ("R4_explode", "爆炸图 · 阻尼铰链分件", "左右旋钮×2、内托板、含主板的机身舱与薄底盘分离"),
-            ("R4_wires", "内部走线透视（后上视角）", "屏幕与 ESP32 都在主机舱内：内部杜邦线随舱刚性转动不弯折"),
-        ],
-        "slice_keys": ["base", "body", "plate", "knob"],
-        "spec4": [
-            ("零件与打印件数", "base×1、body×1、plate×1、knob×2（knob.stl 打 2 次，共 5 件）"),
-            ("Bambu 整盘实切", "含两个旋钮一整盘 0 支撑打完；五金另需 M3×16×2 + M3 螺母×2"),
-            ("主板与螺丝", "ESP32 放在可动主机舱板坑里；屏幕线内部固定长度；USB-C 从舱后出"),
-            ("打印要点", "旋钮平放打印（六角沉孔朝上），侧舱与底座平放免支撑；轴孔为水滴孔免桥接塌陷"),
-        ],
-        "style_tag": "关键词：手调仰角、阻尼旋钮、远近通吃、桌面小仪器",
     },
 }
 
@@ -507,14 +489,11 @@ def build_board_detail(ns, key, paths, out_path):
     sp = specs[key]
     meta = DETAIL_META[key]
     sl = SL["variants"][key]
-    alpha_txt = f"{sp['alpha']:.0f}°" if key != "R4_weicang" else f"18°–38°（标称 {sp['alpha']:.0f}°）"
-
-    has_angle_strip = key == "R4_weicang"
-    H = 2850 if has_angle_strip else 2330
+    H = 2330
     W = 2300
     cv = Image.new("RGBA", (W, H), P + (255,))
     d = ImageDraw.Draw(cv)
-    BIG_T = {"R1_shanlan": "R1 山岚 · 圆润楔形", "R2_fangtang": "R2 方糖 · 硬糖复古", "R3_tingsong": "R3 听松 · 留白相框", "R4_weicang": "R4 微舱 · 阻尼俯仰"}
+    BIG_T = {"R1_shanlan": "R1 山岚 · 圆润楔形", "R2_fangtang": "R2 方糖 · 硬糖复古", "R3_tingsong": "R3 听松 · 留白相框"}
     header(cv, BIG_T[key],
            meta["sub"],
            [(f"整盘 {sl['grams_main']}g PLA", ns["BLUE_SOFT"], (47, 111, 237)),
@@ -535,7 +514,7 @@ def build_board_detail(ns, key, paths, out_path):
         # 下方两个标注按目标点投影 X 排序配对到左/右框 -> 单调匹配数学上不交叉
         bottom_items = []
         for k_a, t1, t2 in [
-            ("grille", "底座前唇斜格栅", "7 道斜槽进风，后壁竖槽排热"),
+            ("grille", "底座前唇竖直浅槽", "深 1.2mm 装饰线；散热走底孔与后壁竖槽"),
             ("base_side", "正面 0 螺丝", "底部 4×M2×8 深井藏头锁付"),
         ]:
             if k_a in anchors:
@@ -562,10 +541,7 @@ def build_board_detail(ns, key, paths, out_path):
     for (vk, vtitle, vcap), (vx0, vy0, vx1, vy1) in zip(meta["views"], positions):
         card(cv, [vx0, vy0, vx1, vy1])
         fit_one_line(d, vtitle, vx0 + 18, vy0 + 14, vx1 - vx0 - 36, 21, fill=INK, bold=True, F=F)
-        if vk != "R4_wires":
-            place_on_mat(cv, paths[vk], (vx0 + 14, vy0 + 52, vx1 - 14, vy1 - 44), bg=(235, 232, 225), radius=12, pad=8)
-        else:
-            place_image(cv, paths[vk], (vx0 + 14, vy0 + 52, vx1 - 14, vy1 - 44), trim_alpha=False)
+        place_on_mat(cv, paths[vk], (vx0 + 14, vy0 + 52, vx1 - 14, vy1 - 44), bg=(235, 232, 225), radius=12, pad=8)
         fit_one_line(d, vcap, vx0 + 18, vy1 - 38, vx1 - vx0 - 36, 15, fill=MUT, F=F)
 
     # 配色区（相对盒高度自适应）
@@ -585,7 +561,7 @@ def build_board_detail(ns, key, paths, out_path):
             cx1 = cx0 + inner_w
             card(cv, [cx0, inner_top, cx1, inner_bot], fill=(250, 249, 245), outline=(235, 232, 224), radius=16)
             # 色点 + 名称
-            dots = [sc.get("base"), sc.get("shell") or sc.get("body"), sc.get("ring"), sc.get("dot"), sc.get("seal"), sc.get("knob")]
+            dots = [sc.get("base"), sc.get("shell"), sc.get("ring"), sc.get("dot"), sc.get("seal")]
             dots = [x for x in dots if x][:5]
             dx = cx0 + 18
             for hx in dots:
@@ -595,31 +571,8 @@ def build_board_detail(ns, key, paths, out_path):
             place_on_mat(cv, paths[f"{key}_s{i}"], (cx0 + 14, inner_top + 52, cx1 - 14, inner_top + int(ih * 0.76)), bg=(235, 232, 225), radius=12, pad=8)
             draw_wrapped(d, sc["note"], cx0 + 18, inner_top + int(ih * 0.78), inner_w - 36, F(15), fill=MUT, line_gap=3)
 
-    if not has_angle_strip:
-        draw_schemes((40, 1335, 2260, 1985))
-        spec_y0, spec_y1 = 2005, 2265
-    else:
-        # R4 三档角度演示横条
-        card(cv, (40, 1335, 2260, 1945))
-        d.text((64, 1352), "阻尼俯仰手调演示 · 同一正侧面机位看 18° / 28° / 38°（主机舱带主板一起转，内部走线不动）", font=F(23, True), fill=INK)
-        ang_cards = [
-            (18, "R4_ang18", "18° 偏直立：放远靠显示器", "入射角随距离自然变小，视角端正像小显示器"),
-            (28, "R4_ang28", "28° 标准斜靠（STL 导出角）", "近中距均衡，预研 STL 按此标称角导出"),
-            (38, "R4_ang38", "38° 深后倾：近放键盘前", "放在手边很近时仰角加大，屏幕抬头迎向眼睛"),
-        ]
-        sp4 = specs["R4_weicang"]
-        for i, (a, vk, t1, t2) in enumerate(ang_cards):
-            cx0 = 64 + i * (710 + 18)
-            cx1 = cx0 + 710
-            card(cv, [cx0, 1402, cx1, 1925], fill=(250, 249, 245), outline=(234, 232, 224), radius=16)
-            fit_one_line(d, t1, cx0 + 20, 1414, 670, 22, fill=ACC if a != 28 else INK, bold=True, F=F)
-            place_on_mat(cv, paths[vk], (cx0 + 20, 1450, cx1 - 20, 1848), bg=(235, 232, 225), radius=12, pad=6)
-            _, zc_a = r4_center_at(a, sp4["alpha0"], sp4["y_wc"], sp4["z_wc"], sp4["hinge"]["y"], sp4["hinge"]["z"])
-            inc_a_30 = calc_inc(a, zc_a, L=300)[1]
-            note = f"近看 30cm 入射夹角 {inc_a_30:.1f}°（A 53.7°）。{t2}"
-            draw_wrapped(d, note, cx0 + 20, 1854, 670, F(15), fill=MUT, line_gap=3)
-        draw_schemes((40, 1965, 2260, 2565))
-        spec_y0, spec_y1 = 2585, 2790
+    draw_schemes((40, 1335, 2260, 1985))
+    spec_y0, spec_y1 = 2005, 2265
 
     # 底部打印规格四栏
     card(cv, (40, spec_y0, 2260, spec_y1))
@@ -636,7 +589,7 @@ def build_board_detail(ns, key, paths, out_path):
     cv.convert("RGB").save(out_path, quality=95)
 
 
-# ---------- Board 7：结构继承与打印装配 ----------
+# ---------- Board 6：结构继承与打印装配 ----------
 
 def build_board_structure(ns, paths, out_path):
     F, P = ns["F"], ns["PAPER"]
@@ -655,19 +608,21 @@ def build_board_structure(ns, paths, out_path):
     card(cv, (40, 162, 1140, 905))
     d.text((64, 178), "内部走线透视：排针后倾后顺势靠近主板上方", font=F(23, True), fill=INK)
     place_image(cv, paths["R1_wires_xray"], (62, 222, 1118, 782), trim_alpha=False)
-    draw_wrapped(d, "蓝/彩色细管为屏幕到主板的 8 根杜邦线（预览示意路径）。屏幕向后倾后，顶边排针不再悬在最前上方，而是退到主板上方偏后位置，内部线顺势上行；R4 主板与屏幕同在旋转舱内，调角度时内部线一根都不弯。",
+    draw_wrapped(d, "彩色细管为屏幕到主板的 8 根杜邦线（预览示意路径）。屏幕向后倾后，顶边排针不再悬在最前上方，而是退到主板上方偏后位置，内部线顺势上行；接线与检查都在斜壳尚未套下的敞口阶段完成。",
                  64, 790, 1052, F(16), fill=MUT, line_gap=4)
 
-    # 右上：4 款打印床摆盘 2×2
+    # 右上：3 款打印床摆盘一排三列放大展示
     card(cv, (1160, 162, 2260, 905))
     d.text((1184, 178), "Bambu 打印床摆盘示意：同款一整板放下、免支撑", font=F(23, True), fill=INK)
-    bed_boxes = [(1184, 224, 1700, 538), (1720, 224, 2236, 538), (1184, 554, 1700, 872), (1720, 554, 2236, 872)]
-    for (k, short), (bx0, by0, bx1, by1) in zip([("R1_shanlan", "R1 山岚"), ("R2_fangtang", "R2 方糖"), ("R3_tingsong", "R3 听松"), ("R4_weicang", "R4 微舱")], bed_boxes):
+    d.text((1184, 214), "三款均通过原生 CLI 实切：0 警告、0 支撑路径；各零件底面已贴床。", font=F(16), fill=MUT)
+    for (k, short), bx0 in zip([("R1_shanlan", "R1 山岚"), ("R2_fangtang", "R2 方糖"), ("R3_tingsong", "R3 听松")], [1184, 1539, 1894]):
+        bx1, by0, by1 = bx0 + 342, 252, 870
         card(cv, [bx0, by0, bx1, by1], fill=(250, 249, 245), outline=(234, 232, 224), radius=14)
         sl = SL["variants"][k]
-        fit_one_line(d, f"{short} 整盘：{sl['grams_main']}g · {sl['model_printing_time']}", bx0 + 14, by0 + 10, bx1 - bx0 - 28, 17, fill=INK, bold=True, F=F)
-        place_on_mat(cv, paths[f"bed_{k}"], (bx0 + 10, by0 + 36, bx1 - 10, by1 - 30), bg=(233, 230, 223), radius=10, pad=4)
-        fit_one_line(d, "0 警告 · 0 支撑路径 · 各件平底贴床", bx0 + 14, by1 - 28, bx1 - bx0 - 28, 14, fill=GRN, bold=True, F=F)
+        fit_one_line(d, f"{short} 整盘", bx0 + 14, by0 + 14, bx1 - bx0 - 28, 19, fill=INK, bold=True, F=F)
+        fit_one_line(d, f"{sl['grams_main']}g · {sl['model_printing_time']}", bx0 + 14, by0 + 44, bx1 - bx0 - 28, 16, fill=INK, bold=True, F=F)
+        place_on_mat(cv, paths[f"bed_{k}"], (bx0 + 10, by0 + 80, bx1 - 10, by1 - 58), bg=(233, 230, 223), radius=10, pad=6)
+        fit_one_line(d, "0 警告 · 0 支撑 · 平底贴床", bx0 + 14, by1 - 38, bx1 - bx0 - 28, 15, fill=GRN, bold=True, F=F)
 
     # 中行：新内托板 vs A 内侧面（同源证明）
     for x, title, img, lines in [
@@ -689,14 +644,14 @@ def build_board_structure(ns, paths, out_path):
 
     # 底部：装配顺序与五金参数表
     card(cv, (40, 1675, 2260, 2265))
-    d.text((64, 1692), "装配顺序与五金兼容（R1–R3 固定角款共用一套装配逻辑；R4 为旋钮铰链款）", font=F(23, True), fill=INK)
+    d.text((64, 1692), "装配顺序与五金兼容（R1–R3 共用一套装配逻辑与五金规格，正面 0 螺丝）", font=F(23, True), fill=INK)
 
     steps = [
         ("① 屏幕上内托板", "屏幕排针朝背坑侧，4 颗 M2×3 沉头从背面拧入 Φ1.8 圆坑（与现款 A 完全相同）"),
-        ("② ESP32 入板坑", "Type-C 朝后壁开口：Pro Mini（18×24）直接放入；Super Mini 先在板坑 +Y 端放 1.4mm 补片"),
+        ("② ESP32 入板坑", "Super Mini（18×22.6）Type-C 朝后直放入 22.8 紧配坑，凸尾伸入后壁让位口即卡住（免补片）"),
         ("③ 敞口插杜邦线", "内托板下端放入底座前部定位槽；此时底座与腔体完全敞开，接线不摸黑"),
         ("④ 外壳沿导槽套下", "楔形斜壳左右导槽顺着屏托板滑下，落在底座顶面定位；插线在外部空间弯折顺畅"),
-        ("⑤ 底面藏头锁付", "底面 4 个深井各拧 1 颗 M2×8 自攻（头坐 Z=7.8 台肩，入壳旋合约 5.8mm，孔顶不穿出）"),
+        ("⑤ 底面藏头锁付", "底面 4 个深井各拧 1 颗 M2×8 自攻（台肩 Z=7.8 / R3 为 6.8，入壳约 5.8mm 不穿出）"),
     ]
     sw = (2220 - 24 - 4 * 14) / 5
     for i, (st, sb) in enumerate(steps):
@@ -706,14 +661,14 @@ def build_board_structure(ns, paths, out_path):
         draw_wrapped(d, st, sx0 + 12, 1752, sw - 24, F(19, True), fill=ACC, line_gap=3)
         draw_wrapped(d, sb, sx0 + 12, 1792, sw - 24, F(15), fill=(60, 63, 70), line_gap=4)
 
-    sp_sl = SL["shared"]["supermini_spacer_1p4mm"]
     hw_rows = [
-        ["项目", "R1 / R2 / R3 固定倾角款", "R4 阻尼俯仰款", "共用 Super Mini 转换补片"],
-        ["外壳自攻螺丝", "M2×8 自攻 ×4（底面深井锁付，正面无孔）", "不用底部合壳 M2（改用侧轴 M3 夹紧）", f"补片实测 {sp_sl['grams_main']}g / {sp_sl['model_printing_time']}（切片）"],
-        ["屏幕固定", "M2×3 沉头 ×4（沿用现有规格与内托板孔位）", "同左：内托板在 body 导槽中，正面无孔", "补片平放 1.4mm 厚（0.2×7 层精确出层）"],
-        ["额外五金（R4）", "不需要新五金（沿用你手里的 M2×8 与 M2×3）", "M3×16 外六角头螺丝×2 + M3 六角螺母×2", "换板时从抠手耳取出/放入即可，免工具"],
+        ["项目", "R1 / R2 / R3 固定倾角款（上盖未动）", "Super Mini 与后部 Type-C 实测配合"],
+        ["板坑与主板", "18.4 × 22.8 紧配坑（Super Mini 18×22.6 直装稍卡紧免补片）", "射线实测坑长 22.800mm；凸尾 23.5mm 伸入让位孔不顶壁"],
+        ["后沿与 Type-C", "后壁走廊 2.5mm + 小圆孔 10.8×4.8 R1.5（底 2.0 顶 6.8）", "开口底边 2.0 低于坑底 2.4；插头贴底直插"],
+        ["裙边与圆角", "左右前裙边 1.50mm，后沿为短悬桥内收（后裙边 0.70mm）", "后角 R7.5/5.5/9.5 平滑过渡；ESP 板坑不动"],
+        ["外壳自攻螺丝", "M2×8 自攻 ×4（底面 Φ4.4 深井锁付，正面无孔）", "不需新五金（沿用现有 M2×8 与屏 M2×3×4）"],
     ]
-    draw_table_fit(cv, (64, 1968, 2236, 2248), [1.2, 2.4, 2.4, 2.0], hw_rows, F, max_font=17, min_font=13)
+    draw_table_fit(cv, (64, 1968, 2236, 2248), [1.3, 2.9, 2.8], hw_rows, F, max_font=16, min_font=11)
 
     footer(cv, F, INK, MUT, W, H - 36, VE, SL)
     cv.convert("RGB").save(out_path, quality=95)
@@ -744,8 +699,8 @@ async def compose_all(render_all_raw_fn, make_diagrams_fn, ns):
     ns["ANCHORS"] = anchors
     diag_geo, diag_bars = make_diagrams_fn()
 
-    print("开始排版 7 张成品图板...", flush=True)
-    b1 = out_dir / "00_四款新外观总览.png"
+    print("开始排版 6 张成品图板...", flush=True)
+    b1 = out_dir / "00_三款新外观总览.png"
     b2 = out_dir / "01_人体工学与视角实测.png"
     build_board_overview(ns, paths, b1)
     build_board_ergo(ns, paths, b2, diag_geo, diag_bars)
@@ -755,15 +710,14 @@ async def compose_all(render_all_raw_fn, make_diagrams_fn, ns):
         "R1_shanlan": "02_R1_山岚_圆润楔形.png",
         "R2_fangtang": "03_R2_方糖_硬糖复古.png",
         "R3_tingsong": "04_R3_听松_留白相框.png",
-        "R4_weicang": "05_R4_微舱_阻尼俯仰.png",
     }
     for key, fn in name_map.items():
         p = out_dir / fn
         build_board_detail(ns, key, paths, p)
         outs.append(p)
-    b7 = out_dir / "06_结构继承与打印装配.png"
-    build_board_structure(ns, paths, b7)
-    outs.append(b7)
+    b6 = out_dir / "05_结构继承与打印装配.png"
+    build_board_structure(ns, paths, b6)
+    outs.append(b6)
 
     print("全部图板已输出：", flush=True)
     for p in outs:

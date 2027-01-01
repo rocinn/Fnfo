@@ -27,10 +27,11 @@ win_r = 2.6;
 win_ch = 0.4;
 win_cy_pos = win_cy;
 
-W_base = 56.0;
-Y_rear_base = -25.0;
-D_base = 49.0;         // Y ∈ [-25, +24]
-r_base = 12.0;
+W_base = 53.0;
+Y_rear_base = -24.2;
+D_base = 47.356;       // Y ∈ [-24.2, +23.156]：前沿/左右裙边仍 1.5mm；后沿内收 0.8mm 缩短悬桥（后裙边 0.7mm）
+r_base = 9.5;          // 后角半径 R9.5 平滑顺延
+r_base_front = 5.0;    // 前角按评审反馈由 R6.4 微收小到 R5.0（更利落一点，后角同心 R9.5 与裙边 1.5 不变）
 
 boss_x = 23.0;
 boss_yr = -11.5;
@@ -38,7 +39,7 @@ boss_yf = 12.5;
 
 module r3_base_world() {
     difference() {
-        plinth_blank(W_base, Y_rear_base, D_base, H_b, r_base, ch = 0.6);
+        plinth_blank(W_base, Y_rear_base, D_base, H_b, r_base, ch = 0.6, r_front = r_base_front);
         base_common_cut(W_base, Y_rear_base, D_base, H_b, boss_x, boss_yr, boss_yf, "R3");
         plate_socket_cut(alpha, Y_wc, Z_wc);
     }
@@ -56,6 +57,7 @@ module r3_shell_world() {
         boss_x = boss_x, boss_yr = boss_yr, boss_yf = boss_yf,
         pilot_depth = 9.5,
         rear_vents = true, rear_vent_style = "round",
+        inner_sign_mark = "R3",
         seal = true,
         mat_step_w = 33.2, mat_step_h = 22.2, mat_step_r = 5.2, mat_step_d = 0.7
     );

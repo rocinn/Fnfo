@@ -47,10 +47,11 @@ Z_sv = 26.0;
 pz_sv = 12.0;
 Y_sv = Y_wc + (-sin(alpha) * (Z_sv - Z_wc) - pz_sv) / cos(alpha); // ≈ -2.61，位于导槽后方的侧壁后翼实心区
 
-W_base = 54.0;
-Y_rear_base = -27.0;
-D_base = 53.0;         // Y ∈ [-27, +26]
-r_base = 5.0;
+W_base = 53.0;
+Y_rear_base = -25.7;
+D_base = 48.728;       // Y ∈ [-25.7, +23.028]：前沿/左右裙边仍 1.5mm；后沿内收 0.8mm 缩短悬桥（后裙边 0.7mm）
+r_base = 5.5;          // 后角半径 R5.5 平滑顺延
+r_base_front = 2.4;    // 前角按上盖前角曲率顺延（~0.9 + 1.5）
 
 boss_x = 23.0;
 boss_yr = -15.0;
@@ -58,7 +59,7 @@ boss_yf = 14.0;
 
 module r2_base_world() {
     difference() {
-        plinth_blank(W_base, Y_rear_base, D_base, H_b, r_base, ch = 0.5);
+        plinth_blank(W_base, Y_rear_base, D_base, H_b, r_base, ch = 0.5, r_front = r_base_front);
         base_common_cut(W_base, Y_rear_base, D_base, H_b, boss_x, boss_yr, boss_yf, "R2");
         plate_socket_cut(alpha, Y_wc, Z_wc);
 
@@ -80,6 +81,7 @@ module r2_shell_world() {
         boss_x = boss_x, boss_yr = boss_yr, boss_yf = boss_yf,
         pilot_depth = 9.5,
         rear_vents = true, rear_vent_style = "slot",
+        inner_sign_mark = "R2",
         ring_w = ring_w, ring_h = ring_h, ring_r = ring_r, ring_depth = ring_depth,
         chin_l = chin_l, chin_py = chin_py, chin_w = chin_w, chin_d = chin_d, chin_x = chin_x,
         dot_r = dot_r, dot_x = dot_x, dot_py = dot_py, dot_depth = dot_depth,

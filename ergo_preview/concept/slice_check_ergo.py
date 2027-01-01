@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""对 R1~R4 预研打印 STL 做 Bambu Studio 原生 CLI 实切片验证（仅预研，不生成正式发行 3MF）。
+"""对 R1~R3 预研打印 STL 做 Bambu Studio 原生 CLI 实切片验证（仅预研，不生成正式发行 3MF）。
 
 验证内容（与仓库正式 D/E/F 3MF 验证同级标准）：
   - 每款单件 STL 与整盘合并 STL 经「原生模板生成 → 排盘回写（--arrange 1 仅平移、--orient 0 不旋转）→ 切片」
@@ -82,7 +82,6 @@ JOBS_SPEC = {
     "R2_fangtang": [("base", "base.stl", 1), ("shell", "shell.stl", 1), ("plate", "plate.stl", 1),
                     ("ring", "ring.stl", 1), ("bar", "bar.stl", 1), ("dot", "dot.stl", 1)],
     "R3_tingsong": [("base", "base.stl", 1), ("shell", "shell.stl", 1), ("plate", "plate.stl", 1), ("seal", "seal.stl", 1)],
-    "R4_weicang": [("base", "base.stl", 1), ("body", "body.stl", 1), ("plate", "plate.stl", 1), ("knob", "knob.stl", 2)],
 }
 
 PREP_DONE = False
