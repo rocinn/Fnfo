@@ -46,6 +46,10 @@
  *   底部分割线下移至 y=56、底部 9x15B 适中字号 IP（无右端小方块）
  * 2.3.14 界面：default（1）/ card（2）/ bars（3）底部页脚文字行带对齐整个底部区域
  *   （分别为 57..79、59..79、65..79），文字在底部区域/色块内按墨迹上下居中（原行带偏上 1~2px）
+ * 2.3.17 调光：TFT_BL_PIN 默认 GPIO3，BLK 接 GPIO3 时用 5kHz LEDC PWM 按 level(0..100) 调背光亮度；
+ *   命令扩展为 {"cmd":"backlight","on":true/false,"level":0..100}（level 可省略，沿用当前亮度）
+ * 2.3.16 背光：新增串口命令 {"cmd":"backlight","on":true/false}（应答 {"ok":true,"backlight":...}），
+ *   支持 exe 状态页背光开关；BLK 接 3V3 直供时用面板 DISPON/DISPOFF 熄/亮屏，也可定义 TFT_BL_PIN 驱动 GPIO
  * 2.3.15 界面：新增 tiga（界面 8，F 光之色带主题屏 uiType="tiga"）——赤红 CPU / 蓝紫 MEM 两条 19 段
  *   平直光带计量条（原 V 光带直接拉平，4×3 段块从中心向两侧展开点亮，屏幕内无蓝点）+ 顶行实时设备名/时钟 + 中央 10x20 大 IP
  *   + 底部温度与上下行网速条（直接调用共享规范头文件 ui_tiga.h，与 tiga_preview 同源生成），
@@ -76,7 +80,7 @@
  *   GND -> GND       VCC -> 3V3
  *   SCL -> GPIO9     SDA -> GPIO8      （与 OLED 版相同的两根线）
  *   RES -> GPIO10    DC  -> GPIO4      CS  -> GPIO5
- *   BLK -> 3V3（背光常亮）
+ *   BLK -> GPIO3（2.3.17 起默认 PWM 调光/开关；若接 3V3 常亮需把 TFT_BL_PIN 改为 -1）
  *
  * 显示微调（烧录后画面不对再改）:
  *   画面整体偏移/卷边 -> 调 TFT_COL_OFFSET / TFT_ROW_OFFSET（不同批次常见 0/1/24/26）
@@ -116,7 +120,7 @@
 #include <freertos/semphr.h>
 
 // ---- 配置宏（按需修改后重新烧录）----
-#define FNFO_FW_VERSION   "2.3.15"
+#define FNFO_FW_VERSION   "2.3.17"
 // dash 布局顶栏时钟时区偏移（秒）：推送 ts 为 UTC Unix 时间戳，默认东八区 UTC+8
 #define FNFO_UTC_OFFSET_SEC (8L * 3600L)
 // BLE 广播名前缀（≤29 字符约束见 protocomm_ble.h MAX_BLE_DEVNAME_LEN）：运行期拼接
@@ -143,7 +147,11 @@ uint8_t fnfoServiceUuid[16] = {
 #define TFT_CS    5
 #define TFT_DC    4
 #define TFT_RST   10
-// 屏 BLK（背光）接 3V3 常亮，不占引脚
+// 屏 BLK（背光）接 GPIO3 时用 LEDC PWM 调亮度并支持开关（推荐，背光 LED 真正断电/调流）；
+// 若 BLK 仍接 3V3 电源脚直供，可改回 -1（仅用面板 DISPON/DISPOFF 控制熄屏/亮屏，无法调 LED 亮度）
+#define TFT_BL_PIN 3
+#define TFT_BL_PWM_FREQ 5000
+#define TFT_BL_PWM_RES  8
 
 // ---- 面板参数 ----
 #define TFT_COL_OFFSET 26               // 绿板 ST7735S 典型值，画面偏移时先调这里
@@ -348,6 +356,8 @@ bool online = false;
 unsigned long lastRx = 0;                     // 上次收到数据的时刻
 const unsigned long OFFLINE_MS = 3000;        // 超时判定阈值（毫秒）
 uint8_t lastAnimState = 0xFF;                 // 上次绘制的动画状态键（按需重绘：键不变不刷屏）
+bool backlightOn = true;                      // 屏幕背光开关状态（2.3.16 起支持串口 backlight 命令）
+uint8_t backlightLevel = 100;                 // 背光亮度百分比 0..100（2.3.17 起 TFT_BL_PIN PWM 调光）
 uint8_t colorsApplied = 0;                    // 2.3.5：当前帧生效的配色覆盖键数（诊断用）
 
 // ---- 双通道数据优先级：串口(0) > 蓝牙(1) ----
@@ -496,6 +506,10 @@ void setup() {
   Serial.begin(115200);
   Serial.println("[fnfo-2.1] boot");
   gfx->begin(40000000);
+  if (TFT_BL_PIN >= 0) {
+    ledcAttach(TFT_BL_PIN, TFT_BL_PWM_FREQ, TFT_BL_PWM_RES);   // BLK 接 GPIO 时 5kHz PWM 调光
+    ledcWrite(TFT_BL_PIN, 255);
+  }
   canvas->begin();                            // 分配 160x80 帧缓冲（约 25KB）
   canvas->setUTF8Print(true);                 // 中文按 UTF-8 解码（库默认关闭）
   drawIdle(0, "启动中");
@@ -600,6 +614,24 @@ static uint32_t fnfo_crc32(const uint8_t* data, size_t len) {
   return c ^ 0xFFFFFFFFu;
 }
 
+// 背光开关与亮度：TFT_BL_PIN 有效时用 LEDC PWM 调节背光 LED 电流（level 0..100%）；
+// 同时发送面板 DISPON/DISPOFF，保证 level=0 或关闭时面板彻底熄灭，画布内容保持不丢
+void setBacklight(bool on, uint8_t level) {
+  if (level > 100) level = 100;
+  backlightOn = on;
+  backlightLevel = level;
+  if (TFT_BL_PIN >= 0) {
+    uint32_t duty = on ? ((uint32_t)level * 255u + 50u) / 100u : 0u;
+    ledcWrite(TFT_BL_PIN, duty);
+  }
+  bool panelOn = on && (TFT_BL_PIN < 0 || level > 0);
+  bus->sendCommand(panelOn ? 0x29 : 0x28);    // ST7735 DISPON / DISPOFF
+  if (on) {
+    lastAnimState = 0xFF;                     // 强制待机/数据页下一帧整帧重绘
+    canvas->flush();
+  }
+}
+
 void parseLine(String line) {
   jsonDoc.clear();
   if (deserializeJson(jsonDoc, line)) return;
@@ -617,9 +649,29 @@ void parseLine(String line) {
     st["last_serial_rx_ms"] = lastRxSerial ? millis() - lastRxSerial : 0;
     st["last_ble_rx_ms"] = lastRxBle ? millis() - lastRxBle : 0;
     st["colors_set"] = colorsApplied;      // 2.3.5：生效的非默认配色键数
+    st["backlight"] = backlightOn;
+    st["level"] = backlightLevel;
+    st["bl_pin"] = TFT_BL_PIN;
     serializeJson(st, Serial);
     Serial.println();
     return;
+  }
+
+  if (strcmp(cmd, "backlight") == 0) {
+    bool on = jsonDoc["on"] | true;
+    int lvl = jsonDoc["level"] | (backlightLevel > 0 ? (int)backlightLevel : 100);
+    if (lvl < 0) lvl = 0;
+    if (lvl > 100) lvl = 100;
+    setBacklight(on, (uint8_t)lvl);
+    JsonDocument br;
+    br["ok"] = true;
+    br["backlight"] = backlightOn;
+    br["level"] = backlightLevel;
+    br["bl_pin"] = TFT_BL_PIN;
+    serializeJson(br, Serial);
+    Serial.println();
+    Serial.flush();
+    return;                                  // 命令通道：不触发 applyJson / 心跳刷新
   }
 
   if (strcmp(cmd, "screenshot") == 0) {

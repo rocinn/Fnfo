@@ -46,9 +46,10 @@
 | RES | GPIO10 |
 | DC | GPIO4 |
 | CS | GPIO5 |
-| BLK | 3V3（背光常亮） |
+| BLK | GPIO3（丝印 `3`，PWM 调光/真开关，2.3.17+ 固件默认）；也可接 3V3 常亮（需把 `TFT_BL_PIN` 改 `-1`） |
 
 > 注：GPIO8 兼板载蓝色 LED、GPIO9 兼 BOOT 按键，请勿另作他用。SCL/SDA 与 OLED 版接线相同，可直接换屏。
+> 背光位置参考（Type-C 口朝上俯视芯片面）：左侧从上往下为 `5V / G / 3.3 / 4(DC) / 3(BLK)`，GPIO3 在左侧第 5 针、紧挨 DC 下方。`TFT_BL_PIN = 3` 时若 BLK 仍接 3V3，背光 LED 不经过 GPIO 故滑块不能调 LED 亮度，需把 BLK 挪到丝印 `3`；改接 3V3 直供又想保留熄屏功能时把 `TFT_BL_PIN` 设为 `-1`，此时用面板 `DISPON/DISPOFF` 控亮/熄屏（背光 LED 仍有微光）。
 
 ## 3. 屏幕布局
 
@@ -185,7 +186,8 @@
 
 串口诊断命令（每行一条 JSON，115200）：
 
-- `{"cmd":"status"}` → 回报固件版本、通道状态、heap 等单行 JSON
+- `{"cmd":"status"}` → 回报固件版本、通道状态、heap、背光状态（`backlight` / `level` / `bl_pin`）等单行 JSON
+- `{"cmd":"backlight","on":true/false,"level":0..100}`（2.3.16 起，亮度 `level` 自 2.3.17 起且可省略）→ 控制背光开关与亮度并回报 `{"ok":true,"backlight":...,"level":...,"bl_pin":...}`。`TFT_BL_PIN` 指向有效 GPIO 时用 5kHz LEDC PWM 调背光 LED 亮度并同步面板 `DISPON/DISPOFF`；`-1` 时仅用面板 `DISPON/DISPOFF`。应用侧在状态页「串口设置 → 屏幕背光」提供开关与亮度滑块（`POST /api/backlight`，由推送主循环安全点下发并等固件确认，配置写入 `BACKLIGHT` / `BACKLIGHT_LEVEL` 持久化，串口重连后自动补发同步）
 - `{"cmd":"screenshot"}`（2.3.1 起）→ 回报文本头 `SCREENSHOT:25600` + 换行符（LF） + 25600 字节小端 RGB565 画布像素（不刷屏、不改状态）；2.3.9 起在这 25,600 字节像素后再附一行 10 字节 CRC32 文本尾 `\nXXXXXXXX\n`（旧工具只取前 25,600B 不受影响，新状态页桥端会自动校验 CRC 并在坏帧时重试）。支持两种回读方式：
   - **开着推送程序时**：fnOS / PC 状态页「真机屏幕画面」卡片点「抓取当前屏幕」（`POST /api/screenshot`），由推送进程在安全点独占串口回读并显示 PNG，不影响推送
   - **未开推送程序时（命令行）**：`python tools/screen_capture.py COM4 out.png`（或 Linux `/dev/ttyACM0`），保存 4 倍放大的真机像素 PNG
@@ -276,7 +278,7 @@ appcenter-cli install-fpk fnfo-v<版本号>.fpk   # 命令行直装（推荐，�
 5. 上传完成后，把 ESP32 从电脑拔下，插到 NAS 的 USB 口。
 6. 首次点亮如画面偏移/颠倒/偏色，按 sketch 文件头注释里的宏微调（`TFT_COL_OFFSET` / `TFT_ROW_OFFSET` / 旋转参数 / `TFT_IPS` / `TFT_BGR`）。
 
-### 6.1 Fnfo 2.x 固件 `firmware/fnfo20`（串口 + 蓝牙双通道，当前版本 2.3.15）
+### 6.1 Fnfo 2.x 固件 `firmware/fnfo20`（串口 + 蓝牙双通道，当前版本 2.3.17）
 
 在保留 1.x 经典/卡片显示布局的基础上：
 
@@ -294,7 +296,8 @@ appcenter-cli install-fpk fnfo-v<版本号>.fpk   # 命令行直装（推荐，�
   - 2.0 起的 Wi-Fi 配网/重配网/HTTP API/mDNS 已移除；BLE 只用于数据传输，
     protocomm 走 raw API（不加载配网管理器，完全不触碰 Wi-Fi）
 - **多通道数据接收 + 优先级**：串口(0) > 蓝牙(1)，3 秒接管（见第 4 节）
-- **串口诊断命令**：`{"cmd":"status"}` 回报固件版本 / BLE 就绪 / heap / 各通道最近收包时间；`{"cmd":"screenshot"}`（2.3.1 起）回读画布 160×80 RGB565 像素供本机核对
+- **背光开关与 PWM 调光（2.3.16 / 2.3.17，已在 COM4 真机验证）**：`TFT_BL_PIN` 默认 `3`（GPIO3，5kHz 8 位 LEDC PWM），状态页开关控制背光通断、滑块 5%–100% 调亮度；`TFT_BL_PIN = -1` 兼容 BLK 接 3V3 直供接线（面板级熄/亮屏）
+- **串口诊断命令**：`{"cmd":"status"}` 回报固件版本 / BLE 就绪 / heap / 各通道最近收包时间；`{"cmd":"screenshot"}`（2.3.1 起）回读画布 160×80 RGB565 像素供本机核对；`{"cmd":"backlight"}`（2.3.16 起）控制背光
 - **省电（2.2.1）**：CPU 降到 80MHz、loop 节流（`delay(10)`）、等待动画按需重绘（天线灯/眨眼/文案状态变化才整帧刷新，视觉节奏不变）——显示效果与 2.2 完全一致，整板电流 ~110mA → ~60mA 级，充电宝续航约翻倍
 
 烧录参数：
@@ -415,7 +418,7 @@ runner 自带，无需自建）。
 | 红蓝颜色对调 | sketch 顶部 `TFT_BGR` 改 `false` |
 | 画面上下颠倒 | sketch 里旋转参数 `3` 改 `1` |
 | 花屏/雪花点 | sketch 里 SPI 频率 `40000000` 降到 `20000000`；SPI 杜邦线尽量短 |
-| 背光不亮 | BLK 引脚要接 3V3 |
+| 背光不亮 / 滑块调亮度无效 | `TFT_BL_PIN=3` 时检查 BLK 是否接在丝印 `3`（不是 `3.3`），且 exe 状态页背光开关处于开启；BLK 接 3V3 常亮时需把 `TFT_BL_PIN` 改为 `-1` |
 | 中文显示不了 | 确认 U8g2 库已安装（Arduino_GFX 从它取中文字库） |
 | 编译报错 `'ESP_INTR_CPU_AFFINITY_AUTO' was not declared` / `'PERIPH_RCC_ATOMIC' was not declared` | GFX 库 1.6.9/1.7.0 按「核心主版本 ≥3」启用 IDF 5.3+ 的 API，但 core 3.0.x 用 IDF 5.1。本机已打两处补丁：`GFX.../src/databus/Arduino_ESP32SPI.cpp` 改为 IDF <5.3 走 legacy `periph_ctrl` API；SDK 头 `esp_attr.h` 的 `FLAG_ATTR_IMPL` 加 `extern "C++"` 包裹（-cn 重打包缺上游修复，缺失时任何 sketch 都报 `conflicting declaration of C function`）。升级 esp32 核心 ≥3.1 后这两处补丁可去除；报错 `'PERIPH_SPI2_MODULE' was not declared` 是旧 4.0.0-alpha 环境遗留，现已改用 3.0.7-cn（安装源见 6.1） |
 | 小数项显示 0 | `doc["x"] \\| 0` 对 double 会返回默认值，必须用 `doc["x"].as<float>()`（本版已处理） |

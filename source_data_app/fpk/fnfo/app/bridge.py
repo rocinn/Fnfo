@@ -145,7 +145,8 @@ UI_COLORS_CFG = _load_ui_colors()
 # 格式与 NAS 端 bridge.conf 相同，_rewrite_conf 可直接回写），把白名单键注入环境——
 # 显式设置的环境变量优先，空值跳过（沿用各键默认值）。源码运行/无文件时自然跳过。
 _PC_CONF_KEYS = ("SERIAL_DEV", "PUSH_INTERVAL", "STATUS_PORT", "UI_TYPE", "THEME",
-                 "SERIAL_PUSH", "BLE_PUSH", "BLE_ADAPTER", "BLE_DEVICE_ADDR", "UI_COLORS")
+                 "SERIAL_PUSH", "BLE_PUSH", "BLE_ADAPTER", "BLE_DEVICE_ADDR", "UI_COLORS",
+                 "BACKLIGHT", "BACKLIGHT_LEVEL")
 
 def _load_pc_conf():
     if os.name != "nt" or not getattr(sys, "frozen", False):
@@ -209,6 +210,14 @@ def _env_on(key, default):
 # 2.1 双通道：串口（默认开）与 BLE 可同时推送（互不阻塞）
 SERIAL_PUSH_ON = _env_on("SERIAL_PUSH", True)                       # 默认串口开
 BLE_PUSH_ON = _env_on("BLE_PUSH", False)                            # BLE 推送，默认关
+BACKLIGHT_ON = _env_on("BACKLIGHT", True)                           # 屏幕背光/亮屏，默认开
+def _env_bl_level():
+    try:
+        v = int(os.environ.get("BACKLIGHT_LEVEL", "100"))
+    except ValueError:
+        v = 100
+    return max(5, min(100, v))
+BACKLIGHT_LEVEL_VAL = _env_bl_level()                               # 背光亮度百分比 5..100
 BLE_ADAPTER = os.environ.get("BLE_ADAPTER", "hci0")
 BLE_DEVICE_ADDR = os.environ.get("BLE_DEVICE_ADDR", "")
 HOST_PROC     = "/proc"
@@ -244,6 +253,9 @@ STATE = {
     "tx_ok": False,          # 最近一轮是否至少一路成功推送
     "serial_push": SERIAL_PUSH_ON,      # 串口通道开关（可与其他通道同时开）
     "ble_push": BLE_PUSH_ON,            # BLE 推送通道开关
+    "backlight": BACKLIGHT_ON,          # 期望的屏幕背光/亮屏状态（主循环下发到固件）
+    "backlight_level": BACKLIGHT_LEVEL_VAL,  # 期望的背光亮度百分比（GPIO PWM 模式生效）
+    "bl_pin": None,                     # 固件回报的背光控制引脚（-1 = BLK 接 3V3，非 GPIO 控制）
     "transport": _transport_summary(SERIAL_PUSH_ON, BLE_PUSH_ON),  # 兼容字段：当前启用通道摘要
     "transport_error": "",              # 最近一次通道切换失败原因
     "push": {
@@ -262,6 +274,10 @@ LOG_LOCK = threading.Lock()
 PENDING = {"serial": None, "ble": None}   # None=无变更
 # 真机屏幕像素回读请求：HTTP 线程投递并等待 event；push_loop 安全点独占串口执行收发，避免并发冲突
 SCREENSHOT_REQ = {"requested": False, "event": threading.Event(), "result": None, "error": ""}
+# 背光开关请求：同样由 push_loop 安全点独占串口下发，避免与 1Hz 推送并发写冲突
+BACKLIGHT_REQ = {"requested": False, "on": True, "level": 100, "event": threading.Event(), "result": False, "error": ""}
+# 记录当前串口连接已同步下发的 (fd, on, level)：串口重连或设置变更时自动补发一次，旧固件不应答也不反复重试
+BACKLIGHT_SYNC = {"fd": None, "on": None, "level": None}
 SERIAL_SENDER = None              # 常驻串口连接（主循环创建，独立于推送开关）
 BLE_SENDER = None                 # BLE 推送通道 sender（启用时存在）
 FAIL_LOG = {"n": 0}               # 连续整轮全失败计数
@@ -683,6 +699,15 @@ STATUS_PAGE = """<!doctype html>
           <button id="toggle_serial" class="toggle" role="switch" aria-checked="true" aria-label="USB 串口推送开关" type="button"></button>
           <span class="sub" id="toggle_serial_state">推送已开启</span>
         </div></div>
+      <div class="setitem"><div class="k">屏幕背光<span class="k-hint" id="bl_hint">BLK 接 GPIO3 可 PWM 调亮度，接 3V3 仅控亮/熄屏</span></div>
+        <div style="display:flex;align-items:center;gap:10px;min-height:34px">
+          <button id="toggle_backlight" class="toggle" role="switch" aria-checked="true" aria-label="屏幕背光开关" type="button"></button>
+          <span class="sub" id="toggle_backlight_state">背光已开启</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:2px">
+          <input id="backlight_level" type="range" min="5" max="100" step="5" value="100" style="flex:1;accent-color:var(--accent);cursor:pointer" aria-label="背光亮度">
+          <span class="sub" id="backlight_level_val" style="min-width:36px;text-align:right">100%</span>
+        </div></div>
     </div>
   </div>
   <div class="card setcard" style="margin-bottom:9px">
@@ -907,6 +932,7 @@ document.addEventListener("pointermove", function (e) {
   c.style.setProperty("--mx", (e.clientX - r.left) + "px");
   c.style.setProperty("--my", (e.clientY - r.top) + "px");
 });
+var blPending = false, blLevel = 100, blTimer = null;
 function refresh(force) {
   return fetch("/api/status").then(r => r.json()).then(s => {
     const badge = document.getElementById("badge");
@@ -998,6 +1024,19 @@ function refresh(force) {
     tser.setAttribute("aria-checked", String(!!s.serial_push));
     document.getElementById("toggle_serial_state").textContent =
         s.serial_push ? "推送已开启" : "推送已关闭";
+    if (!blPending) {
+      const on = s.backlight !== false;
+      document.getElementById("toggle_backlight").setAttribute("aria-checked", String(on));
+      document.getElementById("toggle_backlight_state").textContent = on ? "背光已开启" : "背光已关闭";
+      if (typeof s.backlight_level === "number") blLevel = s.backlight_level;
+      const slider = document.getElementById("backlight_level");
+      if (document.activeElement !== slider) slider.value = blLevel;
+      document.getElementById("backlight_level_val").textContent = blLevel + "%";
+      document.getElementById("bl_hint").textContent =
+          (typeof s.bl_pin === "number" && s.bl_pin >= 0)
+            ? ("背光由 GPIO" + s.bl_pin + " PWM 驱动，拖动滑块调亮度")
+            : "BLK 接 GPIO3 可 PWM 调亮度，接 3V3 仅控亮/熄屏";
+    }
     const tbl = document.getElementById("toggle_ble");
     if (tbl) {
       tbl.setAttribute("aria-checked", String(!!s.ble_push));
@@ -1538,6 +1577,41 @@ document.getElementById("toggle_serial").onclick = function () {
 document.getElementById("toggle_ble").onclick = function () {
   setChannel("ble", document.getElementById("toggle_ble").getAttribute("aria-checked") !== "true");
 };
+async function setBacklight(on, level, quiet) {
+  if (blPending) return;
+  const toggle = document.getElementById("toggle_backlight");
+  const stateEl = document.getElementById("toggle_backlight_state");
+  const prev = toggle.getAttribute("aria-checked") === "true";
+  blPending = true;
+  toggle.disabled = true;
+  toggle.setAttribute("aria-checked", String(on));
+  stateEl.textContent = on ? "背光已开启" : "背光已关闭";
+  try {
+    const r = await apiPost("/api/backlight", { on: on, level: level });
+    if (typeof r.level === "number") blLevel = r.level;
+    document.getElementById("backlight_level").value = blLevel;
+    document.getElementById("backlight_level_val").textContent = blLevel + "%";
+    if (!quiet) toast(on ? "屏幕背光已开启" : "屏幕背光已关闭");
+  } catch (e) {
+    toggle.setAttribute("aria-checked", String(prev));
+    stateEl.textContent = prev ? "背光已开启" : "背光已关闭";
+    toast(e.message, true);
+  } finally {
+    blPending = false;
+    toggle.disabled = false;
+    refresh();
+  }
+}
+document.getElementById("toggle_backlight").onclick = function () {
+  setBacklight(document.getElementById("toggle_backlight").getAttribute("aria-checked") !== "true", blLevel, false);
+};
+document.getElementById("backlight_level").addEventListener("input", function () {
+  const lv = parseInt(this.value, 10);
+  blLevel = lv;
+  document.getElementById("backlight_level_val").textContent = lv + "%";
+  clearTimeout(blTimer);
+  blTimer = setTimeout(function () { setBacklight(true, lv, true); }, 160);
+});
 </script>
 </body>
 </html>
@@ -1584,6 +1658,9 @@ def snapshot():
         "transport": STATE["transport"],
         "transport_error": STATE["transport_error"],
         "serial_push": bool(STATE["serial_push"]),
+        "backlight": bool(STATE["backlight"]),
+        "backlight_level": int(STATE.get("backlight_level", 100)),
+        "bl_pin": STATE.get("bl_pin"),
         "ble_push": bool(STATE["ble_push"]),
         "ble_connected": bool(STATE.get("ble_connected")),
         "push": dict(STATE["push"]),
@@ -1764,6 +1841,8 @@ class StatusHandler(BaseHTTPRequestHandler):
                 self.send_json(200 if ok else 400, {"ok": ok, "theme": body.get("theme", "")})
             elif path == "/api/transport":
                 self.handle_transport()
+            elif path == "/api/backlight":
+                self.handle_backlight()
             elif path == "/api/screenshot":
                 self.handle_screenshot()
             elif path == "/api/activate":
@@ -1804,6 +1883,35 @@ class StatusHandler(BaseHTTPRequestHandler):
                 return
         self.send_json(200, {"ok": True, "serial": bool(STATE["serial_push"]),
                              "ble": bool(STATE["ble_push"])})
+
+    def handle_backlight(self):
+        """设置屏幕背光/亮屏：{"on":bool}，由 push_loop 安全点下发串口命令并等待固件确认。"""
+        body = self.read_json()
+        on = body.get("on")
+        if not isinstance(on, bool):
+            self.send_json(400, {"ok": False, "error": "参数 on 必须为 true/false"})
+            return
+        level = body.get("level", STATE.get("backlight_level", 100))
+        if isinstance(level, bool) or not isinstance(level, (int, float)) or not (0 <= level <= 100):
+            self.send_json(400, {"ok": False, "error": "参数 level 必须为 0..100 的数值"})
+            return
+        if BACKLIGHT_REQ["requested"]:
+            self.send_json(409, {"ok": False, "error": "上一项背光操作正在执行，请稍候再试"})
+            return
+        BACKLIGHT_REQ["on"] = on
+        BACKLIGHT_REQ["level"] = int(round(level))
+        BACKLIGHT_REQ["result"] = False
+        BACKLIGHT_REQ["error"] = ""
+        BACKLIGHT_REQ["event"].clear()
+        BACKLIGHT_REQ["requested"] = True
+        if not BACKLIGHT_REQ["event"].wait(timeout=6.0):
+            self.send_json(504, {"ok": False, "error": "背光设置超时（请确认小屏在线且 USB 串口已连接）"})
+            return
+        if not BACKLIGHT_REQ["result"]:
+            self.send_json(502, {"ok": False, "error": BACKLIGHT_REQ["error"] or "背光设置失败"})
+            return
+        self.send_json(200, {"ok": True, "on": bool(STATE["backlight"]),
+                             "level": int(STATE.get("backlight_level", 100))})
 
     def handle_screenshot(self):
         """回读小屏当前画布 160×80 像素：请求由 push_loop 安全点执行，HTTP 线程等待结果后转 PNG 返回。"""
@@ -2247,6 +2355,45 @@ class SerialSender:
             time.sleep(0.05)
         return b""
 
+    def set_backlight(self, on, level=100, timeout=1.5):
+        """仅在 push_loop 线程调用：发送 {"cmd":"backlight","on":...,"level":...} 并等待固件 JSON 应答。
+        成功返回 (应答dict, "")，失败返回 (None, error_str)；与推送写串行执行（同一线程）。"""
+        if not self.connect() or self.fd is None:
+            return None, (STATE["serial_error"] or "串口未连接")
+        cmd = (json.dumps({"cmd": "backlight", "on": bool(on), "level": int(level)},
+                          separators=(",", ":")) + "\n").encode()
+        self._rxbuf.clear()
+        try:
+            self.send(None, cmd)
+        except BlockingIOError:
+            return None, "串口写缓冲满，请重试"
+        except Exception as e:
+            return None, f"发送背光命令失败: {e}"
+
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                self._pump_rx_into()
+            except Exception as e:
+                self.close()
+                return None, f"读取背光应答失败: {e}"
+            while b"\n" in self._rxbuf:
+                line, _, rest = bytes(self._rxbuf).partition(b"\n")
+                self._rxbuf[:] = rest
+                line = line.strip()
+                if not line.startswith(b"{"):
+                    continue
+                try:
+                    obj = json.loads(line.decode("utf-8", "ignore"))
+                except ValueError:
+                    continue
+                if isinstance(obj, dict) and "backlight" in obj:
+                    if bool(obj["backlight"]) == bool(on):
+                        return obj, ""
+                    return None, "固件回报的背光状态不一致"
+            time.sleep(0.01)
+        return None, "设备未应答背光命令（请确认固件已升级到 2.3.17+）"
+
     def _pump_rx_into(self):
         """把当前串口可读字节追加到 self._rxbuf，返回是否读到字节（OSError 由调用方处理）。"""
         if self.fd is None:
@@ -2626,6 +2773,35 @@ def push_loop():
                 SCREENSHOT_REQ["error"] = str(exc)
             SCREENSHOT_REQ["event"].set()
 
+        if BACKLIGHT_REQ["requested"]:
+            BACKLIGHT_REQ["requested"] = False
+            want = bool(BACKLIGHT_REQ["on"])
+            lvl = int(BACKLIGHT_REQ.get("level", 100))
+            try:
+                if SERIAL_SENDER is None:
+                    SERIAL_SENDER = SerialSender(SERIAL)
+                res, err = SERIAL_SENDER.set_backlight(want, lvl, timeout=2.0)
+                if res is not None:
+                    STATE["backlight"] = want
+                    STATE["backlight_level"] = int(res.get("level", lvl))
+                    if isinstance(res.get("bl_pin"), int):
+                        STATE["bl_pin"] = res["bl_pin"]
+                    BACKLIGHT_SYNC["fd"] = SERIAL_SENDER.fd
+                    BACKLIGHT_SYNC["on"] = want
+                    BACKLIGHT_SYNC["level"] = STATE["backlight_level"]
+                    _rewrite_conf("BACKLIGHT", "1" if want else "0")
+                    _rewrite_conf("BACKLIGHT_LEVEL", str(STATE["backlight_level"]))
+                    BACKLIGHT_REQ["result"] = True
+                    log(f"屏幕背光已{'开启' if want else '关闭'}（亮度 {STATE['backlight_level']}%）")
+                else:
+                    BACKLIGHT_REQ["result"] = False
+                    BACKLIGHT_REQ["error"] = err or "背光设置失败"
+                    log(f"屏幕背光设置失败: {BACKLIGHT_REQ['error']}")
+            except Exception as exc:
+                BACKLIGHT_REQ["result"] = False
+                BACKLIGHT_REQ["error"] = str(exc)
+            BACKLIGHT_REQ["event"].set()
+
         # 串口按设备配置持续尝试连接；关闭推送只会跳过下方 send()。
         if SERIAL_SENDER is None:
             SERIAL_SENDER = SerialSender(SERIAL)
@@ -2634,6 +2810,26 @@ def push_loop():
         except Exception as exc:
             STATE["serial_open"] = False
             STATE["serial_error"] = str(exc)
+
+        # 串口新建立连接（含启动/重插重连）或期望状态变化时同步一次背光状态
+        if SERIAL_SENDER is not None and SERIAL_SENDER.fd is not None:
+            cur_bl = bool(STATE["backlight"])
+            cur_lvl = int(STATE.get("backlight_level", 100))
+            if (BACKLIGHT_SYNC["fd"] is not SERIAL_SENDER.fd
+                    or BACKLIGHT_SYNC["on"] != cur_bl or BACKLIGHT_SYNC["level"] != cur_lvl):
+                fd_now = SERIAL_SENDER.fd
+                try:
+                    res, _ = SERIAL_SENDER.set_backlight(cur_bl, cur_lvl, timeout=0.8)
+                except Exception:
+                    res = None
+                # 无论旧固件是否应答都记录本次尝试，避免不支持该命令的固件每轮阻塞
+                BACKLIGHT_SYNC["fd"] = fd_now if SERIAL_SENDER.fd is not None else None
+                BACKLIGHT_SYNC["on"] = cur_bl
+                BACKLIGHT_SYNC["level"] = cur_lvl
+                if res is not None:
+                    if isinstance(res.get("bl_pin"), int):
+                        STATE["bl_pin"] = res["bl_pin"]
+                    log(f"已同步屏幕背光状态: {'开' if cur_bl else '关'} {cur_lvl}%")
 
         # ---- 1Hz 双通道推送：各自独立尝试，互不阻塞 ----
         rx, tx = net_speeds()
