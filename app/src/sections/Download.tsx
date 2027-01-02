@@ -105,7 +105,7 @@ export default function Download() {
                 <div className="flex items-center gap-1.5">
                   {a.tag.startsWith('bin-') && (
                     <Link
-                      to="/flash"
+                      to="/#flash"
                       className="inline-flex h-8 items-center rounded-md bg-accent px-2.5 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
                     >
                       网页刷机
