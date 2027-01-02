@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fnfo 人体工学斜屏外壳预研 · R1 山岚 / R2 方糖 / R3 听松</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F2F0EA'/%3E%3Cpath d='M14 44 L22 20 L50 20 L44 44 Z' fill='%2322262A'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {"imports":{"three":"./vendor/three.module.min.js"}}
+  </script>
+  <script src="./screen-sim.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-name">fnfo</span>
+        <span class="brand-sep">/</span>
+        <span class="brand-title">人体工学斜屏外壳预研</span>
+      </div>
+      <nav class="topnav">
+        <a href="#studio">3D 工作台</a>
+        <a href="#compare">方案对比</a>
+        <a href="#references">国内参考</a>
+        <a href="#downloads">STL / 3MF</a>
+        <a href="#verify">几何自检</a>
+      </nav>
+      <div class="top-badges">
+        <span class="pill pill-branch">feature/case-ergo-research</span>
+        <span class="pill pill-warn">仅预研 · 未试打</span>
+        <span class="pill pill-ok" id="topVerifyPill">几何自检加载中…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="intro-strip">
+      <div>
+        <h1>屏幕斜靠后，小屏也要抬眼看人</h1>
+        <p>现款 A~F 都是 40×45×42 mm 方盒子 + 90° 垂直屏，近放桌面要低头俯视一块小屏。这里用 <b>R1–R3</b> 三个全新外观方向重做外壳：屏幕统一向后靠，正面取消外露螺丝，内部完整继承 A 版实测过的屏幕孔位与主板装配技术。</p>
+      </div>
+      <div class="intro-kpis">
+        <div class="kpi"><b>25°–30°</b><span>三款固定后倾角可选</span></div>
+        <div class="kpi"><b>0 颗</b><span>正面外露合壳螺丝</span></div>
+        <div class="kpi"><b>100%</b><span>屏幕安装区与 A 同源差集为 0</span></div>
+      </div>
+    </section>
+
+    <section id="studio" class="studio-grid">
+      <div class="viewer-card">
+        <div class="variant-bar" id="variantBar" role="tablist" aria-label="选择外壳方案"></div>
+
+        <div class="canvas-host" id="canvasHost">
+          <div class="loading-overlay" id="loadingOverlay">正在加载 3D 网格与同源像素仿真…</div>
+          <div class="hud-top-right" id="hudInfo"></div>
+          <div class="anno-layer" id="annoLayer"></div>
+          <div class="compare-labels" id="compareLabels"></div>
+          <div class="canvas-bottom-bar">
+            <div class="view-pills" id="viewBar">
+              <button data-view="iso" class="active">主视角</button>
+              <button data-view="front">正视</button>
+              <button data-view="side">正侧面</button>
+              <button data-view="back">背面走线</button>
+              <button data-view="top">俯视</button>
+              <button data-view="eye">人眼视角</button>
+            </div>
+            <div class="toggle-pills">
+              <label class="chip-toggle" title="分层展开零件"><input type="checkbox" id="tgExplode" /> 爆炸图</label>
+              <label class="chip-toggle" title="外壳半透明查看内部结构"><input type="checkbox" id="tgXray" /> 透视</label>
+              <label class="chip-toggle" title="显示 ESP32 主板与屏幕模组"><input type="checkbox" id="tgHardware" /> 内部硬件</label>
+              <label class="chip-toggle" title="显示杜邦连接线"><input type="checkbox" id="tgWires" /> 走线</label>
+              <label class="chip-toggle" title="显示编号标注"><input type="checkbox" id="tgAnno" checked /> 标注</label>
+              <label class="chip-toggle" title="放入现款 A 并排比较"><input type="checkbox" id="tgCompareA" /> 对比现款 A</label>
+              <label class="chip-toggle" title="切换深色桌面环境"><input type="checkbox" id="tgDarkDesk" /> 深色桌面</label>
+            </div>
+          </div>
+          <div class="explode-bar" id="explodeBar" hidden>
+            <span>爆炸程度</span>
+            <input type="range" id="rngExplode" min="0" max="100" value="65" />
+          </div>
+          <div class="angle-bar" id="angleBar" hidden>
+            <span>俯仰后倾角 <b id="angleBarVal">28°</b></span>
+            <input type="range" id="rngAngleBar" min="18" max="38" step="0.5" value="28" />
+          </div>
+          <div class="hint-text" id="hintText">左键旋转 · 右键平移 · 滚轮缩放（Ctrl+滚轮已在页面内精细处理）</div>
+        </div>
+
+        <div class="viewer-footer">
+          <span id="variantFootNote"></span>
+          <div class="foot-actions">
+            <button class="btn btn-ghost" id="btnAutoRotate">自动旋转</button>
+            <button class="btn btn-ghost" id="btnResetView">复位视角</button>
+            <button class="btn btn-primary" id="btnDownloadPng">保存当前视角 PNG</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="control-col">
+        <section class="panel">
+          <h2 id="panelTitle">R1 · 山岚</h2>
+          <div class="sub-title" id="panelSubtitle"></div>
+          <p class="ref-line" id="panelRefs"></p>
+
+          <div class="field-label">配色方案（CMF 预设）</div>
+          <div class="scheme-list" id="schemeList"></div>
+
+          <div class="custom-colors" id="customColors"></div>
+
+          <div id="angleSection">
+            <div class="field-label">屏幕后倾角</div>
+            <div id="angleControlBody"></div>
+          </div>
+
+          <div class="field-label">屏幕画面（与固件逐像素同源，可切换 8 款界面）</div>
+          <div class="ui-grid" id="uiGrid"></div>
+
+          <div class="field-label">人体工学视线模拟</div>
+          <div class="ergo-box">
+            <div class="range-row">
+              <span>水平距离 L</span>
+              <input type="range" id="rngL" min="220" max="650" step="10" value="300" />
+              <b id="valL">300 mm</b>
+            </div>
+            <div class="range-row">
+              <span>眼高（距桌面）</span>
+              <input type="range" id="rngH" min="340" max="520" step="5" value="430" />
+              <b id="valH">430 mm</b>
+            </div>
+            <div class="ergo-btns">
+              <button class="btn btn-small" id="btnEyeView">从人眼位置看屏幕</button>
+              <label class="mini-check"><input type="checkbox" id="chkEyeCompare" /> 同时放入现款 A</label>
+            </div>
+            <div class="ergo-readout" id="ergoReadout"></div>
+            <div class="svg-wrap" id="sightSvgWrap"></div>
+          </div>
+        </section>
+
+        <section class="panel" id="variantDetailPanel">
+          <h3>设计要点与实测几何</h3>
+          <p class="detail-summary" id="detailSummary"></p>
+          <ul class="feat-list" id="featList"></ul>
+          <div class="print-note" id="printNote"></div>
+          <div class="metric-table-wrap" id="metricTable"></div>
+        </section>
+      </aside>
+    </section>
+
+    <section id="compare" class="section-block">
+      <div class="section-head">
+        <h2>三款新外观 + 现款 A 横向对比</h2>
+        <p>全部三款共享「底部隐藏锁付 / 侧导槽抽插屏板 / A 同源屏幕孔位 / Super Mini 22.8 紧配板坑直装」技术底座，外观气质各不相同。</p>
+      </div>
+      <div class="table-scroll"><table class="cmp-table" id="cmpTable"></table></div>
+    </section>
+
+    <section id="references" class="section-block">
+      <div class="section-head">
+        <h2>国内优雅设计参考（只取国内好设计）</h2>
+        <p>不看乱七八糟的国外堆叠造型。只从国内成熟品牌与创客社区的楔形、圆角、低饱和配色、几何秩序和结构工艺里提炼，<b>不复制任何品牌 Logo、软驱笑脸等国外原型符号或受保护的外观专利细节</b>。点击链接可查看原始报道/官网。</p>
+      </div>
+      <div class="ref-grid" id="refGrid"></div>
+    </section>
+
+    <section id="downloads" class="section-block">
+      <div class="section-head">
+        <h2>预研 3MF 工程与 STL 下载</h2>
+        <p>新增 <b>已分好色的 Bambu 3MF 工程</b>（原生未切片项目文件，Bambu Studio「打开项目」选「加载项目配置」即可，每份均经 CLI 完整切片验证 0 警告 0 支撑）。推荐选<b>按色分盘版</b>：每盘单色、0 换料、0 冲刷废料；也有同盘多色版供选择。正式 A–F 外壳目录与发布流水线仍未改动。</p>
+      </div>
+      <div class="dl-grid" id="dl3mfGrid" style="margin-bottom:14px;"></div>
+      <div style="margin:18px 0 10px;font-weight:700;font-size:15px;color:var(--ink);">单色 / 自由搭配 STL（均已按免支撑贴床姿态导出，导入切片器直接打印）</div>
+      <div class="dl-grid" id="dlGrid"></div>
+      <p style="font-size:12px;color:var(--muted);margin:10px 0 0;">详细槽位表、其他配色换色方法与实测报告见 <a href="./3mf/README_分色3MF说明.md" target="_blank" rel="noopener">3mf/README_分色3MF说明.md</a> 与 <a href="./3mf/multicolor_3mf_report.json" target="_blank" rel="noopener">验证 JSON</a>。</p>
+    </section>
+
+    <section id="verify" class="section-block">
+      <div class="section-head">
+        <h2>几何、干涉与人体工学自检摘要</h2>
+        <p>由 <code>ergo_preview/concept/verify_ergo.py</code> 在实际导出的 STL 上运行（manifold3d 精确布尔 + 独立 numpy 射线交叉核对）。</p>
+      </div>
+      <div class="table-scroll"><table class="cmp-table" id="verifyTable"></table></div>
+    </section>
+
+    <footer class="footer">
+      <p>Fnfo 外壳人体工学预研分支 <code>feature/case-ergo-research</code> · 预研代号 R1–R3 不占用正式 A–F 型号 · 未实物试打，首打前建议先打内托板/壳体验证间隙。</p>
+    </footer>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

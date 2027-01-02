@@ -1,0 +1,842 @@
+{
+  "engine": "Bambu Studio 02.09.02.65 CLI (native template + roundtrip project export + full slice verification)",
+  "preset": "Bambu Lab P1S 0.4 nozzle · 0.20mm Standard (wall_loops=3, 15% infill, enable_support=0, PLA)",
+  "generated_at": "2027-01-01 16:26:10",
+  "scope": "预研分色 3MF（未改动正式 A–F、STL_VERSION 或 CI）",
+  "all_clean": true,
+  "schemes": {
+    "R1_shanlan": {
+      "title_cn": "R1 山岚 · 米家暖白",
+      "scheme_name": "米家暖白",
+      "plates": {
+        "file": "R1_shanlan_mijia_plates_3slot.3mf",
+        "mode": "color_grouped_plates",
+        "mode_cn": "按色分盘版（每盘单色）",
+        "size_bytes": 311475,
+        "sha256": "ee7e68a6cfe86488ba37461e00244faf5a136f261c97169e04964ec853a0a818",
+        "all_clean": true,
+        "plate_count": 3,
+        "slots": [
+          {
+            "slot": 1,
+            "color_name": "暖白 PLA",
+            "hex": "#F2F0EA",
+            "parts": [
+              "shell"
+            ]
+          },
+          {
+            "slot": 2,
+            "color_name": "米砂白 PLA",
+            "hex": "#E4E1D8",
+            "parts": [
+              "base"
+            ]
+          },
+          {
+            "slot": 3,
+            "color_name": "深黑 PLA",
+            "hex": "#181A1F",
+            "parts": [
+              "plate"
+            ]
+          }
+        ],
+        "objects_binding_verified": [
+          {
+            "label": "斜壳 shell",
+            "part_stem": "shell",
+            "extruder_slot": 1
+          },
+          {
+            "label": "内托板/黑面板 plate",
+            "part_stem": "plate",
+            "extruder_slot": 3
+          },
+          {
+            "label": "底座 base",
+            "part_stem": "base",
+            "extruder_slot": 2
+          }
+        ],
+        "plates_result": [
+          {
+            "plate_index": 1,
+            "objects_in_plate": 1,
+            "warning_message": "",
+            "support_feature_lines": 0,
+            "filament_change_times": 0,
+            "model_printing_time": "42m 0s",
+            "total_estimated_time": "42m 20s",
+            "model_time_min": 42.0,
+            "total_time_min": 42.33,
+            "filaments_usage": [
+              {
+                "slot_id": 1,
+                "main_used_g": 17.99,
+                "total_used_g": 17.99
+              }
+            ],
+            "total_model_grams": 17.99,
+            "total_incl_flush_grams": 17.99,
+            "expected_filament_slot": 1,
+            "expected_filament_color": "#F2F0EA",
+            "flush_waste_g": 0.0
+          },
+          {
+            "plate_index": 2,
+            "objects_in_plate": 1,
+            "warning_message": "",
+            "support_feature_lines": 0,
+            "filament_change_times": 0,
+            "model_printing_time": "24m 26s",
+            "total_estimated_time": "24m 46s",
+            "model_time_min": 24.43,
+            "total_time_min": 24.77,
+            "filaments_usage": [
+              {
+                "slot_id": 1,
+                "main_used_g": 11.19,
+                "total_used_g": 11.19
+              }
+            ],
+            "total_model_grams": 11.19,
+            "total_incl_flush_grams": 11.19,
+            "expected_filament_slot": 2,
+            "expected_filament_color": "#E4E1D8",
+            "flush_waste_g": 0.0
+          },
+          {
+            "plate_index": 3,
+            "objects_in_plate": 1,
+            "warning_message": "",
+            "support_feature_lines": 0,
+            "filament_change_times": 0,
+            "model_printing_time": "8m 7s",
+            "total_estimated_time": "8m 26s",
+            "model_time_min": 8.12,
+            "total_time_min": 8.43,
+            "filaments_usage": [
+              {
+                "slot_id": 1,
+                "main_used_g": 3.61,
+                "total_used_g": 3.61
+              }
+            ],
+            "total_model_grams": 3.61,
+            "total_incl_flush_grams": 3.61,
+            "expected_filament_slot": 3,
+            "expected_filament_color": "#181A1F",
+            "flush_waste_g": 0.0
+          }
+        ],
+        "summary": {
+          "total_model_grams": 32.79,
+          "total_incl_flush_grams": 32.79,
+          "total_flush_waste_g": 0.0,
+          "total_filament_changes": 0,
+          "sum_model_printing_min": 74.55,
+          "sum_total_estimated_min": 75.53
+        }
+      },
+      "single_plate": {
+        "file": "R1_shanlan_mijia_single_plate_3slot.3mf",
+        "mode": "single_plate_multicolor",
+        "mode_cn": "同盘多色版",
+        "size_bytes": 286177,
+        "sha256": "ad88daf74943feff373bca33f29df81999d8ff80ce94cda658825fc73ddc020c",
+        "all_clean": true,
+        "plate_count": 1,
+        "slots": [
+          {
+            "slot": 1,
+            "color_name": "暖白 PLA",
+            "hex": "#F2F0EA",
+            "parts": [
+              "shell"
+            ]
+          },
+          {
+            "slot": 2,
+            "color_name": "米砂白 PLA",
+            "hex": "#E4E1D8",
+            "parts": [
+              "base"
+            ]
+          },
+          {
+            "slot": 3,
+            "color_name": "深黑 PLA",
+            "hex": "#181A1F",
+            "parts": [
+              "plate"
+            ]
+          }
+        ],
+        "objects_binding_verified": [
+          {
+            "label": "斜壳 shell",
+            "part_stem": "shell",
+            "extruder_slot": 1
+          },
+          {
+            "label": "内托板/黑面板 plate",
+            "part_stem": "plate",
+            "extruder_slot": 3
+          },
+          {
+            "label": "底座 base",
+            "part_stem": "base",
+            "extruder_slot": 2
+          }
+        ],
+        "plates_result": [
+          {
+            "plate_index": 1,
+            "objects_in_plate": 3,
+            "warning_message": "",
+            "support_feature_lines": 0,
+            "filament_change_times": 65,
+            "model_printing_time": "3h 14m 16s",
+            "total_estimated_time": "3h 14m 36s",
+            "model_time_min": 194.27,
+            "total_time_min": 194.6,
+            "filaments_usage": [
+              {
+                "slot_id": 1,
+                "main_used_g": 17.99,
+                "total_used_g": 26.8
+              },
+              {
+                "slot_id": 2,
+                "main_used_g": 11.1,
+                "total_used_g": 23.95
+              },
+              {
+                "slot_id": 3,
+                "main_used_g": 3.52,
+                "total_used_g": 6.12
+              }
+            ],
+            "total_model_grams": 32.61,
+            "total_incl_flush_grams": 56.87,
+            "m620_slots_used_zero_based": [
+              0,
+              1,
+              2
+            ],
+            "flush_and_tower_waste_g": 24.26
+          }
+        ],
+        "summary": {
+          "total_model_grams": 32.61,
+          "total_incl_flush_grams": 56.87,
+          "total_flush_waste_g": 24.26,
+          "total_filament_changes": 65,
+          "sum_model_printing_min": 194.27,
+          "sum_total_estimated_min": 194.6
+        }
+      }
+    },
+    "R2_fangtang": {
+      "title_cn": "R2 方糖 · 硬糖橄榄",
+      "scheme_name": "硬糖橄榄",
+      "plates": {
+        "file": "R2_fangtang_olive_plates_4slot.3mf",
+        "mode": "color_grouped_plates",
+        "mode_cn": "按色分盘版（每盘单色）",
+        "size_bytes": 391371,
+        "sha256": "d20ae0231bc12d063cbdc5cf1d1af07c4e81668f06e2802b5848a0b462b16fad",
+        "all_clean": true,
+        "plate_count": 4,
+        "slots": [
+          {
+            "slot": 1,
+            "color_name": "复古米白 PLA",
+            "hex": "#EFECE2",
+            "parts": [
+              "shell"
+            ]
+          },
+          {
+            "slot": 2,
+            "color_name": "橄榄绿 PLA",
+            "hex": "#6E7B5B",
+            "parts": [
+              "base",
+              "ring",
+              "bar"
+            ]
+          },
+          {
+            "slot": 3,
+            "color_name": "朱红 PLA",
+            "hex": "#CF2E20",
+            "parts": [
+              "dot"
+            ]
+          },
+          {
+            "slot": 4,
+            "color_name": "炭黑 PLA",
+            "hex": "#23262B",
+            "parts": [
+              "plate"
+            ]
+          }
+        ],
+        "objects_binding_verified": [
+          {
+            "label": "框圈 ring",
+            "part_stem": "ring",
+            "extruder_slot": 2
+          },
+          {
+            "label": "斜壳 shell",
+            "part_stem": "shell",
+            "extruder_slot": 1
+          },
+          {
+            "label": "内托板 plate",
+            "part_stem": "plate",
+            "extruder_slot": 4
+          },
+          {
+            "label": "圆点 dot",
+            "part_stem": "dot",
+            "extruder_slot": 3
+          },
+          {
+            "label": "横条 bar",
+            "part_stem": "bar",
+            "extruder_slot": 2
+          },
+          {
+            "label": "底座 base",
+            "part_stem": "base",
+            "extruder_slot": 2
+          }
+        ],
+        "plates_result": [
+          {
+            "plate_index": 1,
+            "objects_in_plate": 1,
+            "warning_message": "",
+            "support_feature_lines": 0,
+            "filament_change_times": 0,
+            "model_printing_time": "47m 22s",
+            "total_estimated_time": "47m 42s",
+            "model_time_min": 47.37,
+            "total_time_min": 47.7,
+            "filaments_usage": [
+              {
+                "slot_id": 1,
+                "main_used_g": 18.79,
+                "total_used_g": 18.79
+              }
+            ],
+            "total_model_grams": 18.79,
+            "total_incl_flush_grams": 18.79,
+            "expected_filament_slot": 1,
+            "expected_filament_color": "#EFECE2",
+            "flush_waste_g": 0.0
+          },
+          {
+            "plate_index": 2,
+            "objects_in_plate": 3,
+            "warning_message": "",
+            "support_feature_lines": 0,
+            "filament_change_times": 0,
+            "model_printing_time": "24m 32s",
+            "total_estimated_time": "24m 52s",
+            "model_time_min": 24.53,
+            "total_time_min": 24.87,
+            "filaments_usage": [
+              {
+                "slot_id": 1,
+                "main_used_g": 11.55,
+                "total_used_g": 11.55
+              }
+            ],
+            "total_model_grams": 11.55,
+            "total_incl_flush_grams": 11.55,
+            "expected_filament_slot": 2,
+            "expected_filament_color": "#6E7B5B",
+            "flush_waste_g": 0.0
+          },
+          {
+            "plate_index": 3,
+            "objects_in_plate": 1,
+            "warning_message": "",
+            "support_feature_lines": 0,
+            "filament_change_times": 0,
+            "model_printing_time": "23s",
+            "total_estimated_time": "46s",
+            "model_time_min": 0.38,
+            "total_time_min": 0.77,
+            "filaments_usage": [
+              {
+                "slot_id": 1,
+                "main_used_g": 0.1,
+                "total_used_g": 0.1
+              }
+            ],
+            "total_model_grams": 0.1,
+            "total_incl_flush_grams": 0.1,
+            "expected_filament_slot": 3,
+            "expected_filament_color": "#CF2E20",
+            "flush_waste_g": 0.0
+          },
+          {
+            "plate_index": 4,
+            "objects_in_plate": 1,
+            "warning_message": "",
+            "support_feature_lines": 0,
+            "filament_change_times": 0,
+            "model_printing_time": "8m 6s",
+            "total_estimated_time": "8m 26s",
+            "model_time_min": 8.1,
+            "total_time_min": 8.43,
+            "filaments_usage": [
+              {
+                "slot_id": 1,
+                "main_used_g": 3.61,
+                "total_used_g": 3.61
+              }
+            ],
+            "total_model_grams": 3.61,
+            "total_incl_flush_grams": 3.61,
+            "expected_filament_slot": 4,
+            "expected_filament_color": "#23262B",
+            "flush_waste_g": 0.0
+          }
+        ],
+        "summary": {
+          "total_model_grams": 34.05,
+          "total_incl_flush_grams": 34.05,
+          "total_flush_waste_g": 0.0,
+          "total_filament_changes": 0,
+          "sum_model_printing_min": 80.38,
+          "sum_total_estimated_min": 81.77
+        }
+      },
+      "single_plate": {
+        "file": "R2_fangtang_olive_single_plate_4slot.3mf",
+        "mode": "single_plate_multicolor",
+        "mode_cn": "同盘多色版",
+        "size_bytes": 319252,
+        "sha256": "b0730f458c28e983c1600972d4c22edfb0212fbe249e992536a967dab367bbd3",
+        "all_clean": true,
+        "plate_count": 1,
+        "slots": [
+          {
+            "slot": 1,
+            "color_name": "复古米白 PLA",
+            "hex": "#EFECE2",
+            "parts": [
+              "shell"
+            ]
+          },
+          {
+            "slot": 2,
+            "color_name": "橄榄绿 PLA",
+            "hex": "#6E7B5B",
+            "parts": [
+              "base",
+              "ring",
+              "bar"
+            ]
+          },
+          {
+            "slot": 3,
+            "color_name": "朱红 PLA",
+            "hex": "#CF2E20",
+            "parts": [
+              "dot"
+            ]
+          },
+          {
+            "slot": 4,
+            "color_name": "炭黑 PLA",
+            "hex": "#23262B",
+            "parts": [
+              "plate"
+            ]
+          }
+        ],
+        "objects_binding_verified": [
+          {
+            "label": "斜壳 shell",
+            "part_stem": "shell",
+            "extruder_slot": 1
+          },
+          {
+            "label": "内托板 plate",
+            "part_stem": "plate",
+            "extruder_slot": 4
+          },
+          {
+            "label": "框圈 ring",
+            "part_stem": "ring",
+            "extruder_slot": 2
+          },
+          {
+            "label": "圆点 dot",
+            "part_stem": "dot",
+            "extruder_slot": 3
+          },
+          {
+            "label": "横条 bar",
+            "part_stem": "bar",
+            "extruder_slot": 2
+          },
+          {
+            "label": "底座 base",
+            "part_stem": "base",
+            "extruder_slot": 2
+          }
+        ],
+        "plates_result": [
+          {
+            "plate_index": 1,
+            "objects_in_plate": 6,
+            "warning_message": "",
+            "support_feature_lines": 0,
+            "filament_change_times": 69,
+            "model_printing_time": "3h 38m 44s",
+            "total_estimated_time": "3h 39m 4s",
+            "model_time_min": 218.73,
+            "total_time_min": 219.07,
+            "filaments_usage": [
+              {
+                "slot_id": 1,
+                "main_used_g": 18.79,
+                "total_used_g": 35.68
+              },
+              {
+                "slot_id": 2,
+                "main_used_g": 11.47,
+                "total_used_g": 22.16
+              },
+              {
+                "slot_id": 3,
+                "main_used_g": 0.01,
+                "total_used_g": 1.82
+              },
+              {
+                "slot_id": 4,
+                "main_used_g": 3.52,
+                "total_used_g": 6.13
+              }
+            ],
+            "total_model_grams": 33.79,
+            "total_incl_flush_grams": 65.8,
+            "m620_slots_used_zero_based": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "flush_and_tower_waste_g": 32.01
+          }
+        ],
+        "summary": {
+          "total_model_grams": 33.79,
+          "total_incl_flush_grams": 65.8,
+          "total_flush_waste_g": 32.01,
+          "total_filament_changes": 69,
+          "sum_model_printing_min": 218.73,
+          "sum_total_estimated_min": 219.07
+        }
+      }
+    },
+    "R3_tingsong": {
+      "title_cn": "R3 听松 · 宣纸白瓷",
+      "scheme_name": "宣纸白瓷",
+      "plates": {
+        "file": "R3_tingsong_xuanzhi_plates_4slot.3mf",
+        "mode": "color_grouped_plates",
+        "mode_cn": "按色分盘版（每盘单色）",
+        "size_bytes": 358119,
+        "sha256": "4d16ed1291b4323bebc22dc09859e487c4cfd872c75e3aec598aaf2565b4fe0d",
+        "all_clean": true,
+        "plate_count": 4,
+        "slots": [
+          {
+            "slot": 1,
+            "color_name": "宣纸白 PLA",
+            "hex": "#F4F1E9",
+            "parts": [
+              "shell"
+            ]
+          },
+          {
+            "slot": 2,
+            "color_name": "浅砂 PLA",
+            "hex": "#E9E5DA",
+            "parts": [
+              "base"
+            ]
+          },
+          {
+            "slot": 3,
+            "color_name": "朱砂红 PLA",
+            "hex": "#C22B1F",
+            "parts": [
+              "seal"
+            ]
+          },
+          {
+            "slot": 4,
+            "color_name": "炭黑 PLA",
+            "hex": "#222428",
+            "parts": [
+              "plate"
+            ]
+          }
+        ],
+        "objects_binding_verified": [
+          {
+            "label": "朱砂方印 seal",
+            "part_stem": "seal",
+            "extruder_slot": 3
+          },
+          {
+            "label": "托盘底座 base",
+            "part_stem": "base",
+            "extruder_slot": 2
+          },
+          {
+            "label": "相框斜壳 shell",
+            "part_stem": "shell",
+            "extruder_slot": 1
+          },
+          {
+            "label": "内托板 plate",
+            "part_stem": "plate",
+            "extruder_slot": 4
+          }
+        ],
+        "plates_result": [
+          {
+            "plate_index": 1,
+            "objects_in_plate": 1,
+            "warning_message": "",
+            "support_feature_lines": 0,
+            "filament_change_times": 0,
+            "model_printing_time": "41m 58s",
+            "total_estimated_time": "42m 18s",
+            "model_time_min": 41.97,
+            "total_time_min": 42.3,
+            "filaments_usage": [
+              {
+                "slot_id": 1,
+                "main_used_g": 17.38,
+                "total_used_g": 17.38
+              }
+            ],
+            "total_model_grams": 17.38,
+            "total_incl_flush_grams": 17.38,
+            "expected_filament_slot": 1,
+            "expected_filament_color": "#F4F1E9",
+            "flush_waste_g": 0.0
+          },
+          {
+            "plate_index": 2,
+            "objects_in_plate": 1,
+            "warning_message": "",
+            "support_feature_lines": 0,
+            "filament_change_times": 0,
+            "model_printing_time": "21m 52s",
+            "total_estimated_time": "22m 12s",
+            "model_time_min": 21.87,
+            "total_time_min": 22.2,
+            "filaments_usage": [
+              {
+                "slot_id": 1,
+                "main_used_g": 9.99,
+                "total_used_g": 9.99
+              }
+            ],
+            "total_model_grams": 9.99,
+            "total_incl_flush_grams": 9.99,
+            "expected_filament_slot": 2,
+            "expected_filament_color": "#E9E5DA",
+            "flush_waste_g": 0.0
+          },
+          {
+            "plate_index": 3,
+            "objects_in_plate": 1,
+            "warning_message": "",
+            "support_feature_lines": 0,
+            "filament_change_times": 0,
+            "model_printing_time": "24s",
+            "total_estimated_time": "47s",
+            "model_time_min": 0.4,
+            "total_time_min": 0.78,
+            "filaments_usage": [
+              {
+                "slot_id": 1,
+                "main_used_g": 0.1,
+                "total_used_g": 0.1
+              }
+            ],
+            "total_model_grams": 0.1,
+            "total_incl_flush_grams": 0.1,
+            "expected_filament_slot": 3,
+            "expected_filament_color": "#C22B1F",
+            "flush_waste_g": 0.0
+          },
+          {
+            "plate_index": 4,
+            "objects_in_plate": 1,
+            "warning_message": "",
+            "support_feature_lines": 0,
+            "filament_change_times": 0,
+            "model_printing_time": "8m 8s",
+            "total_estimated_time": "8m 27s",
+            "model_time_min": 8.13,
+            "total_time_min": 8.45,
+            "filaments_usage": [
+              {
+                "slot_id": 1,
+                "main_used_g": 3.61,
+                "total_used_g": 3.61
+              }
+            ],
+            "total_model_grams": 3.61,
+            "total_incl_flush_grams": 3.61,
+            "expected_filament_slot": 4,
+            "expected_filament_color": "#222428",
+            "flush_waste_g": 0.0
+          }
+        ],
+        "summary": {
+          "total_model_grams": 31.08,
+          "total_incl_flush_grams": 31.08,
+          "total_flush_waste_g": 0.0,
+          "total_filament_changes": 0,
+          "sum_model_printing_min": 72.37,
+          "sum_total_estimated_min": 73.73
+        }
+      },
+      "single_plate": {
+        "file": "R3_tingsong_xuanzhi_single_plate_4slot.3mf",
+        "mode": "single_plate_multicolor",
+        "mode_cn": "同盘多色版",
+        "size_bytes": 312940,
+        "sha256": "d7d5e52c4e4639d3b5edf6f92dca8391e54109b9db0b69e24e71123561cf297a",
+        "all_clean": true,
+        "plate_count": 1,
+        "slots": [
+          {
+            "slot": 1,
+            "color_name": "宣纸白 PLA",
+            "hex": "#F4F1E9",
+            "parts": [
+              "shell"
+            ]
+          },
+          {
+            "slot": 2,
+            "color_name": "浅砂 PLA",
+            "hex": "#E9E5DA",
+            "parts": [
+              "base"
+            ]
+          },
+          {
+            "slot": 3,
+            "color_name": "朱砂红 PLA",
+            "hex": "#C22B1F",
+            "parts": [
+              "seal"
+            ]
+          },
+          {
+            "slot": 4,
+            "color_name": "炭黑 PLA",
+            "hex": "#222428",
+            "parts": [
+              "plate"
+            ]
+          }
+        ],
+        "objects_binding_verified": [
+          {
+            "label": "托盘底座 base",
+            "part_stem": "base",
+            "extruder_slot": 2
+          },
+          {
+            "label": "朱砂方印 seal",
+            "part_stem": "seal",
+            "extruder_slot": 3
+          },
+          {
+            "label": "内托板 plate",
+            "part_stem": "plate",
+            "extruder_slot": 4
+          },
+          {
+            "label": "相框斜壳 shell",
+            "part_stem": "shell",
+            "extruder_slot": 1
+          }
+        ],
+        "plates_result": [
+          {
+            "plate_index": 1,
+            "objects_in_plate": 4,
+            "warning_message": "",
+            "support_feature_lines": 0,
+            "filament_change_times": 64,
+            "model_printing_time": "3h 11m 15s",
+            "total_estimated_time": "3h 11m 35s",
+            "model_time_min": 191.25,
+            "total_time_min": 191.58,
+            "filaments_usage": [
+              {
+                "slot_id": 1,
+                "main_used_g": 17.38,
+                "total_used_g": 24.94
+              },
+              {
+                "slot_id": 2,
+                "main_used_g": 9.9,
+                "total_used_g": 22.4
+              },
+              {
+                "slot_id": 3,
+                "main_used_g": 0.01,
+                "total_used_g": 1.4
+              },
+              {
+                "slot_id": 4,
+                "main_used_g": 3.52,
+                "total_used_g": 6.48
+              }
+            ],
+            "total_model_grams": 30.81,
+            "total_incl_flush_grams": 55.22,
+            "m620_slots_used_zero_based": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "flush_and_tower_waste_g": 24.41
+          }
+        ],
+        "summary": {
+          "total_model_grams": 30.81,
+          "total_incl_flush_grams": 55.22,
+          "total_flush_waste_g": 24.41,
+          "total_filament_changes": 64,
+          "sum_model_printing_min": 191.25,
+          "sum_total_estimated_min": 191.58
+        }
+      }
+    }
+  }
+}

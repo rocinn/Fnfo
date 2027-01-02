@@ -1,0 +1,10 @@
+{
+  "name": "fnfo-ergo-case-preview",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node serve.mjs",
+    "start": "node serve.mjs"
+  }
+}
