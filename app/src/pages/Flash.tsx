@@ -162,8 +162,10 @@ export default function Flash() {
     }
   }
 
+  const getShareUrl = () => new URL('./#flash', window.location.href).toString()
+
   const copyPageLink = async () => {
-    const url = window.location.href
+    const url = getShareUrl()
     try {
       await navigator.clipboard.writeText(url)
     } catch {
@@ -179,7 +181,7 @@ export default function Flash() {
   }
 
   const openInExternalBrowser = () => {
-    window.open(window.location.href, '_blank', 'noopener,noreferrer')
+    window.open(getShareUrl(), '_blank', 'noopener,noreferrer')
     void copyPageLink()
   }
 
