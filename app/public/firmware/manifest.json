@@ -1,19 +1,19 @@
 {
   "chipFamily": "ESP32-C3",
-  "defaultVersion": "2.3.18",
+  "defaultVersion": "2.3.19",
   "versions": [
     {
-      "version": "2.3.18",
-      "tag": "bin-v2.3.18",
+      "version": "2.3.19",
+      "tag": "bin-v2.3.19",
       "app": {
-        "url": "/firmware/fnfo-esp32c3-v2.3.18.bin",
-        "size": 1474928,
-        "sha256": "7b20aef975127dd499b26995b03c24b2cba198dc926f30e3d85552fb6fdd571c"
+        "url": "/firmware/fnfo-esp32c3-v2.3.19.bin",
+        "size": 1484752,
+        "sha256": "77414d9e2b08079f121817ebf8db301f4c7f86e7667676814c4aa99535682fe7"
       },
       "merged": {
-        "url": "/firmware/fnfo-esp32c3-v2.3.18-merged.bin",
+        "url": "/firmware/fnfo-esp32c3-v2.3.19-merged.bin",
         "size": 4194304,
-        "sha256": "fc61dc992afcfcf4532692993906922af1c8c5df1c4bb042187ec791e484f3c7"
+        "sha256": "3e8d1315a2a3c9cd69cf902828341f19a74042ae0e5c67f7f32a4efe189624eb"
       }
     }
   ]
