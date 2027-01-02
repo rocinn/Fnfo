@@ -187,7 +187,7 @@
 串口诊断命令（每行一条 JSON，115200）：
 
 - `{"cmd":"status"}` → 回报固件版本、通道状态、heap、背光状态（`backlight` / `level` / `bl_pin`）等单行 JSON
-- `{"cmd":"backlight","on":true/false,"level":0..100}`（2.3.16 起，亮度 `level` 自 2.3.17 起且可省略）→ 控制背光开关与亮度并回报 `{"ok":true,"backlight":...,"level":...,"bl_pin":...}`。`TFT_BL_PIN` 指向有效 GPIO 时用 5kHz LEDC PWM 调背光 LED 亮度并同步面板 `DISPON/DISPOFF`；`-1` 时仅用面板 `DISPON/DISPOFF`。应用侧在状态页「串口设置 → 屏幕背光」提供开关与亮度滑块（`POST /api/backlight`，由推送主循环安全点下发并等固件确认，配置写入 `BACKLIGHT` / `BACKLIGHT_LEVEL` 持久化，串口重连后自动补发同步）
+- `{"cmd":"backlight","on":true/false,"level":0..100}`（2.3.16 起串口支持，亮度 `level` 自 2.3.17 起且可省略；2.3.18 起 BLE `fnfo-push` 端点同样支持并立即返回同样 JSON 确认）→ 控制背光开关与亮度并回报 `{"ok":true,"backlight":...,"level":...,"bl_pin":...}`。`TFT_BL_PIN` 指向有效 GPIO 时用 5kHz LEDC PWM 调背光 LED 亮度并同步面板 `DISPON/DISPOFF`；`-1` 时仅用面板 `DISPON/DISPOFF`。应用侧在状态页独立的「屏幕背光」卡片提供开关与亮度滑块（`POST /api/backlight`，跟随当前推送通道：串口开启优先 USB 串口，串口关闭时走 BLE 加密通道，由推送主循环安全点下发并等固件确认；配置写入 `BACKLIGHT` / `BACKLIGHT_LEVEL` 持久化，当前通道重连或 BLE 新会话建立后自动补发同步）
 - `{"cmd":"screenshot"}`（2.3.1 起）→ 回报文本头 `SCREENSHOT:25600` + 换行符（LF） + 25600 字节小端 RGB565 画布像素（不刷屏、不改状态）；2.3.9 起在这 25,600 字节像素后再附一行 10 字节 CRC32 文本尾 `\nXXXXXXXX\n`（旧工具只取前 25,600B 不受影响，新状态页桥端会自动校验 CRC 并在坏帧时重试）。支持两种回读方式：
   - **开着推送程序时**：fnOS / PC 状态页「真机屏幕画面」卡片点「抓取当前屏幕」（`POST /api/screenshot`），由推送进程在安全点独占串口回读并显示 PNG，不影响推送
   - **未开推送程序时（命令行）**：`python tools/screen_capture.py COM4 out.png`（或 Linux `/dev/ttyACM0`），保存 4 倍放大的真机像素 PNG

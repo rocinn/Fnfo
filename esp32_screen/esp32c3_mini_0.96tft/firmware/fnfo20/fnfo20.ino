@@ -46,6 +46,8 @@
  *   底部分割线下移至 y=56、底部 9x15B 适中字号 IP（无右端小方块）
  * 2.3.14 界面：default（1）/ card（2）/ bars（3）底部页脚文字行带对齐整个底部区域
  *   （分别为 57..79、59..79、65..79），文字在底部区域/色块内按墨迹上下居中（原行带偏上 1~2px）
+ * 2.3.18 通道：fnfo-push（BLE）端点支持 {"cmd":"backlight","on":...,"level":...}，
+ *   背光命令不进入遥测缓冲区/不触发 applyJson，在 loop 安全点执行 setBacklight 并即时返回确认 JSON
  * 2.3.17 调光：TFT_BL_PIN 默认 GPIO3，BLK 接 GPIO3 时用 5kHz LEDC PWM 按 level(0..100) 调背光亮度；
  *   命令扩展为 {"cmd":"backlight","on":true/false,"level":0..100}（level 可省略，沿用当前亮度）
  * 2.3.16 背光：新增串口命令 {"cmd":"backlight","on":true/false}（应答 {"ok":true,"backlight":...}），
@@ -120,7 +122,7 @@
 #include <freertos/semphr.h>
 
 // ---- 配置宏（按需修改后重新烧录）----
-#define FNFO_FW_VERSION   "2.3.17"
+#define FNFO_FW_VERSION   "2.3.18"
 // dash 布局顶栏时钟时区偏移（秒）：推送 ts 为 UTC Unix 时间戳，默认东八区 UTC+8
 #define FNFO_UTC_OFFSET_SEC (8L * 3600L)
 // BLE 广播名前缀（≤29 字符约束见 protocomm_ble.h MAX_BLE_DEVNAME_LEN）：运行期拼接
@@ -382,6 +384,10 @@ volatile bool blePushReady = false;
 char pushBuf[1400];
 size_t pushLen = 0;
 SemaphoreHandle_t pushMutex = nullptr;
+// BLE 背光命令独立暂存：不占用单槽遥测 pushBuf（避免互覆盖），在 loop 安全点驱动 PWM/面板
+volatile bool bleBlCmdReady = false;
+bool bleBlCmdOn = true;
+uint8_t bleBlCmdLevel = 100;
 
 char fnfoBleName[12];                         // 运行期广播名 "FNFO_XXXX"（setup 里按蓝牙 MAC 生成）
 volatile bool bleConnected = false;           // 蓝牙 GATT 连接状态（事件回调维护，绘制代码只读）
@@ -389,6 +395,41 @@ volatile bool bleConnected = false;           // 蓝牙 GATT 连接状态（事�
 static esp_err_t pushEndpointHandler(uint32_t session_id, const uint8_t *inbuf,
                                      ssize_t inlen, uint8_t **outbuf, ssize_t *outlen,
                                      void *priv_data) {
+  // 背光命令在协议端点内识别：应答携带实际生效参数，且绝不进入 applyJson（否则会被当成离线遥测）
+  if (inbuf && inlen > 1 && (size_t)inlen < 256) {
+    char cmdLine[256];
+    memcpy(cmdLine, inbuf, (size_t)inlen);
+    cmdLine[inlen] = 0;
+    if (strstr(cmdLine, "\"backlight\"") != nullptr) {
+      JsonDocument bdoc;
+      if (deserializeJson(bdoc, cmdLine, (size_t)inlen) == DeserializationError::Ok
+          && strcmp(bdoc["cmd"] | "", "backlight") == 0) {
+        bool on = bdoc["on"] | true;
+        int lvl = bdoc["level"] | (backlightLevel > 0 ? (int)backlightLevel : 100);
+        if (lvl < 0) lvl = 0;
+        if (lvl > 100) lvl = 100;
+        xSemaphoreTake(pushMutex, portMAX_DELAY);
+        bleBlCmdOn = on;
+        bleBlCmdLevel = (uint8_t)lvl;
+        bleBlCmdReady = true;
+        xSemaphoreGive(pushMutex);
+        char ack[128];
+        int n = snprintf(ack, sizeof(ack),
+                         "{\"ok\":true,\"backlight\":%s,\"level\":%d,\"bl_pin\":%d}",
+                         on ? "true" : "false", lvl, TFT_BL_PIN);
+        if (n > 0 && n < (int)sizeof(ack)) {
+          *outbuf = (uint8_t *)malloc((size_t)n + 1);
+          if (*outbuf) {
+            memcpy(*outbuf, ack, (size_t)n + 1);
+            *outlen = n;
+            return ESP_OK;
+          }
+        }
+        *outlen = 0;
+        return ESP_OK;
+      }
+    }
+  }
   bool accepted = false;
   // 每次 custom_data_request 都是一条完整的换行结尾 JSON；protocomm 已负责解密，
   // 不把不同会话/请求的片段拼接起来，避免断线后的半包污染下一条状态。
@@ -474,6 +515,7 @@ void startBlePush() {
 
 void applyJson(JsonDocument& doc, uint8_t channel);
 void parseLine(String line);
+void setBacklight(bool on, uint8_t level);
 void drawIdleForState();
 uint8_t animStateKey();
 void drawIdleIfChanged();
@@ -547,6 +589,16 @@ void loop() {
 
   // 无数据时按需播放状态动画：状态键（灯相位/眨眼/文案/布局）变化才整帧重绘
   if (!online) drawIdleIfChanged();
+
+  // ---- BLE 背光命令消费（loop 安全点操作 SPI/PWM；不更新遥测心跳与通道优先级） ----
+  if (bleBlCmdReady) {
+    xSemaphoreTake(pushMutex, portMAX_DELAY);
+    bool blOn = bleBlCmdOn;
+    uint8_t blLvl = bleBlCmdLevel;
+    bleBlCmdReady = false;
+    xSemaphoreGive(pushMutex);
+    setBacklight(blOn, blLvl);
+  }
 
   // ---- BLE 通道数据消费（GATT 写入累积完成 → 蓝牙优先级通道） ----
   if (blePushReady) {

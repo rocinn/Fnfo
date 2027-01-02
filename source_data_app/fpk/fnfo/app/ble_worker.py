@@ -112,6 +112,9 @@ class BlePushSender:
         self.address = address
         self.adapter = adapter or ("winrt" if os.name == "nt" else "hci0")
         self._q = queue.Queue(maxsize=4)
+        # 背光等控制命令走独立队列，优先于遥测发送且不被遥测「丢旧保新」挤掉
+        self._bl_q = queue.Queue(maxsize=4)
+        self._gen = 0                     # Security 1 会话代次：每次重连 +1，供背光状态补同步
         self._stop = threading.Event()
         self._link = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
@@ -119,6 +122,9 @@ class BlePushSender:
 
     def is_connected(self):
         return self._link.is_set()
+
+    def generation(self):
+        return self._gen
 
     def send(self, payload, line):
         try:
@@ -128,9 +134,40 @@ class BlePushSender:
             except queue.Empty: pass
             self._q.put_nowait(line)
 
+    def set_backlight(self, on, level=100, timeout=8.0):
+        """通过 BLE fnfo-push 端点下发背光开关/亮度并等待固件确认。返回应答 dict，失败抛异常。
+        由推送主循环调用，内部排队串行发送，不与 1Hz 遥测并发写 GATT。"""
+        if not self.is_connected():
+            raise RuntimeError("蓝牙未连接")
+        lvl = max(0, min(100, int(level)))
+        line = (json.dumps({"cmd": "backlight", "on": bool(on), "level": lvl},
+                           separators=(",", ":")) + "\n").encode("ascii")
+        item = {"line": line, "done": threading.Event(), "reply": None, "error": "", "cancelled": False}
+        try:
+            self._bl_q.put_nowait(item)
+        except queue.Full:
+            raise RuntimeError("上一项蓝牙背光命令仍在发送，请稍候再试")
+        if not item["done"].wait(timeout):
+            item["cancelled"] = True
+            raise TimeoutError("蓝牙背光命令应答超时")
+        if item["error"]:
+            raise RuntimeError(item["error"])
+        return item["reply"]
+
+    def _fail_pending_backlight(self, message):
+        while True:
+            try:
+                item = self._bl_q.get_nowait()
+            except queue.Empty:
+                return
+            if not item["done"].is_set():
+                item["error"] = message
+                item["done"].set()
+
     def close(self):
         self._stop.set()
         self._thread.join(timeout=5)
+        self._fail_pending_backlight("蓝牙通道已关闭")
 
     def _run(self):
         async def _main():
@@ -151,16 +188,40 @@ class BlePushSender:
                     sec = security.Security1(FNFO_POP, False)
                     if not await asyncio.wait_for(esp_prov_cli.establish_session(tp, sec), timeout=15):
                         raise RuntimeError("BLE Security 1 session failed")
+                    self._gen += 1
                     self._link.set()
                     print("[ble-push] session established", flush=True)
                     while not self._stop.is_set():
+                        is_bl = True
                         try:
-                            item = self._q.get(timeout=0.5)
+                            item = self._bl_q.get_nowait()
                         except queue.Empty:
+                            is_bl = False
+                            try:
+                                item = self._q.get(timeout=0.2)
+                            except queue.Empty:
+                                continue
+                        if is_bl and item["cancelled"]:
                             continue
-                        request = prov.custom_data_request(sec, item.decode("latin-1"))
-                        response = await asyncio.wait_for(tp.send_data(PUSH_ENDPOINT, request), timeout=8)
-                        reply = json.loads(sec.decrypt_data(str_to_bytes(response)).decode("utf-8"))
+                        raw = item["line"] if is_bl else item
+                        try:
+                            request = prov.custom_data_request(sec, raw.decode("latin-1"))
+                            response = await asyncio.wait_for(tp.send_data(PUSH_ENDPOINT, request), timeout=8)
+                            reply = json.loads(sec.decrypt_data(str_to_bytes(response)).decode("utf-8"))
+                        except Exception as exc:
+                            if is_bl:
+                                item["error"] = f"{type(exc).__name__}: {exc}"
+                                item["done"].set()
+                            raise
+                        if is_bl:
+                            # 2.3.18+ 固件在 fnfo-push 收到 backlight 时直接应答 backlight/level/bl_pin；
+                            # 旧固件只回 {"ok":true} 且不会执行 BLE 背光，明确报错避免误判成功。
+                            if reply.get("ok") is True and isinstance(reply.get("backlight"), bool):
+                                item["reply"] = reply
+                            else:
+                                item["error"] = "当前固件不支持蓝牙背光控制（请升级固件至 2.3.18+）"
+                            item["done"].set()
+                            continue
                         if reply.get("ok") is not True:
                             raise RuntimeError("BLE push endpoint rejected payload")
                 except asyncio.CancelledError:
@@ -170,6 +231,7 @@ class BlePushSender:
                     print(f"[ble-push] cycle failed: {type(exc).__name__}: {exc}", flush=True)
                 finally:
                     self._link.clear()
+                    self._fail_pending_backlight("蓝牙连接中断，背光命令未送达")
                     if tp is not None:
                         try:
                             await tp.disconnect()

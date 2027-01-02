@@ -69,7 +69,7 @@ export default function Protocol() {
               <pre className="mt-2 overflow-x-auto font-mono-num text-xs leading-relaxed text-[#7ee787]">
 {`{"cmd":"status"} → 固件版本 / 通道状态 / heap / 背光
 {"cmd":"screenshot"} → 回传真机 160×80 屏幕像素
-{"cmd":"backlight","on":true,"level":80} → 背光开关与亮度`}
+{"cmd":"backlight","on":true,"level":80} → 背光开关与亮度（2.3.18 起 BLE fnfo-push 同命令支持）`}
               </pre>
             </div>
           </div>
