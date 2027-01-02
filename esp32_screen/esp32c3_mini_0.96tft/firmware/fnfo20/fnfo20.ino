@@ -113,6 +113,9 @@
 #include "ui_d1_tv.h"                     // D1 内嵌小电视主题数据屏（界面 6，与 d_tv_preview 同源）
 #include "ui_d2_tv.h"                     // D2 外伸小电视主题数据屏（界面 7，与 d_tv_preview 同源）
 #include "ui_tiga.h"                      // F 光之色带主题数据屏（界面 8，与 tiga_preview 同源）
+#include "ui_r1_shanlan.h"                // R1 山岚专属数据屏「墨玉磁贴」（界面 9，uiType="r1"）
+#include "ui_r2_fangtang.h"               // R2 方糖专属数据屏「硬糖暖白」（界面 10，uiType="r2"）
+#include "ui_r3_tingsong.h"               // R3 听松专属数据屏「宣纸朱印」（界面 11，uiType="r3"）
 #include <esp_mac.h>                    // esp_read_mac：取蓝牙 MAC 生成唯一广播名
 #include <protocomm.h>
 #include <protocomm_ble.h>
@@ -229,6 +232,28 @@ uint16_t COL_TIGA_RED    = COL565(229, 50, 62);   // #E5323E F 赤红 CPU 光条
 uint16_t COL_TIGA_PURPLE = COL565(139, 107, 255); // #8B6BFF F 蓝紫 MEM 光条与标签
 uint16_t COL_TIGA_TEXT   = COL565(240, 244, 250); // #F0F4FA F 银白文字
 uint16_t COL_TIGA_TRACK  = COL565(38, 51, 73);    // #263349 F 暗轨道与分隔线
+// 界面 9/10/11 Ergo 专属屏专用色变量（各 7 槽，与 UI_COLOR_KEYS 对应）
+uint16_t COL_R1_BG = COL565(14, 17, 23);
+uint16_t COL_R1_PANEL = COL565(27, 32, 43);
+uint16_t COL_R1_ACC = COL565(91, 184, 255);
+uint16_t COL_R1_MINT = COL565(70, 214, 176);
+uint16_t COL_R1_TEXT = COL565(244, 246, 250);
+uint16_t COL_R1_MUTED = COL565(138, 148, 166);
+uint16_t COL_R1_TRACK = COL565(44, 52, 68);
+uint16_t COL_R2_BG = COL565(242, 239, 230);
+uint16_t COL_R2_HEAD = COL565(110, 123, 91);
+uint16_t COL_R2_DOT = COL565(207, 46, 32);
+uint16_t COL_R2_TEXT = COL565(35, 38, 43);
+uint16_t COL_R2_METER = COL565(79, 91, 67);
+uint16_t COL_R2_TRACK = COL565(218, 214, 202);
+uint16_t COL_R2_MUTED = COL565(107, 112, 100);
+uint16_t COL_R3_PAPER = COL565(244, 241, 233);
+uint16_t COL_R3_INK = COL565(37, 42, 40);
+uint16_t COL_R3_AZURE = COL565(94, 147, 140);
+uint16_t COL_R3_SEAL = COL565(194, 43, 31);
+uint16_t COL_R3_MUTED = COL565(120, 124, 118);
+uint16_t COL_R3_TRACK = COL565(222, 217, 205);
+uint16_t COL_R3_LINE = COL565(213, 217, 210);
 
 // ---- 数据界面 DIY 配色（2.3.5）----
 // (布局, 键) → 颜色变量 + 默认值。与官网 tftSim.ts 的 UI_COLOR_DEFAULTS 同构，
@@ -291,6 +316,27 @@ static UiColorKey UI_COLOR_KEYS[] = {
   {"tiga", "purple", &COL_TIGA_PURPLE, COL565(139, 107, 255)},
   {"tiga", "text",   &COL_TIGA_TEXT,   COL565(240, 244, 250)},
   {"tiga", "track",  &COL_TIGA_TRACK,  COL565(38, 51, 73)},
+  {"r1", "bg", &COL_R1_BG, COL565(14, 17, 23)},
+  {"r1", "panel", &COL_R1_PANEL, COL565(27, 32, 43)},
+  {"r1", "accent", &COL_R1_ACC, COL565(91, 184, 255)},
+  {"r1", "mint", &COL_R1_MINT, COL565(70, 214, 176)},
+  {"r1", "text", &COL_R1_TEXT, COL565(244, 246, 250)},
+  {"r1", "muted", &COL_R1_MUTED, COL565(138, 148, 166)},
+  {"r1", "track", &COL_R1_TRACK, COL565(44, 52, 68)},
+  {"r2", "bg", &COL_R2_BG, COL565(242, 239, 230)},
+  {"r2", "head", &COL_R2_HEAD, COL565(110, 123, 91)},
+  {"r2", "dot", &COL_R2_DOT, COL565(207, 46, 32)},
+  {"r2", "text", &COL_R2_TEXT, COL565(35, 38, 43)},
+  {"r2", "meter", &COL_R2_METER, COL565(79, 91, 67)},
+  {"r2", "track", &COL_R2_TRACK, COL565(218, 214, 202)},
+  {"r2", "muted", &COL_R2_MUTED, COL565(107, 112, 100)},
+  {"r3", "paper", &COL_R3_PAPER, COL565(244, 241, 233)},
+  {"r3", "ink", &COL_R3_INK, COL565(37, 42, 40)},
+  {"r3", "azure", &COL_R3_AZURE, COL565(94, 147, 140)},
+  {"r3", "seal", &COL_R3_SEAL, COL565(194, 43, 31)},
+  {"r3", "muted", &COL_R3_MUTED, COL565(120, 124, 118)},
+  {"r3", "track", &COL_R3_TRACK, COL565(222, 217, 205)},
+  {"r3", "line", &COL_R3_LINE, COL565(213, 217, 210)},
 };
 
 // 待机页顶栏固定蓝：不参与 DIY 配色（保持 2.3.4 及以前待机页观感不变）
@@ -349,7 +395,7 @@ Arduino_Canvas *canvas = new Arduino_Canvas(160, 80, gfx);   // 整帧缓冲，�
 
 // ---- 显示状态（沿用 1.x 语义）----
 String ip = "--", upStr = "--", cpuS = "--", memS = "--";
-String uiType = "card";                       // 数据显示界面：card / default / bars / dash / eva / d1 / d2 / tiga（由 JSON 的 uiType 控制）
+String uiType = "card";                       // 数据显示界面：card / default / bars / dash / eva / d1 / d2 / tiga / r1 / r2 / r3（由 JSON 的 uiType 控制）
 String devName = "--";                        // 设备名称：主机推送的 name 字段（主机名），bars 页脚左侧与 dash 顶栏显示
 float cpuVal = 0, memVal = 0, cpuTemp = 0;    // 进度条百分比数值与 CPU 温度（bars/dash 用）
 bool hasTemp = false;                         // cputemp 是否有效（无传感器推送 null 时为 false，显示 --）
@@ -529,6 +575,9 @@ void drawDashData();
 void drawEvaData();
 void drawD1Data();
 void drawD2Data();
+void drawR1Data();
+void drawR2Data();
+void drawR3Data();
 void drawArrow(int x, int yTop, bool down, uint16_t color);
 String fmtRate(long bps);
 InkBox measureInk(const String& s);
@@ -633,7 +682,7 @@ void applyJson(JsonDocument& doc, uint8_t channel) {
   if (!online) { draw(); return; }
 
   uiType = doc["uiType"] | "card";            // 数据界面样式；缺失/非法值回退卡片布局
-  if (uiType != "default" && uiType != "bars" && uiType != "dash" && uiType != "eva" && uiType != "d1" && uiType != "d2" && uiType != "tiga") uiType = "card";
+  if (uiType != "default" && uiType != "bars" && uiType != "dash" && uiType != "eva" && uiType != "d1" && uiType != "d2" && uiType != "tiga" && uiType != "r1" && uiType != "r2" && uiType != "r3") uiType = "card";
   colorsApplied = applyUiColors(doc, uiType.c_str());   // DIY 配色：先恢复默认再叠加本帧 colors
   devName = doc["name"] | "--";               // 设备名称（推送 name 字段）；旧版桥无此字段时保持 --
 
@@ -775,6 +824,9 @@ void draw() {
   else if (uiType == "d1") drawD1Data();
   else if (uiType == "d2") drawD2Data();
   else if (uiType == "tiga") drawTigaData();
+  else if (uiType == "r1") drawR1Data();
+  else if (uiType == "r2") drawR2Data();
+  else if (uiType == "r3") drawR3Data();
   else drawCardData();
   canvas->flush();
 }
@@ -1122,6 +1174,65 @@ void drawTigaData() {
     cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f), devName.c_str()
   };
   fnfo_tiga_ui::drawTigaData(canvas, pal, d);
+}
+
+// uiType=r1 / r2 / r3：Ergo 三款专属屏（界面 9 墨玉磁贴 / 界面 10 硬糖暖白 / 界面 11 宣纸朱印），
+// 分别调用 ui_r1_shanlan.h / ui_r2_fangtang.h / ui_r3_tingsong.h（与官网 tftSim.ts 经 test_ergo_sim.mjs 逐像素比对一致）。
+static void buildErgoCommon(char* clockBuf, size_t clockSz, String& tempText, String& rxText, String& txText) {
+  clockBuf[0] = '\0';
+  if (tsSec > 0) {
+    long t = (tsSec + FNFO_UTC_OFFSET_SEC) % 86400L;
+    if (t < 0) t += 86400L;
+    snprintf(clockBuf, clockSz, "%02d:%02d", (int)(t / 3600), (int)((t % 3600) / 60));
+  }
+  tempText = hasTemp ? String((int)(cpuTemp + 0.5f)) + "°C" : String("--");
+  rxText = fmtRate(rxBps);
+  txText = fmtRate(txBps);
+}
+
+void drawR1Data() {
+  fnfo_r1_ui::R1Pal pal = {
+    COL_R1_BG, COL_R1_PANEL, COL_R1_ACC, COL_R1_MINT,
+    COL_R1_TEXT, COL_R1_MUTED, COL_R1_TRACK
+  };
+  char clockBuf[6];
+  String tempText, rxText, txText;
+  buildErgoCommon(clockBuf, sizeof(clockBuf), tempText, rxText, txText);
+  fnfo_r1_ui::R1Data d = {
+    ip.c_str(), clockBuf, tempText.c_str(), rxText.c_str(), txText.c_str(),
+    cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f), devName.c_str()
+  };
+  fnfo_r1_ui::drawR1Data(canvas, pal, d);
+}
+
+void drawR2Data() {
+  fnfo_r2_ui::R2Pal pal = {
+    COL_R2_BG, COL_R2_HEAD, COL_R2_DOT, COL_R2_TEXT,
+    COL_R2_METER, COL_R2_TRACK, COL_R2_MUTED
+  };
+  char clockBuf[6];
+  String tempText, rxText, txText;
+  buildErgoCommon(clockBuf, sizeof(clockBuf), tempText, rxText, txText);
+  fnfo_r2_ui::R2Data d = {
+    ip.c_str(), clockBuf, tempText.c_str(), rxText.c_str(), txText.c_str(),
+    cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f), devName.c_str()
+  };
+  fnfo_r2_ui::drawR2Data(canvas, pal, d);
+}
+
+void drawR3Data() {
+  fnfo_r3_ui::R3Pal pal = {
+    COL_R3_PAPER, COL_R3_INK, COL_R3_AZURE, COL_R3_SEAL,
+    COL_R3_MUTED, COL_R3_TRACK, COL_R3_LINE
+  };
+  char clockBuf[6];
+  String tempText, rxText, txText;
+  buildErgoCommon(clockBuf, sizeof(clockBuf), tempText, rxText, txText);
+  fnfo_r3_ui::R3Data d = {
+    ip.c_str(), clockBuf, tempText.c_str(), rxText.c_str(), txText.c_str(),
+    cpuS.c_str(), memS.c_str(), (int)(cpuVal + 0.5f), (int)(memVal + 0.5f), devName.c_str()
+  };
+  fnfo_r3_ui::drawR3Data(canvas, pal, d);
 }
 
 // 动画状态键：天线灯相位 + 眨眼相位 + 等待页布局/文案相关状态位。

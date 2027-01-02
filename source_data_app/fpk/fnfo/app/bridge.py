@@ -75,7 +75,7 @@ try:
 except Exception:
     tft_sim = None
 
-UI_TYPES = ("default", "card", "bars", "dash", "eva", "d1", "d2", "tiga")
+UI_TYPES = ("default", "card", "bars", "dash", "eva", "d1", "d2", "tiga", "r1", "r2", "r3")
 
 # ---- 数据界面 DIY 配色（2.4.0）：默认表与固件 UI_COLOR_KEYS / tftSim.ts UI_COLOR_DEFAULTS 同构 ----
 UI_COLOR_DEFAULTS = {
@@ -95,8 +95,14 @@ UI_COLOR_DEFAULTS = {
            "label": "#F3B8CB", "text": "#FFF8FA", "track": "#3D2138"},
     "tiga": {"bg": "#0B1220", "panel": "#172338", "red": "#E5323E", "purple": "#8B6BFF",
              "text": "#F0F4FA", "track": "#263349"},
+    "r1": {"bg": "#0E1117", "panel": "#1B202B", "accent": "#5BB8FF", "mint": "#46D6B0",
+           "text": "#F4F6FA", "muted": "#8A94A6", "track": "#2C3444"},
+    "r2": {"bg": "#F2EFE6", "head": "#6E7B5B", "dot": "#CF2E20", "text": "#23262B",
+           "meter": "#4F5B43", "track": "#DAD6CA", "muted": "#6B7064"},
+    "r3": {"paper": "#F4F1E9", "ink": "#252A28", "azure": "#5E938C", "seal": "#C22B1F",
+           "muted": "#787C76", "track": "#DED9CD", "line": "#D5D9D2"},
 }
-UI_COLORS_LIMIT = 64
+UI_COLORS_LIMIT = 96
 _HEX_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
 
 def _normalize_ui_colors(data, strict=False):
@@ -767,6 +773,24 @@ STATUS_PAGE = """<!doctype html>
           </span>
           <span class="ui-name">8</span>
         </button>
+        <button type="button" class="ui-opt" role="option" data-value="r1" aria-selected="false" aria-label="布局 9">
+          <span class="ui-thumb"><canvas width="160" height="80"></canvas>
+            <span class="ui-check"><svg viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg></span>
+          </span>
+          <span class="ui-name">9</span>
+        </button>
+        <button type="button" class="ui-opt" role="option" data-value="r2" aria-selected="false" aria-label="布局 10">
+          <span class="ui-thumb"><canvas width="160" height="80"></canvas>
+            <span class="ui-check"><svg viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg></span>
+          </span>
+          <span class="ui-name">10</span>
+        </button>
+        <button type="button" class="ui-opt" role="option" data-value="r3" aria-selected="false" aria-label="布局 11">
+          <span class="ui-thumb"><canvas width="160" height="80"></canvas>
+            <span class="ui-check"><svg viewBox="0 0 16 16"><path d="M6.5 12.3 2.9 8.7l1.4-1.4 2.2 2.2 5.2-5.2 1.4 1.4z" fill="currentColor"/></svg></span>
+          </span>
+          <span class="ui-name">11</span>
+        </button>
       </div>
     </div>
     <div class="ui-colors" id="ui_colors">
@@ -1106,7 +1130,7 @@ function refresh(force) {
   }).finally(_cleanupRefresh);
 }
 /* ---------------- 数据界面：仿真缩略图即按钮，自适应平铺换行 ---------------- */
-var UI_LAYOUT_NAMES = { default: "1", card: "2", bars: "3", dash: "4", eva: "5", d1: "6", d2: "7", tiga: "8" };   // 界面只标序号 1–8，不显示布局中文名
+var UI_LAYOUT_NAMES = { default: "1", card: "2", bars: "3", dash: "4", eva: "5", d1: "6", d2: "7", tiga: "8", r1: "9", r2: "10", r3: "11" };   // 界面按数字序号 1–11 排列，不显示布局中文名
 var currentUiType = "default";
 var lastServerUiType = "default";
 var uiPendingValue = null;               // 点击切换进行中，避免 2 秒轮询把选中态画回旧值
@@ -1186,7 +1210,10 @@ var UI_COLOR_LABELS = {
   eva: { bg: "背景", panel: "底部状态条", purple: "顶栏/分隔线紫", lime: "翠绿强调", orange: "暖橙强调", text: "文字/数值/IP", dim: "暗槽/中缝" },
   d1: { bg: "背景", panel: "底部信息条", cyan: "内框/进度条", label: "CPU/MEM 标签", text: "文字/数值/IP", dim: "轨道/分隔线" },
   d2: { bg: "背景", panel: "IP 卡片底色", pink: "品牌粉/CPU", cyan: "信号青/内存", label: "柱顶标签", text: "时钟/IP/温度", track: "暗槽/分隔线" },
-  tiga: { bg: "深空背景", panel: "底部信息条", red: "赤红CPU光条", purple: "蓝紫MEM光条", text: "银白文字", track: "暗轨道/分隔线" }
+  tiga: { bg: "深空背景", panel: "底部信息条", red: "赤红CPU光条", purple: "蓝紫MEM光条", text: "银白文字", track: "暗轨道/分隔线" },
+  r1: { bg: "深墨背景", panel: "磁贴底色", accent: "CPU/主强调", mint: "MEM薄荷", text: "文字/IP/百分比", muted: "标签/时钟/网速", track: "胶囊暗槽" },
+  r2: { bg: "米白底/顶栏字", head: "橄榄顶栏", dot: "朱红圆点/超载", text: "标签/IP/百分比", meter: "计量格色", track: "空槽/细线", muted: "温度/网速" },
+  r3: { paper: "宣纸底/印阴文", ink: "墨色文字/IP", azure: "天青细格/数值", seal: "朱砂印章", muted: "标签/时钟/温度", track: "空细格", line: "装裱框线" }
 };
 var uiColors = {};                // 服务器快照（覆盖集）
 var uiColorsEdit = {};            // 编辑中本地态 {layout:{key:hex}}（优先于快照显示）

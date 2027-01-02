@@ -10,7 +10,7 @@ export const APP_VERSION = '2.4.17'
 /** 固件独立版本 */
 export const FW_VERSION = '2.3.18'
 /** 外壳 STL 独立版本（推送 stl-v<版本> 标签自动打包 STL + 3MF 发布 Release） */
-export const STL_VERSION = '1.6.0'
+export const STL_VERSION = '1.7.0'
 /** 外壳 STL 当前版本 Release（含 STL + 3MF ZIP 下载） */
 export const STL_RELEASES_URL = `${REPO_URL}/releases/tag/stl-v${STL_VERSION}`
 /** MakerWorld 模型页（外壳一键打印配置：AMS 多色 / 单色） */

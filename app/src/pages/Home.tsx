@@ -1,5 +1,6 @@
 import Navbar from '@/sections/Navbar'
 import Hero from '@/sections/Hero'
+import ErgoShowcase from '@/sections/ErgoShowcase'
 import Architecture from '@/sections/Architecture'
 import Features from '@/sections/Features'
 import Showcase from '@/sections/Showcase'
@@ -14,6 +15,7 @@ export default function Home() {
       <Navbar />
       <main>
         <Hero />
+        <ErgoShowcase />
         <Showcase />
         <Architecture />
         <Features />

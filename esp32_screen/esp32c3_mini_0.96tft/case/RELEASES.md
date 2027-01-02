@@ -23,6 +23,16 @@ esp32_screen/esp32c3_mini_0.96tft/case/variants/
 
 每版 `stl/` 目录严格只有三件打印 STL（`esp32c3_base` / `esp32c3_cover` / `display_shim`）。D 版的 `render/display_shim_trim.stl`、E 版 `render/` 下 trim/core/signal 与 F 版 `render/` 下 red/purple/dot 辅助层仅供三维查看器与装配预览显示分色，**不是额外打印件**（D 版预览层与主体含 0.10 / 0.05 mm 咬合重叠，也不可叠打）。D1/D2、E、F 的 `ams_parts/` 为互不重叠的 AMS 多零件导入分件参考（D 版为 `body` + `trim` 两件双色分件），不要与一体 `display_shim.stl` 叠打。D1/D2、E、F 的多色 `.3mf` 工程分别在各自 `3mf/` 目录。
 
+## stl-v1.7.0（2027-01-02）
+
+新增 **R1 / R2 / R3 Ergo 人体工学斜屏系列**打印文件入正式打包（A–F 七款几何、Pro Mini 底板与已有 3MF 逐字节不变）：
+
+- **R 系列单色/分件 STL（共 13 件）**：R1 山岚（25°，底座/斜壳/内托板 3 件）、R2 方糖（28°，主体 3 件 + `ring`/`bar`/`dot` 三个 0.8mm 平打嵌件共 6 件）、R3 听松（30°，主体 3 件 + 可选 `seal` 方印共 4 件）。三款上盖与底座在接缝处等大平齐（0 外挑、四角曲线重合），正面 0 外露螺丝（底部 4×M2×8 自攻深井锁付），屏幕内托板安装界面与 A 同源。
+- **R 系列分色 3MF（6 份）**：每款各 2 份 Bambu Studio 工程——推荐「按色分盘版」（`*_plates_*`：3 或 4 盘，每盘单色连续打印，0 换料 0 冲刷）与「同盘多色版」（`*_single_plate_*`）。打包内位于各款 `variants/<R型号>/3mf/`，并附 `preview_<型号>.png` 盘面预览、《分色 3MF 使用说明》与 `multicolor_3mf_report.json` 实测切片校验数据。
+- **板坑与兼容性边界**：R 系列板坑为 **18.4×22.8 mm 紧配坑**（按 Super Mini 实测 22.6 mm 板身免补片直装，**切勿放入早期 1.4mm 补片**，补片文件不收录入包），**不兼容 24 mm 长 Pro Mini**。Type-C 后壁开口 10.8×4.8 R1.5 贴底小孔（底边 Z=2.0 低于坑底 Z=2.4）。
+- **切片与公差提示**：所有 R 系 STL 已按贴床姿态导出，Bambu P1S 0.4 喷嘴 PLA 0.2 mm 层高实切 `return_code=0`、0 警告、G-code 0 支撑行；导入请关支撑且不要开自动朝向。几何与数字切片已通过验证（176 项几何断言通过），未承诺全部型号实物试打；首次打印建议先核内托板与导槽松紧（导槽宽按 ±0.05 mm、板坑长按 ±0.1 mm 步进微调）。包内文件计数更新为 3MF 15、STL 47（单色/换板 22 + R 系 13 + AMS 12）。
+- **打包来源**：R 系列源文件取自仓库已合入 main 的 `ergo_preview/stl/<型号>/` 与 `ergo_preview/3mf/`；`STL_VERSION` 升至 `1.7.0`。
+
 ## stl-v1.6.0（2026-12-29）
 
 新增 ESP32-C3 Pro Mini 换板适配，并为 Super Mini 七款底板补充板型内刻（打印装配几何不变）：

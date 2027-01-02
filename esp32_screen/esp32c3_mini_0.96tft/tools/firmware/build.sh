@@ -46,6 +46,9 @@ cp "${ROOT}/firmware/fnfo20/ui_eva01_reference.h" "${SKETCH_DIR}/"
 cp "${ROOT}/firmware/fnfo20/ui_d1_tv.h" "${SKETCH_DIR}/"
 cp "${ROOT}/firmware/fnfo20/ui_d2_tv.h" "${SKETCH_DIR}/"
 cp "${ROOT}/firmware/fnfo20/ui_tiga.h" "${SKETCH_DIR}/"
+cp "${ROOT}/firmware/fnfo20/ui_r1_shanlan.h" "${SKETCH_DIR}/"
+cp "${ROOT}/firmware/fnfo20/ui_r2_fangtang.h" "${SKETCH_DIR}/"
+cp "${ROOT}/firmware/fnfo20/ui_r3_tingsong.h" "${SKETCH_DIR}/"
 
 # 只改临时副本：标签版本同时体现在设备 /api/status 与文件名中，工作区源码不被 CI 修改。
 sed -i -E "s/^#define FNFO_FW_VERSION[[:space:]]+\"[^\"]+\"/#define FNFO_FW_VERSION   \"${VERSION}\"/" \

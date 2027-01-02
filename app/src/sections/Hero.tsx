@@ -84,7 +84,7 @@ export default function Hero() {
         <div ref={rightRef} className="reveal mt-8 w-full min-w-0">
           <MiniScreen />
           <p className="mt-3 text-center text-xs text-muted-foreground">
-            像素级仿真：自适应宽度平铺同屏实时渲染（160×80 真机字库点阵，含 E 参考布局与 D1/D2/F 主题布局，不用 Tab 切换），点选高亮项联动下方 3D 屏幕与串口流
+            像素级仿真：自适应宽度平铺同屏实时渲染（160×80 真机字库点阵，编号 1–8 通用/主题布局 + 9–11 Ergo 专属界面，不用 Tab 切换），点选高亮项联动下方 3D 屏幕与串口流
           </p>
         </div>
       </div>

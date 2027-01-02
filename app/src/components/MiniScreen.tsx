@@ -26,6 +26,9 @@ const LAYOUT_OPTIONS: { id: UiType; num: string; label: string; shortLabel: stri
   { id: 'd1', num: '6', label: 'D1 蓝青电视 OSD', shortLabel: '蓝青电视' },
   { id: 'd2', num: '7', label: 'D2 粉色信号电平', shortLabel: '粉色电平' },
   { id: 'tiga', num: '8', label: 'F 红紫平直光条', shortLabel: '光之色带' },
+  { id: 'r1', num: '9', label: 'R1 墨玉磁贴专属界面', shortLabel: '墨玉磁贴' },
+  { id: 'r2', num: '10', label: 'R2 硬糖暖白专属界面', shortLabel: '硬糖暖白' },
+  { id: 'r3', num: '11', label: 'R3 宣纸朱印专属界面', shortLabel: '宣纸朱印' },
 ]
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -107,7 +110,7 @@ export default function MiniScreen() {
     return () => clearInterval(timer)
   }, [uiType])
 
-  // 8 张卡片各自固定渲染自己的布局，同时刷新；点选只改选中高亮，不隐藏任何屏幕
+  // 11 张卡片（编号 1–11）各自固定渲染自己的布局，同时刷新；点选只改选中高亮，不隐藏任何屏幕
   useEffect(() => {
     const m = simModRef.current
     if (!m || !simReady) return
@@ -139,10 +142,10 @@ export default function MiniScreen() {
 
   return (
     <div className="w-full">
-      {/* 自适应宽度平铺：网格内只放 8 张布局卡，每行卡片数随容器宽度自动增减、等宽铺满每行 */}
+      {/* 自适应宽度平铺：网格内放 1–11 号布局卡，按数字顺序排列；auto-fill 保证末行卡片与整行同宽不拉伸 */}
       <div
         className="grid gap-3"
-        style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 120px), 1fr))' }}
+        style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 120px), 1fr))' }}
         data-testid="layout-tiles"
         role="group"
         aria-label="屏幕界面布局平铺预览"
@@ -204,7 +207,7 @@ export default function MiniScreen() {
         <span>
           当前选中：<strong className="font-semibold text-foreground">布局 {currentOption.num} · {currentOption.label}</strong>
         </span>
-        <span>八屏同屏 · 点击改选中 · 联动 3D 屏与串口流</span>
+        <span>11 屏同屏 · 点击改选中 · 联动 3D 屏与串口流</span>
       </div>
 
       {/* 串口监视器：选中布局对应的 JSON 流 */}

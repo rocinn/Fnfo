@@ -36,7 +36,12 @@ export default function Showcase() {
   return (
     <section id="showcase" className="scroll-mt-14 bg-card/50">
       <div ref={ref} className="reveal mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
-        <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">实物与外壳</h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">实物与外壳</h2>
+          <a href="#ergo" className="text-xs font-medium text-primary hover:underline">
+            经典立式 A–F · 查看上方 Ergo 斜屏系列 ↑
+          </a>
+        </div>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
           巴掌大的开发板加一块拇指大的彩屏，装进打印外壳就是桌面常驻的状态仪表。
         </p>

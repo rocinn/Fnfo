@@ -1,6 +1,6 @@
 name: build-stl-pack
 
-# 推送 stl-v1.6.0 等标签时自动打包外壳单色 STL + AMS 分件 + 多色 3MF ZIP 并发布到 GitHub Release。
+# 推送 stl-v1.7.0 等标签时自动打包外壳单色 STL + AMS 分件 + 多色 3MF（含 R1/R2/R3 系列）ZIP 并发布到 GitHub Release。
 # 标签版本必须与 app/src/config.ts 的 STL_VERSION 一致。
 "on":
   push:
@@ -10,7 +10,7 @@ name: build-stl-pack
       version:
         description: "外壳 STL 版本（x.y.z，需与 config.ts STL_VERSION 一致）"
         required: true
-        default: "1.6.0"
+        default: "1.7.0"
 
 permissions:
   contents: write

@@ -4,7 +4,8 @@ import { Link } from 'react-router'
 import { RELEASES_URL, REPO_URL } from '@/config'
 
 const NAV_ITEMS = [
-  { href: '#showcase', label: '展示' },
+  { href: '#ergo', label: 'Ergo 外壳' },
+  { href: '#showcase', label: '经典外壳' },
   { href: '#features', label: '特性' },
   { href: '#protocol', label: '协议' },
   { href: '#download', label: '下载' },
@@ -37,7 +38,7 @@ export default function Navbar() {
           <span className="font-display text-base font-semibold tracking-tight">Fnfo</span>
         </a>
 
-        <div className="ml-auto hidden items-center gap-1 md:flex">
+        <div className="ml-auto hidden items-center gap-1 lg:flex">
           {NAV_ITEMS.map((item) => (
             <a
               key={item.href}
@@ -79,14 +80,14 @@ export default function Navbar() {
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-label={open ? '关闭菜单' : '打开菜单'}
-          className="ml-auto inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+          className="ml-auto inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </nav>
 
       {open && (
-        <div className="border-t border-border bg-background px-4 pb-4 pt-2 md:hidden">
+        <div className="border-t border-border bg-background px-4 pb-4 pt-2 lg:hidden">
           {NAV_ITEMS.map((item) => (
             <a
               key={item.href}

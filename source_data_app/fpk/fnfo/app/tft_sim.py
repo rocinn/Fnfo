@@ -31,7 +31,7 @@ var U8G2_FONT_B64 = __U8G2_FONT_B64__;
 const W = 160;
 const H = 80;
 const col565 = (r, g, b) => ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
-// 2.3.5 起数据页颜色可被 DIY 配色覆盖：const → let，每帧由 applyPalette 先写默认值再叠加覆盖
+// 配色 DIY 支持：原 1–8 布局 + Ergo 专属界面 9–11（r1/r2/r3，7 槽各自独立）：const → let，每帧由 applyPalette 先写默认值再叠加覆盖
 let COL_BG = col565(12, 12, 12);
 let COL_HEADBG = col565(28, 84, 187);
 let COL_FOOTBG = col565(46, 46, 46);
@@ -89,6 +89,28 @@ let COL_TIGA_RED = col565(229, 50, 62);
 let COL_TIGA_PURPLE = col565(139, 107, 255);
 let COL_TIGA_TEXT = col565(240, 244, 250);
 let COL_TIGA_TRACK = col565(38, 51, 73);
+// Ergo 专属屏专用颜色变量（r1/r2/r3 各自独立 7 槽，与 UI_COLOR_DEFAULTS 主表隔离，不影响现有 8 款与桥端配色配置）
+let COL_R1_BG = col565(14, 17, 23);
+let COL_R1_PANEL = col565(27, 32, 43);
+let COL_R1_ACC = col565(91, 184, 255);
+let COL_R1_MINT = col565(70, 214, 176);
+let COL_R1_TEXT = col565(244, 246, 250);
+let COL_R1_MUTED = col565(138, 148, 166);
+let COL_R1_TRACK = col565(44, 52, 68);
+let COL_R2_BG = col565(242, 239, 230);
+let COL_R2_HEAD = col565(110, 123, 91);
+let COL_R2_DOT = col565(207, 46, 32);
+let COL_R2_TEXT = col565(35, 38, 43);
+let COL_R2_METER = col565(79, 91, 67);
+let COL_R2_TRACK = col565(218, 214, 202);
+let COL_R2_MUTED = col565(107, 112, 100);
+let COL_R3_PAPER = col565(244, 241, 233);
+let COL_R3_INK = col565(37, 42, 40);
+let COL_R3_AZURE = col565(94, 147, 140);
+let COL_R3_SEAL = col565(194, 43, 31);
+let COL_R3_MUTED = col565(120, 124, 118);
+let COL_R3_TRACK = col565(222, 217, 205);
+let COL_R3_LINE = col565(213, 217, 210);
 /** 每布局配色默认表（唯一事实源；与固件 fnfo20.ino 的 UI_COLOR_KEYS 同构，
  * 由 source_data_app/fpk/tools/check_ui_colors.py 校验防漂移） */
 const UI_COLOR_DEFAULTS = {
@@ -100,6 +122,9 @@ const UI_COLOR_DEFAULTS = {
     d1: { bg: '#071C29', panel: '#0E2C40', cyan: '#23ADE5', label: '#7CD6F7', text: '#F7FBFF', dim: '#16435C' },
     d2: { bg: '#1A0D17', panel: '#33172B', pink: '#FB7299', cyan: '#23ADE5', label: '#F3B8CB', text: '#FFF8FA', track: '#3D2138' },
     tiga: { bg: '#0B1220', panel: '#172338', red: '#E5323E', purple: '#8B6BFF', text: '#F0F4FA', track: '#263349' },
+    r1: { bg: '#0E1117', panel: '#1B202B', accent: '#5BB8FF', mint: '#46D6B0', text: '#F4F6FA', muted: '#8A94A6', track: '#2C3444' },
+    r2: { bg: '#F2EFE6', head: '#6E7B5B', dot: '#CF2E20', text: '#23262B', meter: '#4F5B43', track: '#DAD6CA', muted: '#6B7064' },
+    r3: { paper: '#F4F1E9', ink: '#252A28', azure: '#5E938C', seal: '#C22B1F', muted: '#787C76', track: '#DED9CD', line: '#D5D9D2' },
 };
 // 布局键名 → 模块颜色变量赋值器（与固件 UI_COLOR_KEYS 同构）
 const PALETTE_APPLIERS = {
@@ -140,6 +165,18 @@ const PALETTE_APPLIERS = {
         bg: v => { COL_TIGA_BG = v; }, panel: v => { COL_TIGA_PANEL = v; }, red: v => { COL_TIGA_RED = v; },
         purple: v => { COL_TIGA_PURPLE = v; }, text: v => { COL_TIGA_TEXT = v; },
         track: v => { COL_TIGA_TRACK = v; },
+    },
+    r1: {
+        bg: v => { COL_R1_BG = v; }, panel: v => { COL_R1_PANEL = v; }, accent: v => { COL_R1_ACC = v; },
+        mint: v => { COL_R1_MINT = v; }, text: v => { COL_R1_TEXT = v; }, muted: v => { COL_R1_MUTED = v; }, track: v => { COL_R1_TRACK = v; },
+    },
+    r2: {
+        bg: v => { COL_R2_BG = v; }, head: v => { COL_R2_HEAD = v; }, dot: v => { COL_R2_DOT = v; },
+        text: v => { COL_R2_TEXT = v; }, meter: v => { COL_R2_METER = v; }, track: v => { COL_R2_TRACK = v; }, muted: v => { COL_R2_MUTED = v; },
+    },
+    r3: {
+        paper: v => { COL_R3_PAPER = v; }, ink: v => { COL_R3_INK = v; }, azure: v => { COL_R3_AZURE = v; },
+        seal: v => { COL_R3_SEAL = v; }, muted: v => { COL_R3_MUTED = v; }, track: v => { COL_R3_TRACK = v; }, line: v => { COL_R3_LINE = v; },
     },
 };
 // 每帧把当前布局的全部槽位写成 默认 ← colorsOverride（dash 的 accent 还接受旧 accentOverride），
@@ -1012,13 +1049,274 @@ function drawTigaData(c, st) {
     printInkLeft(c, txS, upX + 8, 64, 16, COL_TIGA_TEXT);
     c.setTextWrap(true);
 }
+function ergoFontName(id) {
+    switch (id) {
+        case 0: return 'u8g2_font_5x8_tf';
+        case 1: return 'u8g2_font_6x10_tf';
+        case 2: return 'u8g2_font_6x13_tf';
+        case 3: return 'u8g2_font_6x13B_tf';
+        case 4: return 'u8g2_font_7x13B_tf';
+        case 5: return 'u8g2_font_9x15B_tf';
+        case 6: return 'u8g2_font_10x20_tf';
+        case 7: return 'u8g2_font_wqy12_t_gb2312a';
+        case 8: return 'u8g2_font_wqy14_t_gb2312a';
+        default: return 'u8g2_font_6x10_tf';
+    }
+}
+function ergoMin(a, b) { return a < b ? a : b; }
+function ergoMax(a, b) { return a > b ? a : b; }
+function ergoBox(c, x, y, w, h, col) {
+    const x1 = ergoMin(160, x + w);
+    const y1 = ergoMin(80, y + h);
+    const bx = ergoMax(0, x);
+    const by = ergoMax(0, y);
+    if (x1 > bx && y1 > by)
+        c.fillRect(bx, by, x1 - bx, y1 - by, col);
+}
+function ergoRbox(c, x, y, w, h, col) {
+    if (w < 3 || h < 3) {
+        ergoBox(c, x, y, w, h, col);
+        return;
+    }
+    ergoBox(c, x + 1, y, w - 2, h, col);
+    ergoBox(c, x, y + 1, w, h - 2, col);
+}
+function ergoDot4(c, x, y, col) {
+    ergoBox(c, x + 1, y, 2, 4, col);
+    ergoBox(c, x, y + 1, 4, 2, col);
+}
+function ergoTinyArrow(c, x, y, down, col) {
+    if (down) {
+        ergoBox(c, x + 2, y, 1, 6, col);
+        ergoBox(c, x, y + 5, 5, 1, col);
+        ergoBox(c, x + 1, y + 6, 3, 1, col);
+        ergoBox(c, x + 2, y + 7, 1, 1, col);
+    }
+    else {
+        ergoBox(c, x + 2, y + 2, 1, 6, col);
+        ergoBox(c, x, y + 2, 5, 1, col);
+        ergoBox(c, x + 1, y + 1, 3, 1, col);
+        ergoBox(c, x + 2, y, 1, 1, col);
+    }
+}
+function ergoMeasureW(c, s, fontId) {
+    c.setFont(ergoFontName(fontId));
+    return measureInk(c, s).w;
+}
+function ergoTextL(c, s, leftX, bandY, bandH, color, fontId) {
+    c.setFont(ergoFontName(fontId));
+    const b = measureInk(c, s);
+    if (b.w <= 0)
+        return;
+    c.setTextColor(color);
+    c.setCursor(leftX - b.left, bandY + Math.trunc((bandH - b.h) / 2) - b.top);
+    c.print(s);
+}
+function ergoTextR(c, s, rightX, bandY, bandH, color, fontId) {
+    c.setFont(ergoFontName(fontId));
+    const b = measureInk(c, s);
+    if (b.w <= 0)
+        return;
+    c.setTextColor(color);
+    c.setCursor(rightX - b.right, bandY + Math.trunc((bandH - b.h) / 2) - b.top);
+    c.print(s);
+}
+function ergoTextC(c, s, x0, w, y0, h, color, fontId) {
+    c.setFont(ergoFontName(fontId));
+    const b = measureInk(c, s);
+    if (b.w <= 0)
+        return;
+    let x = x0 + Math.trunc((w - b.w) / 2) - b.left;
+    if (x < x0)
+        x = x0;
+    c.setTextColor(color);
+    c.setCursor(x, y0 + Math.trunc((h - b.h) / 2) - b.top);
+    c.print(s);
+}
+// 与机械翻译 preamble 的 textLFit 逐字一致（用于比对测试时严格等价；UI 约定 maxW >= 24）
+function ergoTextLFit(c, s, maxW, leftX, bandY, bandH, color, fontId) {
+    if (!s || maxW <= 0)
+        return;
+    c.setFont(ergoFontName(fontId));
+    const chars = Array.from(String(s)).slice(0, 63);
+    while (chars.length > 0 && measureInk(c, chars.join('')).w > maxW)
+        chars.pop();
+    if (chars.length)
+        ergoTextL(c, chars.join(''), leftX, bandY, bandH, color, fontId);
+}
+function ergoHeroIpFont(c, s, t10, t13) {
+    if (ergoMeasureW(c, s, 6) <= t10)
+        return 6;
+    if (ergoMeasureW(c, s, 3) <= t13)
+        return 3;
+    return 0;
+}
+function buildErgoPayload(st) {
+    return {
+        ipText: st.ip,
+        clockText: formatClock(st.tsSec),
+        tempText: st.hasTemp ? `${Math.trunc(st.cpuTemp + 0.5)}°C` : '--',
+        rxText: fmtRate(st.rxBps),
+        txText: fmtRate(st.txBps),
+        cpuText: st.cpuS,
+        memText: st.memS,
+        cpu: Math.trunc(st.cpuVal + 0.5),
+        mem: Math.trunc(st.memVal + 0.5),
+        nameText: st.devName,
+    };
+}
+// ---- R1 山岚专属：墨玉磁贴（ui_r1_shanlan.h） ----
+function r1CapsuleMeter(c, barY, pct, onColor, trackColor) {
+    const p = ergoMin(100, ergoMax(0, pct));
+    let fw = Math.trunc((p * 72 + 50) / 100);
+    if (p > 0 && fw < 2)
+        fw = 2;
+    if (fw > 72)
+        fw = 72;
+    ergoRbox(c, 34, barY, 72, 6, trackColor);
+    if (fw > 0)
+        ergoRbox(c, 34, barY, fw, 6, onColor);
+}
+function drawR1Data(c, st) {
+    const d = buildErgoPayload(st);
+    c.setTextWrap(false);
+    ergoBox(c, 0, 0, 160, 80, COL_R1_BG);
+    ergoRbox(c, 7, 5, 4, 4, COL_R1_ACC);
+    const clockW = ergoMeasureW(c, d.clockText, 3);
+    const clockLeft = clockW > 0 ? (153 - clockW + 1) : 154;
+    let maxNameW = clockLeft - 13 - 6;
+    if (maxNameW < 24)
+        maxNameW = 24;
+    ergoTextLFit(c, d.nameText, maxNameW, 13, 0, 14, COL_R1_TEXT, 4);
+    ergoTextR(c, d.clockText, 153, 0, 14, COL_R1_MUTED, 3);
+    ergoRbox(c, 6, 15, 148, 15, COL_R1_PANEL);
+    ergoTextL(c, 'CPU', 11, 15, 15, COL_R1_MUTED, 1);
+    r1CapsuleMeter(c, 19, d.cpu, COL_R1_ACC, COL_R1_TRACK);
+    ergoTextR(c, d.cpuText, 149, 15, 15, COL_R1_TEXT, 5);
+    ergoRbox(c, 6, 32, 148, 15, COL_R1_PANEL);
+    ergoTextL(c, 'MEM', 11, 32, 15, COL_R1_MUTED, 1);
+    r1CapsuleMeter(c, 36, d.mem, COL_R1_MINT, COL_R1_TRACK);
+    ergoTextR(c, d.memText, 149, 32, 15, COL_R1_TEXT, 5);
+    const ipFont = ergoHeroIpFont(c, d.ipText, 136, 134);
+    ergoTextC(c, d.ipText, 4, 152, 48, 20, COL_R1_TEXT, ipFont);
+    ergoRbox(c, 4, 69, 152, 10, COL_R1_PANEL);
+    ergoTextL(c, d.tempText, 10, 69, 10, COL_R1_MUTED, 1);
+    const rb = ergoMeasureW(c, d.rxText, 0);
+    const tb = ergoMeasureW(c, d.txText, 0);
+    const netX = 150 - rb - tb - 19;
+    const upX = netX + 8 + rb + 4;
+    ergoTinyArrow(c, netX, 70, true, COL_R1_MUTED);
+    ergoTextL(c, d.rxText, netX + 8, 69, 10, COL_R1_MUTED, 0);
+    ergoTinyArrow(c, upX, 70, false, COL_R1_MUTED);
+    ergoTextL(c, d.txText, upX + 8, 69, 10, COL_R1_MUTED, 0);
+    c.setTextWrap(true);
+}
+// ---- R2 方糖专属：硬糖暖白（ui_r2_fangtang.h） ----
+function r2CandyRow(c, barY, pct, meterColor, overColor, trackColor) {
+    const p = ergoMin(100, ergoMax(0, pct));
+    const segs = p > 0 ? ergoMin(10, ergoMax(1, Math.trunc((p * 10 + 50) / 100))) : 0;
+    for (let i = 0; i < 10; i++) {
+        let cc = trackColor;
+        if (i < segs)
+            cc = i >= 8 ? overColor : meterColor;
+        ergoRbox(c, 35 + i * 8, barY, 6, 7, cc);
+    }
+}
+function drawR2Data(c, st) {
+    const d = buildErgoPayload(st);
+    c.setTextWrap(false);
+    ergoBox(c, 0, 0, 160, 80, COL_R2_BG);
+    ergoBox(c, 0, 0, 160, 16, COL_R2_HEAD);
+    ergoDot4(c, 7, 6, COL_R2_DOT);
+    const clockW = ergoMeasureW(c, d.clockText, 3);
+    const clockLeft = clockW > 0 ? (152 - clockW + 1) : 153;
+    let maxNameW = clockLeft - 15 - 6;
+    if (maxNameW < 24)
+        maxNameW = 24;
+    ergoTextLFit(c, d.nameText, maxNameW, 15, 0, 16, COL_R2_BG, 4);
+    ergoTextR(c, d.clockText, 152, 0, 16, COL_R2_BG, 3);
+    ergoTextL(c, 'CPU', 8, 20, 14, COL_R2_TEXT, 4);
+    r2CandyRow(c, 23, d.cpu, COL_R2_METER, COL_R2_DOT, COL_R2_TRACK);
+    ergoTextR(c, d.cpuText, 152, 20, 14, COL_R2_TEXT, 5);
+    ergoBox(c, 8, 36, 144, 1, COL_R2_TRACK);
+    ergoTextL(c, 'MEM', 8, 38, 14, COL_R2_TEXT, 4);
+    r2CandyRow(c, 41, d.mem, COL_R2_METER, COL_R2_DOT, COL_R2_TRACK);
+    ergoTextR(c, d.memText, 152, 38, 14, COL_R2_TEXT, 5);
+    const ipFont = ergoHeroIpFont(c, d.ipText, 140, 136);
+    ergoTextC(c, d.ipText, 4, 152, 52, 17, COL_R2_TEXT, ipFont);
+    ergoTextL(c, d.tempText, 8, 70, 10, COL_R2_MUTED, 1);
+    const rb = ergoMeasureW(c, d.rxText, 0);
+    const tb = ergoMeasureW(c, d.txText, 0);
+    const netX = 141 - rb - tb - 19;
+    const upX = netX + 8 + rb + 4;
+    ergoTinyArrow(c, netX, 71, true, COL_R2_MUTED);
+    ergoTextL(c, d.rxText, netX + 8, 70, 10, COL_R2_MUTED, 0);
+    ergoTinyArrow(c, upX, 71, false, COL_R2_MUTED);
+    ergoTextL(c, d.txText, upX + 8, 70, 10, COL_R2_MUTED, 0);
+    ergoRbox(c, 146, 72, 6, 6, COL_R2_DOT);
+    c.setTextWrap(true);
+}
+// ---- R3 听松专属：宣纸朱印（ui_r3_tingsong.h） ----
+function r3AzureScaleRow(c, barY, pct, onColor, trackColor) {
+    const p = ergoMin(100, ergoMax(0, pct));
+    const segs = p > 0 ? ergoMin(12, ergoMax(1, Math.trunc((p * 12 + 50) / 100))) : 0;
+    for (let i = 0; i < 12; i++) {
+        ergoBox(c, 33 + i * 7, barY, 5, 4, i < segs ? onColor : trackColor);
+    }
+}
+function r3SealStamp(c, x, y, redColor, paperColor) {
+    ergoRbox(c, x, y, 12, 12, redColor);
+    ergoBox(c, x + 2, y + 4, 1, 5, paperColor);
+    ergoBox(c, x + 5, y + 2, 2, 7, paperColor);
+    ergoBox(c, x + 9, y + 4, 1, 5, paperColor);
+    ergoBox(c, x + 2, y + 8, 8, 1, paperColor);
+}
+function drawR3Data(c, st) {
+    const d = buildErgoPayload(st);
+    c.setTextWrap(false);
+    ergoBox(c, 0, 0, 160, 80, COL_R3_PAPER);
+    ergoBox(c, 2, 2, 156, 1, COL_R3_LINE);
+    ergoBox(c, 2, 77, 156, 1, COL_R3_LINE);
+    ergoBox(c, 2, 3, 1, 74, COL_R3_LINE);
+    ergoBox(c, 157, 3, 1, 74, COL_R3_LINE);
+    ergoBox(c, 3, 2, 64, 1, COL_R3_AZURE);
+    const clockW = ergoMeasureW(c, d.clockText, 3);
+    const clockLeft = clockW > 0 ? (149 - clockW + 1) : 150;
+    let maxNameW = clockLeft - 11 - 6;
+    if (maxNameW < 24)
+        maxNameW = 24;
+    ergoTextLFit(c, d.nameText, maxNameW, 11, 4, 11, COL_R3_INK, 4);
+    ergoTextR(c, d.clockText, 149, 4, 11, COL_R3_MUTED, 3);
+    const ipFont = ergoHeroIpFont(c, d.ipText, 134, 132);
+    ergoTextC(c, d.ipText, 8, 144, 16, 18, COL_R3_INK, ipFont);
+    ergoTextL(c, 'CPU', 11, 36, 11, COL_R3_MUTED, 1);
+    r3AzureScaleRow(c, 40, d.cpu, COL_R3_AZURE, COL_R3_TRACK);
+    ergoTextR(c, d.cpuText, 149, 36, 11, COL_R3_AZURE, 3);
+    ergoTextL(c, 'MEM', 11, 49, 11, COL_R3_MUTED, 1);
+    r3AzureScaleRow(c, 53, d.mem, COL_R3_AZURE, COL_R3_TRACK);
+    ergoTextR(c, d.memText, 149, 49, 11, COL_R3_AZURE, 3);
+    ergoTextL(c, d.tempText, 11, 63, 11, COL_R3_MUTED, 1);
+    const rb = ergoMeasureW(c, d.rxText, 0);
+    const tb = ergoMeasureW(c, d.txText, 0);
+    const netX = 126 - rb - tb - 19;
+    const upX = netX + 8 + rb + 4;
+    ergoTinyArrow(c, netX, 64, true, COL_R3_MUTED);
+    ergoTextL(c, d.rxText, netX + 8, 63, 11, COL_R3_MUTED, 0);
+    ergoTinyArrow(c, upX, 64, false, COL_R3_MUTED);
+    ergoTextL(c, d.txText, upX + 8, 63, 11, COL_R3_MUTED, 0);
+    r3SealStamp(c, 138, 62, COL_R3_SEAL, COL_R3_PAPER);
+    c.setTextWrap(true);
+}
 /** 计算当前输入在真机上应显示的 160×80 RGB565 像素帧 */
 function renderTftFrame(input, accentOverride, colorsOverride) {
     preloadTftFonts();
     const st = buildState(input);
     const c = new TftCanvas();
     const u = input.uiType;
-    const uiType = u === 'default' || u === 'bars' || u === 'dash' || u === 'eva' || u === 'd1' || u === 'd2' || u === 'tiga' ? u : 'card';
+    const uiType = u === 'default' || u === 'bars' || u === 'dash' || u === 'eva' || u === 'd1' || u === 'd2' || u === 'tiga' ||
+        u === 'r1' || u === 'r2' || u === 'r3'
+        ? u
+        : 'card';
     applyPalette(uiType, accentOverride, colorsOverride);
     if (uiType === 'default')
         drawClassicData(c, st);
@@ -1034,6 +1332,12 @@ function renderTftFrame(input, accentOverride, colorsOverride) {
         drawD2Data(c, st);
     else if (uiType === 'tiga')
         drawTigaData(c, st);
+    else if (uiType === 'r1')
+        drawR1Data(c, st);
+    else if (uiType === 'r2')
+        drawR2Data(c, st);
+    else if (uiType === 'r3')
+        drawR3Data(c, st);
     else
         drawCardData(c, st);
     return c.buf;

@@ -36,7 +36,7 @@ const ARTIFACTS = [
     name: '外壳 STL + 3MF 打印包',
     version: `v${STL_VERSION}`,
     tag: 'stl-v' + STL_VERSION,
-    desc: '七款外观单色三件套（Super Mini）+ Pro Mini 专用 24mm 坑底板 + D1/D2/E/F 多色 3MF 工程与 AMS 分件 ZIP。',
+    desc: 'A–F 七款单色三件套 + R1/R2/R3 Ergo 斜屏三款 STL 与分色 3MF + Pro Mini 24mm 坑底板 + AMS 分件 ZIP。',
     href: STL_RELEASES_URL,
     primary: true,
   },
