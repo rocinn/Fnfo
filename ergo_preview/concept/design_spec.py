@@ -68,10 +68,10 @@ def build_variants_spec():
         "dirName": "R1_shanlan", "scad": "r1_shanlan.scad",
         "alpha": a1, "y_wc": 9.5, "z_wc": z_wc1,
         "H_b": 10.0, "shell_print_lift": 10.0,
-        "W_base": 53.0, "Y_rear_base": -25.7, "D_base": 48.717, "skirt_t": 1.5, "skirt_t_rear": 0.7, "y_pk_lo": -23.2, "r_base_rear": 7.5, "r_base_front": 3.8,
+        "W_base": 50.0, "Y_rear_base": -25.0, "D_base": 46.517, "skirt_t": 0.0, "skirt_t_rear": 0.0, "y_pk_lo": -23.2,
         "Y_rear_shell": -25.0, "front_proud": 2.4, "py_top": 45.2,
         "win_w": 36.4, "win_h": 37.2, "win_cy_pos": 21.0,
-        "boss_x": 23.0, "boss_yr": -15.0, "boss_yf": 14.0,
+        "boss_x": 21.99, "boss_yr": -15.0, "boss_yf": 14.0,
         "pfz": 2.4, "pcb_cy": -11.8,
         "plate_in_shell": True,  # plate 是否随 shell 一起爆炸/平移（爆炸动画另由 JS 控制）
         "print_mats": {
@@ -93,12 +93,12 @@ def build_variants_spec():
         "dirName": "R2_fangtang", "scad": "r2_fangtang.scad",
         "alpha": a2, "y_wc": 9.0, "z_wc": z_wc2,
         "H_b": 10.0, "shell_print_lift": 10.0,
-        "W_base": 53.0, "Y_rear_base": -25.7, "D_base": 48.728, "skirt_t": 1.5, "skirt_t_rear": 0.7, "y_pk_lo": -23.2, "r_base_rear": 5.5, "r_base_front": 2.4,
+        "W_base": 50.0, "Y_rear_base": -25.0, "D_base": 46.528, "skirt_t": 0.0, "skirt_t_rear": 0.0, "y_pk_lo": -23.2,
         "Y_rear_shell": -25.0, "front_proud": 1.8, "py_top": 44.8,
         "win_w": 28.2, "win_h": 16.8, "win_cy_pos": 22.0,
         "ring_w": 34.6, "ring_h": 23.2, "ring_depth": 0.8,
         "dot_x": 30.0, "dot_py": 5.2, "dot_r": 2.1, "dot_depth": 0.8,
-        "boss_x": 23.0, "boss_yr": -15.0, "boss_yf": 14.0,
+        "boss_x": 21.99, "boss_yr": -15.0, "boss_yf": 14.0,
         "pfz": 2.4, "pcb_cy": -11.8,
         "print_mats": {
             "base": mat_T().tolist(),
@@ -125,10 +125,10 @@ def build_variants_spec():
         "dirName": "R3_tingsong", "scad": "r3_tingsong.scad",
         "alpha": a3, "y_wc": 8.0, "z_wc": z_wc3,
         "H_b": 9.0, "shell_print_lift": 9.0,
-        "W_base": 53.0, "Y_rear_base": -24.2, "D_base": 47.356, "skirt_t": 1.5, "skirt_t_rear": 0.7, "y_pk_lo": -21.7, "r_base_rear": 9.5, "r_base_front": 5.0,
+        "W_base": 50.0, "Y_rear_base": -23.5, "D_base": 45.156, "skirt_t": 0.0, "skirt_t_rear": 0.0, "y_pk_lo": -21.7,
         "Y_rear_shell": -23.5, "front_proud": 2.0, "py_top": 44.8,
         "win_w": 27.6, "win_h": 16.6, "win_cy_pos": 22.0, "mat_step_w": 33.2, "mat_step_h": 22.2,
-        "boss_x": 23.0, "boss_yr": -11.5, "boss_yf": 12.5,
+        "boss_x": 21.99, "boss_yr": -11.5, "boss_yf": 12.5,
         "pfz": 2.4, "pcb_cy": -10.3,
         "print_mats": {
             "base": mat_T().tolist(),
@@ -141,6 +141,15 @@ def build_variants_spec():
         "world_files": {"base": "base_world.stl", "shell": "shell_world.stl", "plate": "plate_world.stl", "seal": "seal_world.stl"},
     }
 
+    # 一体化平齐底板：外轮廓 = 上盖外坯在结合面 Z=H_b 的截面（skirt_t=0 接缝平齐），板坑位置不动
+    # 与 matched_plinth_blank 同一公式；ESP 板坑 y_pk_lo 位置固定不动，后壁走廊纵深相应变为 y_pk_lo - Y_rear_base = 1.8mm（接缝平齐后裙边为 0）。
+    for sp in specs.values():
+        lip = sp["skirt_t"]
+        y_front_shell = sp["y_wc"] + sp["front_proud"] / cosd(sp["alpha"]) + (sp["z_wc"] - sp["H_b"]) * (sind(sp["alpha"]) / cosd(sp["alpha"]))
+        sp["Y_rear_base"] = round(sp["Y_rear_shell"] - lip, 6)
+        sp["D_base"] = round((y_front_shell + lip) - sp["Y_rear_base"], 6)
+        sp["skirt_t_rear"] = lip
+        sp["rear_corridor_t"] = round(sp["y_pk_lo"] - sp["Y_rear_base"], 6)
     return specs
 
 

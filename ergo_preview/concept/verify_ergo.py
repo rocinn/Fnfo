@@ -173,6 +173,49 @@ def inter_vol(a: m3d.Manifold, b: m3d.Manifold) -> float:
     return abs(float(c.volume()))
 
 
+def poly_area_2d_safe(p) -> float:
+    a = np.asarray(p, dtype=np.float64)
+    x, y = a[:, 0], a[:, 1]
+    return 0.5 * float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))
+
+
+def outer_loop(cs):
+    polys = []
+    for q in cs.to_polygons():
+        polys.append(np.asarray(q, dtype=np.float64))
+    return max(polys, key=lambda a: abs(poly_area_2d_safe(a)))
+
+
+def filled_outer_cs(cs):
+    return m3d.CrossSection(outer_loop(cs))
+
+
+def densify_poly(poly, max_step: float = 0.2):
+    out = []
+    n = len(poly)
+    for i in range(n):
+        p0 = poly[i]
+        p1 = poly[(i + 1) % n]
+        seg = float(np.linalg.norm(p1 - p0))
+        k = max(1, int(math.ceil(seg / max_step)))
+        for j in range(k):
+            out.append(p0 + (p1 - p0) * (j / k))
+    return np.asarray(out, dtype=np.float64)
+
+
+def dist_pts_to_poly(pts, poly):
+    best = np.full(len(pts), 1e9, dtype=np.float64)
+    n = len(poly)
+    for i in range(n):
+        p0 = poly[i]
+        p1 = poly[(i + 1) % n]
+        d = p1 - p0
+        tt = np.clip(((pts - p0) @ d) / (float(d @ d) + 1e-30), 0.0, 1.0)
+        proj = p0 + tt[:, None] * d
+        best = np.minimum(best, np.linalg.norm(pts - proj, axis=1))
+    return best
+
+
 def fmt(v, nd=2):
     return round(float(v), nd)
 
@@ -316,7 +359,8 @@ def main() -> int:
             vres["metrics"][f"pocket_len_at_x{sx}"] = fmt(pk_len_meas, 3)
             vres["metrics"][f"rear_corridor_at_x{sx}"] = fmt(rear_wall_meas, 3)
             check(abs(pk_len_meas - 22.8) < 0.05, f"{key} X={sx} 板坑净长实测 {pk_len_meas:.3f} 非 22.8mm")
-            check(abs(rear_wall_meas - 2.5) < 0.05, f"{key} X={sx} 后壁走廊纵深 {rear_wall_meas:.3f} 非 2.5mm")
+            corr_exp = sp.get("rear_corridor_t", 2.5)
+            check(abs(rear_wall_meas - corr_exp) < 0.05, f"{key} X={sx} 后壁走廊纵深 {rear_wall_meas:.3f} 与期望 {corr_exp}mm 不符")
 
         # Type-C 开口底边低于坑底的探针实证：Z 2.15~2.50 处横贯走廊探针盒零干涉（证明底边 ≤2.0 低于坑底 2.4 且无坎）
         y_mid_c = (y_rear_outer + y_pk_lo) / 2
@@ -329,7 +373,7 @@ def main() -> int:
         check(floor_below_inter > 0.999 * (2.0 * inner_corr_l * 1.3),
               f"{key} Type-C 开口下方底板被打穿 vol={floor_below_inter:.3f}")
 
-        # 裙边实测：左右与前三边仍为 1.50mm 等宽；后沿为缩短悬桥内收 0.8mm 后裙边 0.70mm（板坑不动前提下的必然几何）
+        # 接缝平齐实测（四边偏差与 lip_exp） + 四角弧度完全匹配 + 沉井外侧壁厚精确核验
         bb_b_p = bbox_of_m(wm["base"])
         bb_s_p = bbox_of_m(wm["shell"])
         t_left = float(bb_s_p[0][0] - bb_b_p[0][0])
@@ -338,9 +382,77 @@ def main() -> int:
         t_front = float(bb_b_p[1][1] - bb_s_p[1][1])
         skirt_vals = [t_left, t_right, t_rear, t_front]
         vres["metrics"]["skirt_overhang_4sides_mm"] = [fmt(v, 3) for v in skirt_vals]
-        t_rear_exp = sp.get("skirt_t_rear", 0.7)
-        check(abs(t_left - 1.5) < 0.01 and abs(t_right - 1.5) < 0.01 and abs(t_front - 1.5) < 0.01 and abs(t_rear - t_rear_exp) < 0.01 and t_rear >= 0,
-              f"{key} 裙边宽度异常: {[round(v, 3) for v in skirt_vals]}")
+        lip_exp = sp["skirt_t"]
+        check(all(abs(v - lip_exp) < 0.005 for v in skirt_vals),
+              f"{key} 接缝四边未与上盖平齐（左/右/后/前偏差）: {[round(v, 4) for v in skirt_vals]}")
+
+        # 1) 底板顶面外轮廓与上盖结合面截面（等距外扩 lip，平齐时 lip=0）布尔面积差 + 四角曲线逐点重合度
+        hb_v = sp["H_b"]
+        cs_sh0 = wm["shell"].slice(hb_v)
+        cs_ba_top = wm["base"].slice(hb_v - 0.01)
+        cs_sh_fill = filled_outer_cs(cs_sh0)
+        cs_ba_fill = filled_outer_cs(cs_ba_top)
+        target_off = cs_sh_fill if abs(lip_exp) < 1e-6 else cs_sh_fill.offset(lip_exp, m3d.JoinType.Round, 2.0, 96)
+        sym_diff = (cs_ba_fill - target_off).area() + (target_off - cs_ba_fill).area()
+
+        # 2) 沿上盖底缘外轮廓密集采样（步长<=0.2mm）到底板顶面外轮廓的距离（四角弧度匹配证明）
+        sh_dense = densify_poly(outer_loop(cs_sh0), 0.2)
+        gaps = dist_pts_to_poly(sh_dense, outer_loop(cs_ba_top))
+        gap_min, gap_max = float(gaps.min()), float(gaps.max())
+
+        # 3) 结合面以上的上盖外轮廓不探出底板侧壁（允许 R3 滚圆前角 <0.08mm 的自然曲率微差）
+        overhang_dist_max = 0.0
+        from matplotlib.path import Path as _MplPath
+        ba_poly_path = _MplPath(outer_loop(cs_ba_top))
+        for dz in (0.5, 2.0, 5.0):
+            c_above = outer_loop(wm["shell"].slice(hb_v + dz))
+            dense = densify_poly(c_above, 0.05)
+            outside = ~ba_poly_path.contains_points(dense)
+            if outside.any():
+                overhang_dist_max = max(overhang_dist_max, float(dist_pts_to_poly(dense[outside], outer_loop(cs_ba_top)).max()))
+
+        # 4) 平齐底板底部 Ø4.4 沉井外侧壁厚实测（防止去掉外挑裙边后沉井在侧面破壁）
+        cb_outer_wall_min = 999.0
+        trb_base = wt["base"]
+        e1bb = trb_base[:, 1] - trb_base[:, 0]
+        e2bb = trb_base[:, 2] - trb_base[:, 0]
+        for bx in (-sp["boss_x"], sp["boss_x"]):
+            for by in (sp["boss_yr"], sp["boss_yf"]):
+                for zz in (0.8, 3.0, 5.5):
+                    for k in range(72):
+                        th = k * 2 * math.pi / 72
+                        dvec = np.array([math.cos(th), math.sin(th), 0.0])
+                        ovec = np.array([bx, by, zz])
+                        pv = np.cross(dvec, e2bb)
+                        det = np.einsum("ij,ij->i", e1bb, pv)
+                        msk = np.abs(det) > 1e-10
+                        inv = np.where(msk, 1.0 / np.where(msk, det, 1.0), 0.0)
+                        tv = ovec - trb_base[:, 0]
+                        uu = np.einsum("ij,ij->i", tv, pv) * inv
+                        qv = np.cross(tv, e1bb)
+                        vv = (dvec * qv).sum(1) * inv
+                        tt = (e2bb * qv).sum(1) * inv
+                        hit = msk & (tt > 1e-4) & (uu >= -1e-7) & (vv >= -1e-7) & (uu + vv <= 1 + 1e-7)
+                        ts = np.sort(tt[hit])
+                        keep = []
+                        for x in ts:
+                            if not keep or x - keep[-1] > 1e-4:
+                                keep.append(float(x))
+                        if len(keep) >= 2:
+                            cb_outer_wall_min = min(cb_outer_wall_min, keep[1] - keep[0])
+                        else:
+                            cb_outer_wall_min = 0.0
+
+        vres["metrics"]["lip_sym_diff_area_mm2"] = fmt(sym_diff, 5)
+        vres["metrics"]["junction_contour_gap_max_mm"] = fmt(gap_max, 4)
+        vres["metrics"]["lip_gap_min_max_mm"] = [fmt(gap_min, 4), fmt(gap_max, 4)]
+        vres["metrics"]["shell_above_joint_overhang_dist_mm"] = fmt(overhang_dist_max, 4)
+        vres["metrics"]["base_cb_outer_wall_min_mm"] = fmt(cb_outer_wall_min, 3)
+        check(abs(sym_diff) < 0.05, f"{key} 底板顶面外轮廓与上盖结合面截面不一致 sym_diff={sym_diff:.4f} mm2")
+        check(gap_min >= -0.02 and gap_max < 0.02,
+              f"{key} 接缝轮廓与四角曲线不完全重合：dist min={gap_min:.4f} max={gap_max:.4f}")
+        check(overhang_dist_max < 0.08, f"{key} 上盖在结合面以上明显探出底板外轮廓 dist={overhang_dist_max:.4f} mm")
+        check(cb_outer_wall_min >= 0.78, f"{key} 平齐底板沉井外侧壁过薄或破壁 min={cb_outer_wall_min:.3f}mm")
 
         shell_like = ["base", "shell"]
         ko_report = {}

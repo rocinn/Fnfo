@@ -32,21 +32,23 @@ win_cy_pos = 21.0;     // 可见面板 Y 区间 [2.4, 39.6]，屏窗 py=22 略�
 win_r = 3.2;
 win_ch = 0.5;
 
-W_base = 53.0;
-Y_rear_base = -25.7;
-D_base = 48.717;       // Y ∈ [-25.7, +23.017]：前沿/左右裙边仍 1.5mm；为缩短 Type-C 悬桥后沿内收 0.8mm（后裙边 0.7mm）
-r_base = 7.5;          // 后角半径 R7.5 平滑顺延
-r_base_front = 3.8;    // 前角按上盖前角曲率顺延（~2.3 + 1.5）
+// 一体化平齐底板：接缝处外轮廓与上盖完全等大，四周 0 外挑、四角弧度完全匹配
+lip_base = 0.0;
+Y_rear_base = Y_rear_shell - lip_base;   // 后沿与斜壳后壁平齐；ESP 板坑位置不动（后壁走廊相应为 1.8mm）
+Y_front_shell_hb = Y_wc + front_proud / cos(alpha) + (Z_wc - H_b) * tan(alpha);
+Y_front_base = Y_front_shell_hb + lip_base;
+D_base = Y_front_base - Y_rear_base;
+W_base = W_shell + 2 * lip_base;         // 50.0mm，与上盖同宽
 
-boss_x = 23.0;
+boss_x = 21.99;   // 适配平齐侧壁的内部螺轴内移（导槽隔筋与沉井外壁均保留 ~0.81mm）
 boss_yr = -15.0;
 boss_yf = 14.0;
 
 // ---- 底座 ----
 module r1_base_world() {
     difference() {
-        plinth_blank(W_base, Y_rear_base, D_base, H_b, r_base, ch = 0.5, r_front = r_base_front);
-        base_common_cut(W_base, Y_rear_base, D_base, H_b, boss_x, boss_yr, boss_yf, "R1");
+        matched_plinth_blank(alpha, Y_wc, Z_wc, W_shell, py_top, Y_rear_shell, front_proud, H_b, H_b, r_shell, r_rear, rf_edge, lip = lip_base, ch = 0.5);
+        base_common_cut(W_base, Y_rear_base, D_base, H_b, boss_x, boss_yr, boss_yf, "R1", y_pk_lo_abs = Y_rear_shell + 1.8);
         plate_socket_cut(alpha, Y_wc, Z_wc);
 
         // 前唇 7 道竖直浅装饰槽：改纯竖直（去 20° 斜置），浅切 1.2mm 盲槽（原斜坑深约 7.5mm 且不通腔体无散热效果）

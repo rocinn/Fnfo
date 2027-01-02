@@ -27,20 +27,22 @@ win_r = 2.6;
 win_ch = 0.4;
 win_cy_pos = win_cy;
 
-W_base = 53.0;
-Y_rear_base = -24.2;
-D_base = 47.356;       // Y ∈ [-24.2, +23.156]：前沿/左右裙边仍 1.5mm；后沿内收 0.8mm 缩短悬桥（后裙边 0.7mm）
-r_base = 9.5;          // 后角半径 R9.5 平滑顺延
-r_base_front = 5.0;    // 前角按评审反馈由 R6.4 微收小到 R5.0（更利落一点，后角同心 R9.5 与裙边 1.5 不变）
+// 一体化平齐底板：接缝处外轮廓与上盖完全等大，四周 0 外挑、四角弧度完全匹配
+lip_base = 0.0;
+Y_rear_base = Y_rear_shell - lip_base;   // 后沿与斜壳后壁平齐；ESP 板坑位置不动（后壁走廊相应为 1.8mm）
+Y_front_shell_hb = Y_wc + front_proud / cos(alpha) + (Z_wc - H_b) * tan(alpha);
+Y_front_base = Y_front_shell_hb + lip_base;
+D_base = Y_front_base - Y_rear_base;
+W_base = W_shell + 2 * lip_base;         // 50.0mm，与上盖同宽
 
-boss_x = 23.0;
+boss_x = 21.99;   // 适配平齐侧壁的内部螺轴内移（导槽隔筋与沉井外壁均保留 ~0.81mm）
 boss_yr = -11.5;
 boss_yf = 12.5;
 
 module r3_base_world() {
     difference() {
-        plinth_blank(W_base, Y_rear_base, D_base, H_b, r_base, ch = 0.6, r_front = r_base_front);
-        base_common_cut(W_base, Y_rear_base, D_base, H_b, boss_x, boss_yr, boss_yf, "R3");
+        matched_plinth_blank(alpha, Y_wc, Z_wc, W_shell, py_top, Y_rear_shell, front_proud, H_b, H_b, r_shell, r_rear, rf_edge, lip = lip_base, ch = 0.6);
+        base_common_cut(W_base, Y_rear_base, D_base, H_b, boss_x, boss_yr, boss_yf, "R3", y_pk_lo_abs = Y_rear_shell + 1.8);
         plate_socket_cut(alpha, Y_wc, Z_wc);
     }
 }

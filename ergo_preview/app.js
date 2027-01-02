@@ -860,9 +860,9 @@ function rebuildAnnotations() {
       add('2', '圆润楔形斜壳（内藏左右斜向导槽）', sel.partInners.shell, [25.2, -10, 22], [1, 0, 0]);
       add('3', '底座前唇 7 道竖直浅槽装饰（深 1.2mm；散热走底孔与后壁槽）', sel.partInners.base, [4.0, sp.Y_rear_base + sp.D_base + 0.2, 5.0], [0, 1, 0]);
     }
-    add('4', '底部隐藏 4×M2×8 自攻深井锁付（正面无孔）', sel.partInners.base, [sp.W_base / 2 + 0.2, 6, 5], [1, 0, 0]);
-    add('5', 'Super Mini 紧配板坑（18.4×22.8，22.6 板身直装卡住免补片）', sel.partInners.base, [sp.W_base / 2 + 0.2, -6, 5.5], [1, 0, 0]);
-    add('6', 'Type-C 后口 10.8×4.8（贴底下移：底边 Z=2.0 低于坑底，走廊仅 2.5mm）', sel.partInners.base, [0, sp.Y_rear_base - 0.2, 4.4], [0, -1, 0]);
+    add('4', '底部隐藏 4×M2×8 自攻深井锁付；底板与上盖接缝等大平齐（0 外挑）、四角弧度完全重合', sel.partInners.base, [sp.W_base / 2 + 0.2, 6, 5], [1, 0, 0]);
+    add('5', 'Super Mini 紧配板坑（18.4×22.8，22.6 板身直装卡住免补片，板坑位置不动）', sel.partInners.base, [sp.W_base / 2 + 0.2, -6, 5.5], [1, 0, 0]);
+    add('6', 'Type-C 后口 10.8×4.8（贴底下移：底边 Z=2.0 低于坑底，板坑不动、后壁走廊 1.8mm）', sel.partInners.base, [0, sp.Y_rear_base - 0.2, 4.4], [0, -1, 0]);
   }
 
   list.forEach((it) => {

@@ -23,9 +23,9 @@ module rrect2(w, h, r) {
 }
 
 // 后端两角圆角、前方向远处延伸的矩形（用于楔形外壳竖直裁剪）
-module rear_round_2d(W, r) {
+module rear_round_2d(W, r, fn = 48) {
     hull() {
-        for (x = [-W / 2 + r, W / 2 - r]) translate([x, r]) circle(r = r, $fn = 48);
+        for (x = [-W / 2 + r, W / 2 - r]) translate([x, r]) circle(r = r, $fn = fn);
         for (x = [-W / 2, W / 2]) translate([x, 150]) square([0.02, 0.02], center = true);
     }
 }
@@ -185,13 +185,15 @@ module plinth_blank(W, Y_rear, D, H, r, ch = 0.5, r_front = -1) {
 
 // 底座公共减法特征：板坑、散热孔、Type-C 圆角矩形开口、底部 4 颗 M2 藏头深井、脚垫槽、底面内刻
 // pocket_floor_z_abs：板坑底所在的绝对 Z（默认使用底座坑底 pcb_floor_z）
+// y_pk_lo_abs：板坑后端内壁绝对 Y（默认 -999 时取 Y_rear_base + pcb_rear_corridor；指定后板坑位置不随底板后沿外挑移动）
 module base_common_cut(W_base, Y_rear_base, D_base, H_b, boss_x = 23.0, boss_yr = -19.0, boss_yf = 14.0, mark = "R1",
                        do_pocket = true, do_vents = true, do_typec = true, do_lock = true, do_feet = true, do_sign = true,
                        do_inner_sign = true,
-                       pocket_floor_z_abs = -999, pocket_cy_abs = -999) {
+                       pocket_floor_z_abs = -999, pocket_cy_abs = -999,
+                       y_pk_lo_abs = -999) {
     Y_front_base = Y_rear_base + D_base;
     pfz = pocket_floor_z_abs < -100 ? pcb_floor_z : pocket_floor_z_abs;
-    y_pk_lo = Y_rear_base + pcb_rear_corridor;      // 板坑后端内壁 Y（后壁两侧实体肩挡住板身后端）
+    y_pk_lo = y_pk_lo_abs > -900 ? y_pk_lo_abs : (Y_rear_base + pcb_rear_corridor); // 板坑后端内壁 Y（后壁两侧实体肩挡住板身后端）
     y_pk_hi = y_pk_lo + pcb_pocket_w;               // 板坑前端内壁 Y（前后净距 22.8 紧配卡板）
     pcy = pocket_cy_abs < -100 ? (y_pk_lo + pcb_pocket_w / 2) : pocket_cy_abs;
     pocket_top_z = pocket_floor_z_abs < -100 ? H_b : (pfz + 8.0); // 指定自定义坑底时向上贯通腔体
@@ -236,7 +238,7 @@ module base_common_cut(W_base, Y_rear_base, D_base, H_b, boss_x = 23.0, boss_yr 
         }
 
     if (do_feet)
-        for (x = [-15.8, 15.8], y = [Y_rear_base + 6.5, Y_front_base - 6.5])
+        for (x = [-14.8, 14.8], y = [Y_rear_base + 6.5, Y_front_base - 6.5])
             translate([x, y, -0.1]) cylinder(h = 0.9, d = 7.5, $fn = 48);
 
     if (do_sign)
@@ -281,6 +283,57 @@ module supermini_spacer_in_base() {
             supermini_spacer_print();
 }
 
+// ---- 楔形斜壳实心外坯（上盖与一体化底板共用同一外轮廓源） ----
+module wedge_outer_blank(alpha, y_wc, z_wc, W_shell, py_top, Y_rear, front_proud, z_shell_bot,
+                         r_shell = 6, r_rear = 6, rf_edge = 1.5, fn = 48) {
+    $fn = fn;
+    py_bot = -10;
+    intersection() {
+        place_panel(alpha, y_wc, z_wc)
+            panel_prism(20, (py_bot + py_top) / 2, W_shell, py_top - py_bot, r_shell,
+                        -front_proud, 42, rf = rf_edge, fn = fn);
+        translate([0, Y_rear, z_shell_bot])
+            linear_extrude(200)
+                rear_round_2d(W_shell, r_rear, fn = fn);
+    }
+}
+
+// 上盖实心外坯在指定水平面 Z = z_cut 处的二维截面轮廓（不含内腔与导槽内孔，仅外边界）
+module wedge_outer_section_2d(alpha, y_wc, z_wc, W_shell, py_top, Y_rear, front_proud, z_shell_bot,
+                              r_shell, r_rear, rf_edge, z_cut, fn = 48) {
+    projection(cut = true)
+        translate([0, 0, -z_cut])
+            wedge_outer_blank(alpha, y_wc, z_wc, W_shell, py_top, Y_rear, front_proud, z_shell_bot,
+                              r_shell = r_shell, r_rear = r_rear, rf_edge = rf_edge, fn = fn);
+}
+
+// 一体化平齐底板外坯：底板外轮廓完全由上盖结合面截面生成，与上盖衔接处大小一致、四角弧度完全重合
+//   lip = 0（默认）：顶面外轮廓 = 上盖外坯在 Z = H_b 的截面原样直拉，四边平齐（0 外挑）、四角曲线逐点重合；
+//   lip > 0：可选等距外挑量（预研对比用）。
+//   底面内收 ch 形成底部小倒角（R1/R2 ch=0.5、R3 ch=0.6），保证 Z=0 平整贴床免支撑，顶面 Z=H_b 无倒角保证接缝严密贴合。
+module matched_plinth_blank(alpha, y_wc, z_wc, W_shell, py_top, Y_rear, front_proud, z_shell_bot, H_b,
+                            r_shell, r_rear, rf_edge, lip = 0.0, ch = 0.5, fn = 48) {
+    module sec2d() {
+        wedge_outer_section_2d(alpha, y_wc, z_wc, W_shell, py_top, Y_rear, front_proud, z_shell_bot,
+                               r_shell, r_rear, rf_edge, H_b, fn);
+    }
+    module fp(d) {
+        dd = lip + d;
+        if (abs(dd) < 0.000001)
+            sec2d();
+        else
+            offset(delta = dd, $fn = 96) sec2d();
+    }
+    if (ch <= 0.001) {
+        linear_extrude(H_b) fp(0);
+    } else {
+        hull() {
+            linear_extrude(0.01) fp(-ch);
+            translate([0, 0, ch]) linear_extrude(H_b - ch) fp(0);
+        }
+    }
+}
+
 // ---- 楔形斜壳核心（打印态底面 z=0 贴床；导槽、内腔、前窗、侧柱螺丝孔） ----
 // boss_x / boss_yr / boss_yf 同时传给底座保证孔位一一对齐
 module wedge_shell_core(
@@ -311,14 +364,8 @@ module wedge_shell_core(
     py_bot = -10;
 
     module outer_blank() {
-        intersection() {
-            place_panel(alpha, y_wc, z_wc)
-                panel_prism(20, (py_bot + py_top) / 2, W_shell, py_top - py_bot, r_shell,
-                            -front_proud, 42, rf = rf_edge);
-            translate([0, Y_rear, z_shell_bot])
-                linear_extrude(200)
-                    rear_round_2d(W_shell, r_rear);
-        }
+        wedge_outer_blank(alpha, y_wc, z_wc, W_shell, py_top, Y_rear, front_proud, z_shell_bot,
+                          r_shell, r_rear, rf_edge, 48);
     }
 
     module inner_cavity_cut() {
@@ -332,12 +379,12 @@ module wedge_shell_core(
     }
 
     module side_grooves_cut() {
-        // 左右斜向导槽：宽 3.44mm（屏板 3.2 + 单边 0.12），深至 |X|=20.8，下开口直通壳底，上至内顶面
+        // 左右斜向导槽：宽 3.44mm（屏板 3.2 + 单边 0.12），导槽侧壁外侧至 |X|=20.18（板边背隙 0.18mm、入槽深仍 1.6mm），下开口直通壳底
         place_panel(alpha, y_wc, z_wc) {
-            translate([-0.8, -60, -0.12])
-                cube([side_wall_in_x + 0.8 + 0.05, (py_top - top_t) - (-60), 3.44]);
+            translate([-0.18, -60, -0.12])
+                cube([side_wall_in_x + 0.18 + 0.05, (py_top - top_t) - (-60), 3.44]);
             translate([plate_l - side_wall_in_x - 0.05, -60, -0.12])
-                cube([0.8 + side_wall_in_x + 0.05, (py_top - top_t) - (-60), 3.44]);
+                cube([0.18 + side_wall_in_x + 0.05, (py_top - top_t) - (-60), 3.44]);
         }
     }
 
