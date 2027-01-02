@@ -813,6 +813,7 @@ STATUS_PAGE = """<!doctype html>
 <footer>v<b id="f_ver">-</b> · 状态页端口 <b id="f_port">-</b></footer>
 <div id="toast" role="status"></div>
 <script>
+var _refreshBusy = false, _refreshAgain = false, _refreshSeq = 0, _appliedSeq = 0, _stateEpoch = 0;
 function currentTheme() { return document.documentElement.dataset.theme === "light" ? "light" : "dark"; }
 function applyTheme(t, save) {
   document.documentElement.dataset.theme = t;
@@ -820,6 +821,7 @@ function applyTheme(t, save) {
     b.setAttribute("aria-pressed", String(b.dataset.themeSet === t));
   });
   if (save) {
+    _stateEpoch++;
     fetch("/api/theme", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -939,7 +941,31 @@ document.addEventListener("pointermove", function (e) {
 });
 var blPending = false, blLevel = 100, blTimer = null, blQueued = null;
 function refresh(force) {
-  return fetch("/api/status").then(r => r.json()).then(s => {
+  if (_refreshBusy) {
+    _refreshAgain = true;               // 已有轮询在跑：合并为结束后再补一次，绝不并发堆积
+    return Promise.resolve();
+  }
+  _refreshBusy = true;
+  var mySeq = ++_refreshSeq, myEpoch = _stateEpoch;
+  var _ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+  var _abTimer = _ctrl ? setTimeout(function () { try { _ctrl.abort(); } catch (e) {} }, 8000) : null;
+  function _cleanupRefresh() {
+    if (_abTimer) clearTimeout(_abTimer);
+    _refreshBusy = false;
+    if (_refreshAgain) {
+      _refreshAgain = false;
+      setTimeout(function () { refresh(true); }, 0);
+    }
+  }
+  return fetch("/api/status", _ctrl ? { signal: _ctrl.signal } : {}).then(function (r) {
+    return r.json();
+  }).then(s => {
+    if (mySeq < _appliedSeq || myEpoch !== _stateEpoch) {
+      // 请求发出后发生过设置写操作（或已有更新快照落地）：丢弃旧快照，防止选中态/开关被改回旧值
+      _refreshAgain = true;
+      return;
+    }
+    _appliedSeq = mySeq;
     const badge = document.getElementById("badge");
     const badgeText = document.getElementById("badge_text");
     const enabledChannels = [];
@@ -1071,11 +1097,13 @@ function refresh(force) {
           : (s.ble_selected || "未选定（请扫描选择）");
     }
     if (s.bluetooth) syncFixButton(s.bluetooth);   // 可修复状态在轮询中也保持按钮可见
-  }).catch(() => {
-    const badge = document.getElementById("badge");
-    document.getElementById("badge_text").textContent = "无法获取状态";
-    badge.className = "infobadge";
-  });
+  }).catch(err => {
+    if (myEpoch === _stateEpoch) {
+      const badge = document.getElementById("badge");
+      document.getElementById("badge_text").textContent = "无法获取状态";
+      badge.className = "infobadge";
+    }
+  }).finally(_cleanupRefresh);
 }
 /* ---------------- 数据界面：仿真缩略图即按钮，自适应平铺换行 ---------------- */
 var UI_LAYOUT_NAMES = { default: "1", card: "2", bars: "3", dash: "4", eva: "5", d1: "6", d2: "7", tiga: "8" };   // 界面只标序号 1–8，不显示布局中文名
@@ -1109,6 +1137,7 @@ function selectUiType(uiType) {
   renderColorRows();
 }
 function requestUiType(uiType) {
+  _stateEpoch++;
   uiPendingValue = uiType;
   fetch("/api/ui_type", {
     method: "POST",
@@ -1397,6 +1426,7 @@ function closeColorPop() {
   renderSimCanvases();
 }
 function saveUiColors(layout) {
+  _stateEpoch++;
   uiColorsPending = true;
   // 全量语义：服务端整布局替换，所以客户端必须把「已保存覆盖 + 编辑中改动」合并后提交，
   // 否则后改的颜色会清掉同布局先改的颜色
@@ -1417,6 +1447,7 @@ function saveUiColors(layout) {
   });
 }
 function requestUiColorsReset(all) {
+  _stateEpoch++;
   uiColorsPending = true;
   fetch("/api/ui_colors", {
     method: "POST", headers: { "Content-Type": "application/json" },
@@ -1443,6 +1474,7 @@ else window.addEventListener("load", initTftSim);
 refresh();
 setInterval(refresh, 2000);
 document.getElementById("ser_sel").addEventListener("combo:change", function (e) {
+  _stateEpoch++;
   fetch("/api/serial_dev", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -1477,6 +1509,7 @@ function bleComboFill(sel) {
 }
 document.getElementById("ble_sel").addEventListener("combo:change", function (e) {
   if (!e.detail.value) return;           // 占位项（未选定）：不发起请求，等用户扫描后自选
+  _stateEpoch++;
   fetch("/api/ble_device", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -1505,6 +1538,7 @@ document.getElementById("ble_refresh").onclick = async function () {
 
 /* ---------------- 通道开关与蓝牙环境 ---------------- */
 async function apiPost(path, body) {
+  _stateEpoch++;
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await r.json().catch(() => ({}));
   if (!r.ok || !data.ok) throw new Error(data.error || "请求失败");
@@ -1542,6 +1576,7 @@ document.getElementById("ble_fix").onclick = async function () {
   const old = btn.textContent;
   btn.textContent = "修复中…（需安装 bluez 时可能要几分钟）";
   try {
+    _stateEpoch++;
     const r = await fetch("/api/ble_fix", { method: "POST" }).then(r => r.json());
     if (r && r.error && !r.snapshot) {
       env.textContent = "修复未执行：" + r.error;
@@ -1747,19 +1782,93 @@ def same_origin(handler):
 
 
 _BT_CACHE = {"t": 0.0, "info": None}
+_BT_CACHE_LOCK = threading.Lock()         # 保护 _BT_CACHE 读写
+_BT_STATE_LOCK = threading.Lock()         # 保护后台预检线程单飞状态
+_BT_TASK = {"thread": None, "event": None}
+_BT_LOG_SIG = {"sig": None}               # 只在预检结论变化时记一次日志，不随轮询刷屏
+_BT_CACHE_TTL_OK = 5.0                    # 蓝牙可用：缓存 5 秒
+_BT_CACHE_TTL_BAD = 30.0                  # 无硬件/服务未运行等不可用状态：缓存 30 秒（负缓存）
 _BLE_FIX_LOCK = threading.Lock()          # 一键修复同时只允许一个任务
 
 
-def bluetooth_snapshot():
-    """蓝牙环境信息（5 秒缓存，避免页面 2 秒轮询时反复跑 D-Bus 预检）。"""
+def _bt_ttl(info):
+    return _BT_CACHE_TTL_OK if (info and info.get("available")) else _BT_CACHE_TTL_BAD
+
+
+def _bt_cache_info():
+    with _BT_CACHE_LOCK:
+        return _BT_CACHE["info"], _BT_CACHE["t"]
+
+
+def _bt_worker_main(done):
+    try:
+        t0 = time.monotonic()
+        try:
+            info = ble_worker.preflight()
+        except Exception as exc:
+            info = {"available": False, "adapters": [],
+                    "error": f"蓝牙预检异常：{type(exc).__name__}: {exc}"}
+        dt_ms = round((time.monotonic() - t0) * 1000, 1)
+        with _BT_CACHE_LOCK:
+            _BT_CACHE["info"] = info
+            _BT_CACHE["t"] = time.time()    # 完成后才刷新时间戳，期间其他线程仍读旧缓存
+        sig = (bool(info.get("available")), info.get("hardware"),
+               (info.get("error") or "")[:100], len(info.get("adapters") or []))
+        if sig != _BT_LOG_SIG["sig"] or dt_ms > 2000:
+            _BT_LOG_SIG["sig"] = sig
+            log(f"蓝牙环境预检: hardware={info.get('hardware')} 可用={info.get('available')} "
+                f"耗时={dt_ms}ms 适配器={len(info.get('adapters') or [])} 说明={info.get('error') or '正常'}"
+                + ("（后台异步完成，未阻塞状态接口）" if dt_ms > 2000 else ""))
+    finally:
+        with _BT_STATE_LOCK:
+            # 先在锁内注销运行中的任务，再置位完成 Event，杜绝「done 已置位但线程仍显示 alive」的竞态
+            if _BT_TASK["thread"] is threading.current_thread():
+                _BT_TASK["thread"] = None
+                _BT_TASK["event"] = None
+        done.set()
+
+
+def _bt_start_bg_refresh():
+    """启动或复用唯一的后台预检线程（单飞），立即返回其完成 Event，不阻塞调用线程。"""
+    with _BT_STATE_LOCK:
+        t = _BT_TASK["thread"]
+        if t is not None:
+            return _BT_TASK["event"]
+        done = threading.Event()
+        t = threading.Thread(target=_bt_worker_main, args=(done,), daemon=True)
+        _BT_TASK["thread"] = t
+        _BT_TASK["event"] = done
+        t.start()
+        return done
+
+
+def bluetooth_snapshot(force=False, wait=False, timeout=8.0):
+    """蓝牙环境快照：
+    - /api/status 默认调用（force=False, wait=False）：永不阻塞在 D-Bus 预检上，
+      缓存新鲜直接返回；过期或首次访问立即触发单个后台刷新线程并马上返回现有/占位结果。
+    - 手动「检测蓝牙环境」与一键修复（force=True, wait=True）：请求后台刷新并最多等待 timeout 秒，
+      复用已在运行的任务，绝不并发跑多个预检。
+    """
     if ble_worker is None:
         return {"available": False, "adapters": [],
                 "error": f"蓝牙模块不可用（{BLE_IMPORT_ERROR}）"}
+    info, ts = _bt_cache_info()
     now = time.time()
-    if _BT_CACHE["info"] is None or now - _BT_CACHE["t"] >= 5:
-        _BT_CACHE["info"] = ble_worker.preflight()
-        _BT_CACHE["t"] = now
-    return dict(_BT_CACHE["info"])
+    fresh = info is not None and (now - ts) < _bt_ttl(info)
+    if not force and fresh:
+        return dict(info)
+    if force or info is None or not fresh:
+        done = _bt_start_bg_refresh()
+        if wait:
+            done.wait(timeout=timeout)
+            info, _ = _bt_cache_info()     # 等待结束后必须重新读取最新缓存
+        elif info is None:
+            done.wait(timeout=0.05)         # 首次无缓存最多宽限 50ms，此后严格非阻塞
+            info, _ = _bt_cache_info()
+    if info is None:
+        # 进程刚启动、后台首次预检尚未返回时的瞬时占位（下轮轮询即可拿到真实结果）
+        return {"available": False, "adapters": [], "error": "", "hardware": "unknown", "pending": True}
+    return dict(info)
 
 
 class StatusHandler(BaseHTTPRequestHandler):
@@ -1821,7 +1930,7 @@ class StatusHandler(BaseHTTPRequestHandler):
             snap["bluetooth"] = bluetooth_snapshot()
             self.send_json(200, snap)
         elif path == "/api/bluetooth":
-            self.send_json(200, {"ok": True, **bluetooth_snapshot()})
+            self.send_json(200, {"ok": True, **bluetooth_snapshot(force=True, wait=True, timeout=8.0)})
         else:
             self.send_json(404, {"ok": False, "error": "not_found"})
 
@@ -1987,7 +2096,7 @@ class StatusHandler(BaseHTTPRequestHandler):
             self.send_json(409, {"ok": False, "error": "修复任务进行中，请稍候"})
             return
         try:
-            plan = ble_worker.preflight().get("fix") if ble_worker else None
+            plan = bluetooth_snapshot(force=True, wait=True, timeout=10.0).get("fix") if ble_worker else None
             if not plan:
                 self.send_json(200, {"ok": False, "error": "当前状态没有可自动执行的修复动作"})
                 return
@@ -1996,8 +2105,7 @@ class StatusHandler(BaseHTTPRequestHandler):
                   + (" + D-Bus 适配器上电" if plan.get("power_on") else ""), flush=True)
             ok, log = ble_worker.run_fix(plan)
             print(f"[ble-fix] {'完成' if ok else '存在失败项'}\n[ble-fix] {log}", flush=True)
-            _BT_CACHE["t"] = 0.0              # 快照缓存失效，轮询立即拿到修复后状态
-            snap = bluetooth_snapshot()
+            snap = bluetooth_snapshot(force=True, wait=True, timeout=10.0)
             snap.pop("fix", None)
             self.send_json(200, {"ok": ok, "label": plan["label"], "log": log, "snapshot": snap})
         finally:
@@ -2159,6 +2267,7 @@ else:
 
 class _StatusHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 64     # 默认 backlog=5，瞬时并发连接稍多时容易丢握手
     # Windows 下 SO_REUSEADDR 允许两个进程同时监听同一 TCP 端口，
     # 会使前端轮询轮流命中不同进程的不同内存状态（界面来回闪）。Windows 禁用地址复用。
     allow_reuse_address = (os.name != "nt")

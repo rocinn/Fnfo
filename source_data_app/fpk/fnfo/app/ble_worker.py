@@ -251,20 +251,63 @@ def _rfkill_blocked():
     return False
 
 
+# D-Bus 预检硬超时（秒）：防止部分机器上 bluetoothd 激活卡死或总线繁忙拖垮状态页。
+# 旧代码未设超时，向未运行的 org.bluez 发 introspect 会触发 D-Bus 自动激活 bluetooth.service，
+# 在无蓝牙硬件机器上每次都卡满 D-Bus 守护进程 25 秒激活超时。
+_DBUS_CONNECT_TIMEOUT = 3.0
+_DBUS_AUTH_TIMEOUT = 2.0
+_DBUS_CALL_TIMEOUT = 3.0
+
+
+class _BlueZServiceNotRunning(Exception):
+    """org.bluez 当前在系统总线上无属主（未运行，未触发自动激活）。"""
+
+
+async def _name_has_owner(bus, bus_name):
+    """只查询 D-Bus 守护进程（org.freedesktop.DBus），不向目标服务发消息，绝不触发自动激活。"""
+    from dbus_fast import MessageType
+    from dbus_fast.message import Message
+    reply = await asyncio.wait_for(
+        bus.call(Message(
+            destination="org.freedesktop.DBus",
+            path="/org/freedesktop/DBus",
+            interface="org.freedesktop.DBus",
+            member="NameHasOwner",
+            signature="s",
+            body=[bus_name],
+        )),
+        timeout=_DBUS_CALL_TIMEOUT,
+    )
+    if reply.message_type == MessageType.ERROR or not reply.body:
+        return False
+    return bool(reply.body[0])
+
+
 async def _list_adapters():
     """通过 D-Bus ObjectManager 读取 org.bluez.Adapter1 列表（名称/地址/电源）。
     必须显式 bus_type=SYSTEM：dbus_fast 的 MessageBus 默认是 SESSION 总线，
-    应用环境若带 DBUS_SESSION_BUS_ADDRESS 会落到 user 总线（org.bluez 只在 system 总线）。"""
+    应用环境若带 DBUS_SESSION_BUS_ADDRESS 会落到 user 总线（org.bluez 只在 system 总线）。
+    先用 NameHasOwner 确认 BlueZ 已在线再 introspect，避免触发服务激活；全程带超时。"""
     from dbus_fast import BusType
     from dbus_fast.aio import MessageBus
-    bus = await MessageBus(bus_type=BusType.SYSTEM).connect()
+    bus = None
     try:
-        introspection = await bus.introspect("org.bluez", "/")
+        bus = await asyncio.wait_for(
+            MessageBus(bus_type=BusType.SYSTEM, auth_timeout=_DBUS_AUTH_TIMEOUT).connect(),
+            timeout=_DBUS_CONNECT_TIMEOUT,
+        )
+        if not await _name_has_owner(bus, "org.bluez"):
+            raise _BlueZServiceNotRunning()
+        introspection = await asyncio.wait_for(
+            bus.introspect("org.bluez", "/", timeout=_DBUS_CALL_TIMEOUT),
+            timeout=_DBUS_CALL_TIMEOUT + 1.0,
+        )
         obj = bus.get_proxy_object("org.bluez", "/", introspection)
         om = obj.get_interface("org.freedesktop.DBus.ObjectManager")
-        objects = await om.call_get_managed_objects()
+        objects = await asyncio.wait_for(om.call_get_managed_objects(), timeout=_DBUS_CALL_TIMEOUT)
     finally:
-        bus.disconnect()
+        if bus is not None:
+            bus.disconnect()
     adapters = []
     for path, ifaces in objects.items():
         if "org.bluez.Adapter1" in ifaces:
@@ -551,9 +594,17 @@ def _preflight_impl():
         "driver_missing": f"检测到蓝牙硬件（{hw_bus}）但内核驱动未加载或固件加载失败（无 hci 适配器），可查 dmesg 蓝牙日志",
         "none": "未检测到蓝牙硬件（无内置蓝牙模块或 USB 适配器，或已在 BIOS 关闭）",
     }[hw["verdict"]]
+    if hw["verdict"] == "none":
+        # sysfs 已确认无任何蓝牙硬件（无 hci / 无 USB 蓝牙接口 / 无 PCI 蓝牙控制器）：
+        # 无需也不应访问 D-Bus 上的 org.bluez（会触发无硬件机器上的服务激活 25s 超时）。
+        info["error"] = f"{ERROR_TEXT['service']}：{hw_hints}"
+        return info
     try:
-        # 服务在位、适配器枚举、电源状态一次 D-Bus 调用全部拿到
+        # 服务在位、适配器枚举、电源状态一次 D-Bus 调用全部拿到（全程带超时）
         info["adapters"] = asyncio.run(_list_adapters())
+    except _BlueZServiceNotRunning:
+        info["error"] = f"{ERROR_TEXT['service']}：{hw_hints}"
+        return info
     except PermissionError:
         info["error"] = ERROR_TEXT["permission"]
         return info
