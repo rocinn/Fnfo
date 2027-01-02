@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { Package, MonitorDown, CircuitBoard, Tag, FileTerminal, FlaskConical, ArrowUpRight, Printer, Palette, Layers } from 'lucide-react'
 import { useReveal } from '@/hooks/useReveal'
 import { APP_VERSION, FW_VERSION, STL_VERSION, RELEASES_URL, STL_RELEASES_URL, REPO_URL, MAKERWORLD_URL } from '@/config'
@@ -101,15 +102,25 @@ export default function Download() {
                   <Tag className="h-3 w-3" aria-hidden />
                   {a.tag}
                 </span>
-                <a
-                  href={a.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-all hover:bg-accent-foreground active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                >
-                  前往 Releases
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-                </a>
+                <div className="flex items-center gap-1.5">
+                  {a.tag.startsWith('bin-') && (
+                    <Link
+                      to="/flash"
+                      className="inline-flex h-8 items-center rounded-md bg-accent px-2.5 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/70"
+                    >
+                      网页刷机
+                    </Link>
+                  )}
+                  <a
+                    href={a.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-all hover:bg-accent-foreground active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  >
+                    前往 Releases
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+                  </a>
+                </div>
               </div>
             </li>
           ))}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Download, Github, Menu, X } from 'lucide-react'
+import { Download, Github, Menu, Usb, X } from 'lucide-react'
+import { Link } from 'react-router'
 import { RELEASES_URL, REPO_URL } from '@/config'
 
 const NAV_ITEMS = [
@@ -46,6 +47,13 @@ export default function Navbar() {
               {item.label}
             </a>
           ))}
+          <Link
+            to="/flash"
+            className="ml-2 inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Usb className="h-4 w-4" aria-hidden />
+            网页刷机
+          </Link>
           <a
             href={REPO_URL}
             target="_blank"
@@ -89,6 +97,14 @@ export default function Navbar() {
               {item.label}
             </a>
           ))}
+          <Link
+            to="/flash"
+            onClick={() => setOpen(false)}
+            className="mt-2 flex h-10 items-center justify-center gap-1.5 rounded-md bg-accent text-sm font-medium text-accent-foreground"
+          >
+            <Usb className="h-4 w-4" aria-hidden />
+            网页刷机（免装软件）
+          </Link>
           <div className="mt-2 flex gap-2">
             <a
               href={REPO_URL}
